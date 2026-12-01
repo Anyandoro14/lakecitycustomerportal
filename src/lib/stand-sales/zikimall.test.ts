@@ -22,7 +22,6 @@ describe("zikimall pay copy", () => {
     expect(ZIKIMALL_SETTLEMENT_LAST4).toBe("0018");
     expect(ZIKIMALL_SETTLEMENT_LINE).toContain("ending 0018");
     expect(ZIKIMALL_SETTLEMENT_LINE).not.toMatch(/\d{5,}/);
-    expect(ZIKIMALL_SETTLEMENT_LINE).not.toContain("2779454018");
   });
 
   it("names the stand number in the biller steps and the proof-of-payment note", () => {
