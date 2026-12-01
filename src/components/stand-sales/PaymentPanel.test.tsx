@@ -51,3 +51,27 @@ describe("payment held message", () => {
     expect(screen.queryByTestId("clear-message")).not.toBeInTheDocument();
   });
 });
+
+describe("ZikiMall option", () => {
+  it("sits beside Pay by card and tells the buyer to email proof", () => {
+    render(<PaymentPanel {...base} />);
+
+    expect(screen.getByTestId("pay-by-card")).toHaveTextContent("Pay $2,250.00 by card");
+    const link = screen.getByTestId("zikimall-link");
+    expect(link).toHaveAttribute("href", "https://zikimall.com");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveTextContent("Pay via ZikiMall");
+    expect(screen.getByTestId("zikimall-region-note")).toHaveTextContent(
+      "On ZikiMall, only payments from the UK, South Africa and Canada are working for now.",
+    );
+    expect(screen.getByLabelText("Your ZikiMall account number")).toHaveValue("3076");
+    expect(screen.getByTestId("zikimall-steps")).toHaveTextContent("Warwickshire");
+    expect(screen.getByTestId("zikimall-steps")).toHaveTextContent("Do not validate");
+    expect(screen.getByTestId("zikimall-proof")).toHaveTextContent(
+      "After paying, email your proof of payment to admin@lakecity.co.zw with the stand number 3076.",
+    );
+    expect(screen.getByTestId("zikimall-settlement")).toHaveTextContent("ending 0018");
+    expect(screen.getByTestId("zikimall-option").textContent).not.toMatch(/moves on automatically|reserved|marked paid/i);
+    expect(screen.getByTestId("zikimall-option").textContent).not.toMatch(/\d{5,}/);
+  });
+});

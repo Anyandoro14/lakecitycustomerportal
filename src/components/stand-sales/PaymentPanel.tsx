@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, CreditCard, Loader2, RefreshCw } from "lucide-react";
+import { AlertCircle, CheckCircle2, CreditCard, ExternalLink, Loader2, RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,13 @@ import { Label } from "@/components/ui/label";
 import type { PaymentView } from "@/lib/stand-sales/api";
 import { formatMoney } from "@/lib/stand-sales/money";
 import { paymentIsHeld } from "@/lib/stand-sales/payment-state";
+import {
+  ZIKIMALL_REGION_NOTE,
+  ZIKIMALL_SETTLEMENT_LINE,
+  ZIKIMALL_URL,
+  zikimallProofNote,
+  zikimallSteps,
+} from "@/lib/stand-sales/zikimall";
 
 export function PaymentPanel(props: {
   standNumber: string;
@@ -95,6 +102,69 @@ export function PaymentPanel(props: {
           </Button>
         </div>
       </div>
+      <ZikiMallOption standNumber={props.standNumber} amountCents={props.amountCents} />
     </div>
+  );
+}
+
+function emphasizeDoNotValidate(step: string) {
+  const marker = "Do not validate.";
+  const at = step.indexOf(marker);
+  if (at < 0) return step;
+  return (
+    <>
+      {step.slice(0, at)}
+      <strong>{marker}</strong>
+    </>
+  );
+}
+
+function ZikiMallOption({ standNumber, amountCents }: { standNumber: string; amountCents: number }) {
+  const proof = zikimallProofNote(standNumber);
+  const proofEmail = "admin@lakecity.co.zw";
+  const proofLead = proof.split(proofEmail)[0];
+  const proofTail = proof.split(proofEmail)[1] ?? "";
+
+  return (
+    <section className="space-y-4 border-t pt-6" aria-labelledby="pay-with-zikimall" data-testid="zikimall-option">
+      <div>
+        <h2 id="pay-with-zikimall" className="font-display text-2xl">Pay with ZikiMall</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Visa, Mastercard, EcoCash or Zimswitch through ZikiMall.</p>
+      </div>
+      <p className="text-sm text-muted-foreground" data-testid="zikimall-region-note">{ZIKIMALL_REGION_NOTE}</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="zikimall-account">Your ZikiMall account number</Label>
+          <Input id="zikimall-account" readOnly tabIndex={-1} value={standNumber} aria-readonly="true" />
+          <p className="text-xs text-muted-foreground">Your stand number. Enter it exactly as shown.</p>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="zikimall-amount">Amount due now for stand {standNumber}</Label>
+          <Input id="zikimall-amount" readOnly tabIndex={-1} value={formatMoney(amountCents)} aria-readonly="true" />
+        </div>
+      </div>
+      <div className="space-y-2">
+        <Button asChild size="lg" className="w-full sm:w-auto">
+          <a href={ZIKIMALL_URL} target="_blank" rel="noopener noreferrer" data-testid="zikimall-link">
+            Pay via ZikiMall
+            <ExternalLink className="ml-2 h-4 w-4" />
+          </a>
+        </Button>
+        <p className="text-xs text-muted-foreground" data-testid="zikimall-settlement">{ZIKIMALL_SETTLEMENT_LINE}</p>
+      </div>
+      <div className="rounded-xl border bg-card p-4 sm:p-5">
+        <h3 className="font-semibold">How to pay</h3>
+        <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm" data-testid="zikimall-steps">
+          {zikimallSteps(standNumber).map((step) => (
+            <li key={step}>{emphasizeDoNotValidate(step)}</li>
+          ))}
+        </ol>
+        <p className="mt-3 text-sm font-medium" data-testid="zikimall-proof">
+          {proofLead}
+          <a href={`mailto:${proofEmail}`} className="text-primary underline underline-offset-2 break-all">{proofEmail}</a>
+          {proofTail}
+        </p>
+      </div>
+    </section>
   );
 }
