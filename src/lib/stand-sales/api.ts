@@ -65,6 +65,10 @@ export interface ApplicationView {
   documentUrl?: string;
   documentLabel?: string;
   inPersonLine?: string;
+  residentialCountry?: string | null;
+  signingPath?: "print_return" | "in_person_lawyers" | "country_required";
+  prepaidDhlSentAt?: string | null;
+  prepaidDhlTracking?: string | null;
 }
 
 export interface AgreementStaffRow {
@@ -83,6 +87,10 @@ export interface AgreementStaffRow {
   followUp: { due: boolean; limitDays: number; overdueDays: number } | null;
   witnesses: Array<{ name: string; idNumber: string }>;
   domiciliumAddress: string | null;
+  residentialCountry: string | null;
+  signingPath: "print_return" | "in_person_lawyers" | "country_required";
+  prepaidDhlSentAt: string | null;
+  prepaidDhlTracking: string | null;
 }
 
 async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T> {
@@ -115,10 +123,8 @@ export const standSalesApi = {
     accessToken?: string;
     standNumber: string;
     accepted: boolean;
-    executionMethod: "courier" | "in_person";
     domiciliumAddress: string;
     witnesses: Array<{ name: string; idNumber: string }>;
-    courier?: Record<string, string>;
   }) => invoke<{ ok: boolean; agreementStatus: string }>("stand-sales", { action: "acknowledge-and-request-agreement", ...input }),
   submitBuyerReturn: (input: {
     applicationId?: string;
@@ -149,6 +155,8 @@ export const standSalesApi = {
   staffAgreements: () => invoke<{ rows: AgreementStaffRow[] }>("stand-sales", { action: "staff-agreements-queue" }),
   staffMarkDispatched: (applicationId: string, tracking: string) =>
     invoke<{ ok: boolean }>("stand-sales", { action: "staff-mark-dispatched", applicationId, tracking }),
+  staffMarkPrepaidDhlSent: (applicationId: string, sent: boolean, tracking: string) =>
+    invoke<{ ok: boolean }>("stand-sales", { action: "staff-mark-prepaid-dhl-sent", applicationId, sent, tracking }),
   staffMarkOriginalReceived: (applicationId: string) =>
     invoke<{ ok: boolean }>("stand-sales", { action: "staff-mark-original-received", applicationId }),
   staffMarkCountersigned: (applicationId: string) =>

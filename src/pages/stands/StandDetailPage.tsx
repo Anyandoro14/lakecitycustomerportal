@@ -22,6 +22,7 @@ export default function StandDetailPage() {
   const [phone, setPhone] = useState("");
   const [idNumber, setIdNumber] = useState("");
   const [address, setAddress] = useState("");
+  const [residentialCountry, setResidentialCountry] = useState("");
   const [nextOfKin, setNextOfKin] = useState("");
   const [signature, setSignature] = useState("");
   const [accepted, setAccepted] = useState(false);
@@ -71,7 +72,7 @@ export default function StandDetailPage() {
     setBusy(true);
     setFormError(null);
     try {
-      await standSalesApi.submitOffer(session.applicationId, session.accessToken, { idNumber, address, nextOfKin, signature, accepted });
+      await standSalesApi.submitOffer(session.applicationId, session.accessToken, { idNumber, address, residentialCountry, nextOfKin, signature, accepted });
       navigate(`/stands/${standNumber}/pay`);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Could not save the reservation.");
@@ -114,7 +115,8 @@ export default function StandDetailPage() {
               <h2 className="font-display text-2xl">Reserve stand {stand.standNumber}</h2>
               <p className="text-sm text-muted-foreground">Purchaser {fullName}. Your details reserve this stand while you complete your initial payment. Your formal Agreement of Sale is completed after payment.</p>
               <Field id="idNumber" label="ID or passport number" value={idNumber} onChange={setIdNumber} />
-              <Field id="address" label="Address" value={address} onChange={setAddress} />
+              <Field id="address" label="Residential address" value={address} onChange={setAddress} />
+              <Field id="residential-country" label="Residential country" value={residentialCountry} onChange={setResidentialCountry} />
               <Field id="nextOfKin" label="Next of kin" value={nextOfKin} onChange={setNextOfKin} />
               <label className="flex items-start gap-2 text-sm">
                 <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />

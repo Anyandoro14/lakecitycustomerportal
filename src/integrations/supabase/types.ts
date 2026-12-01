@@ -1237,6 +1237,8 @@ export type Database = {
           agreement_witnesses: Json | null
           agreement_dispatched_at: string | null
           agreement_dispatch_tracking: string | null
+          agreement_prepaid_dhl_sent_at: string | null
+          agreement_prepaid_dhl_tracking: string | null
           agreement_return_submitted_at: string | null
           agreement_return_tracking: string | null
           agreement_return_courier: string | null
@@ -1276,6 +1278,8 @@ export type Database = {
           agreement_witnesses?: Json | null
           agreement_dispatched_at?: string | null
           agreement_dispatch_tracking?: string | null
+          agreement_prepaid_dhl_sent_at?: string | null
+          agreement_prepaid_dhl_tracking?: string | null
           agreement_return_submitted_at?: string | null
           agreement_return_tracking?: string | null
           agreement_return_courier?: string | null
@@ -1315,6 +1319,8 @@ export type Database = {
           agreement_witnesses?: Json | null
           agreement_dispatched_at?: string | null
           agreement_dispatch_tracking?: string | null
+          agreement_prepaid_dhl_sent_at?: string | null
+          agreement_prepaid_dhl_tracking?: string | null
           agreement_return_submitted_at?: string | null
           agreement_return_tracking?: string | null
           agreement_return_courier?: string | null

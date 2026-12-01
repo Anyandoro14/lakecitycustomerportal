@@ -19,6 +19,7 @@ import {
   staffMarkCountersigned,
   staffMarkDispatched,
   staffMarkOriginalReceived,
+  staffMarkPrepaidDhlSent,
   submitBuyerReturn,
   submitOffer,
   toBuyerPayload,
@@ -57,6 +58,7 @@ serve(async (req) => {
       case "staff-dismiss":
       case "staff-agreements-queue":
       case "staff-mark-dispatched":
+      case "staff-mark-prepaid-dhl-sent":
       case "staff-mark-original-received":
       case "staff-mark-countersigned":
       case "staff-mark-action-required":
@@ -105,6 +107,9 @@ async function staffAction(db: ReturnType<typeof createClient>, store: ReturnTyp
   if (body.action === "staff-agreements-queue") return { rows: await agreementsForStaff(store, userId) };
   const applicationId = String(body.applicationId ?? "");
   if (body.action === "staff-mark-dispatched") return staffMarkDispatched(store, userId, applicationId, String(body.tracking ?? ""));
+  if (body.action === "staff-mark-prepaid-dhl-sent") {
+    return staffMarkPrepaidDhlSent(store, userId, applicationId, { sent: body.sent === true, tracking: String(body.tracking ?? "") });
+  }
   if (body.action === "staff-mark-original-received") return staffMarkOriginalReceived(store, userId, applicationId);
   if (body.action === "staff-mark-countersigned") return staffMarkCountersigned(store, userId, applicationId);
   if (body.action === "staff-mark-action-required") return staffMarkActionRequired(store, userId, applicationId, String(body.message ?? ""));

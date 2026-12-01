@@ -5,10 +5,12 @@ import { describe, expect, it } from "vitest";
 import {
   blankAgreement,
   followUpReview,
+  agreementToColumns,
   planAcknowledge,
   planCountersigned,
   planDispatch,
   planOriginalReceived,
+  planRecordPrepaidDhl,
   rejectDocuSign,
 } from "../../../supabase/functions/_shared/stand-sales-agreement.ts";
 import { OUTBOX_STATUS, renderStandSalesEmail, type EmailTemplate } from "../../../supabase/functions/_shared/stand-sales-email.ts";
@@ -30,17 +32,9 @@ const witnesses = [
 ];
 const courierInput = {
   accepted: true,
-  executionMethod: "courier",
-  domiciliumAddress: "14 Josiah Tongogara, Harare",
+  residentialCountry: "United Kingdom",
+  domiciliumAddress: "14 Example Street, Test City",
   witnesses,
-  courier: {
-    recipientName: "Tariro Moyo",
-    phone: "+263771234567",
-    address: "14 Josiah Tongogara",
-    city: "Harare",
-    country: "Zimbabwe",
-    region: "domestic",
-  },
 };
 
 function paidApp(agreement = blankAgreement()): SalesApplication {
@@ -52,7 +46,7 @@ function paidApp(agreement = blankAgreement()): SalesApplication {
     email: "tariro@example.com",
     phone: "+263771234567",
     stage: "paid",
-    offer: { accepted: true },
+    offer: { accepted: true, residentialCountry: "United Kingdom", address: "14 Example Street" },
     paidAt: now,
     paymentReference: "LC3076-ABCDEFGH",
     paymentAmountCents: 225000,
@@ -66,14 +60,16 @@ describe("reservation validation stays independent of the Reserve label", () => 
   it("still requires the typed name to match the purchaser", () => {
     expect(validateOffer({
       idNumber: "AB123456",
-      address: "14 Josiah Tongogara",
+      address: "14 Example Street",
+      residentialCountry: "Zimbabwe",
       nextOfKin: "Ana Moyo",
       signature: "tariro moyo",
       accepted: true,
     }, "Tariro Moyo")).toEqual({});
     const mismatch = validateOffer({
       idNumber: "AB123456",
-      address: "14 Josiah Tongogara",
+      address: "14 Example Street",
+      residentialCountry: "Zimbabwe",
       nextOfKin: "Ana Moyo",
       signature: "Someone Else",
       accepted: true,
@@ -81,11 +77,27 @@ describe("reservation validation stays independent of the Reserve label", () => 
     expect(mismatch.signature).toBeTruthy();
     expect(validateOffer({
       idNumber: "AB123456",
-      address: "14 Josiah Tongogara",
+      address: "14 Example Street",
+      residentialCountry: "Zimbabwe",
       nextOfKin: "Ana Moyo",
       signature: "Tariro Moyo",
       accepted: false,
     }, "Tariro Moyo").accepted).toBeTruthy();
+    expect(validateOffer({
+      idNumber: "AB123456",
+      address: "14 Example Street",
+      nextOfKin: "Ana Moyo",
+      signature: "Tariro Moyo",
+      accepted: true,
+    }, "Tariro Moyo").residentialCountry).toBeTruthy();
+    expect(validateOffer({
+      idNumber: "AB123456",
+      address: "14 Example Street",
+      residentialCountry: "Unknown",
+      nextOfKin: "Ana Moyo",
+      signature: "Tariro Moyo",
+      accepted: true,
+    }, "Tariro Moyo").residentialCountry).toBeTruthy();
   });
 });
 
@@ -96,14 +108,26 @@ describe("office config", () => {
     expect(appOffice.STAFF_AGREEMENT_NOTIFY_EMAIL).toBe(edgeOffice.STAFF_AGREEMENT_NOTIFY_EMAIL);
     expect(appOffice.STAFF_AGREEMENT_NOTIFY_EMAIL).toBe("accounts@lakecity.co.zw");
     expect(appOffice.HARE_OFFICE_HOURS_CONFIRMED).toBe(false);
+    expect(appOffice.HARE_OFFICE_HOURS_SOURCE).toBe("TBC (OI-145)");
+    expect(appOffice.HARE_OFFICE_HOURS_SOURCE).toBe(edgeOffice.HARE_OFFICE_HOURS_SOURCE);
     expect(appOffice.inPersonSigningLine()).toBe(edgeOffice.inPersonSigningLine());
-    expect(appOffice.inPersonSigningLine()).toContain(appOffice.HARE_OFFICE_ADDRESS);
+    expect(appOffice.inPersonSigningLine()).toContain(appOffice.AGREEMENT_RETURN_ADDRESS);
+    expect(appOffice.inPersonSigningLine()).not.toContain(appOffice.HARE_OFFICE_ADDRESS);
     expect(appOffice.inPersonSigningLine()).not.toContain(appOffice.HARE_OFFICE_HOURS);
+    expect(appOffice.inPersonSigningLine()).not.toMatch(/LakeCity Harare office/i);
     expect(appOffice.AGREEMENT_RETURN_ADDRESS).toBe(edgeOffice.AGREEMENT_RETURN_ADDRESS);
     expect(appOffice.AGREEMENT_RETURN_ADDRESS).toBe("Chigwanda Legal Practitioners, No. 49 The Chase, Mount Pleasant, Harare");
     expect(appOffice.agreementReturnLine()).toBe(edgeOffice.agreementReturnLine());
     expect(appOffice.agreementReturnLine()).not.toMatch(/@|phone/i);
-    expect(appOffice.AGREEMENT_REVIEW_DOCUMENT_LABEL).toMatch(/placeholder/i);
+    expect(appOffice.AGREEMENT_REVIEW_DOCUMENT_LABEL).toBe("Agreement document TBC (OI-144)");
+    expect(appOffice.PREPAID_DHL_RETURN_ORDERING).toBe("TBC (OI-146)");
+    expect(appOffice.PREPAID_DHL_RETURN_ORDERING).toBe(edgeOffice.PREPAID_DHL_RETURN_ORDERING);
+    expect(appOffice.prepaidDhlReturnLine()).toBe(edgeOffice.prepaidDhlReturnLine());
+    expect(appOffice.prepaidDhlReturnLine()).toContain("prepaid DHL return envelope");
+    expect(appOffice.prepaidDhlReturnLine()).toContain("pay nothing");
+    expect(appOffice.prepaidDhlStaffLine()).toContain("the client pays nothing");
+    expect(appOffice.prepaidDhlReturnLine()).not.toMatch(/OI-146|account|price|\$/i);
+    expect(appOffice.offshorePrintInstructions()).toContain("print this agreement on your own computer");
   });
 });
 
@@ -111,24 +135,26 @@ describe("agreement state machine", () => {
   it("allows the wet-signature path and rejects illegal jumps", () => {
     const acknowledged = planAcknowledge(blankAgreement(), courierInput, now, false);
     expect(acknowledged.state.status).toBe("acknowledged");
+    expect(acknowledged.state.executionMethod).toBe("courier");
+    expect(acknowledged.state.region).toBe("diaspora");
+    expect(acknowledged.state.courier).toBeNull();
     expect(acknowledged.wizardStatus).toBe("awaiting_agreement");
     expect(() => planCountersigned(acknowledged.state, now)).toThrowError(expect.objectContaining({ code: "illegal_transition" }));
     expect(() => planDispatch(blankAgreement(), "TRACK1234", now)).toThrowError(expect.objectContaining({ code: "illegal_transition" }));
+    expect(() => planOriginalReceived(acknowledged.state, now)).toThrowError(expect.objectContaining({ code: "dhl_envelope_required" }));
+    const dispatched = planDispatch(acknowledged.state, "TRACK1234", "2026-10-01T00:00:00.000Z");
+    expect(followUpReview(dispatched.state, Date.parse("2026-10-28T00:00:00.000Z"))?.due).toBe(false);
+    expect(followUpReview(dispatched.state, Date.parse("2026-10-29T00:00:00.000Z"))?.limitDays).toBe(28);
 
-    const dispatched = planDispatch(acknowledged.state, "TRACK1234", "2026-11-01T00:00:00.000Z");
-    expect(dispatched.wizardStatus).toBe("agreement_sent_wet_signature");
-    expect(followUpReview(dispatched.state, Date.parse("2026-11-14T00:00:00.000Z"))?.due).toBe(false);
-    expect(followUpReview(dispatched.state, Date.parse("2026-11-15T00:00:00.000Z"))).toMatchObject({ due: true, limitDays: 14 });
-
-    const abroad = planAcknowledge(blankAgreement(), {
-      ...courierInput,
-      courier: { ...courierInput.courier, country: "United Kingdom", city: "London", region: "diaspora" },
-    }, now, false);
-    const abroadSent = planDispatch(abroad.state, "TRACK9999", "2026-10-01T00:00:00.000Z");
-    expect(followUpReview(abroadSent.state, Date.parse("2026-10-28T00:00:00.000Z"))?.due).toBe(false);
-    expect(followUpReview(abroadSent.state, Date.parse("2026-10-29T00:00:00.000Z"))?.limitDays).toBe(28);
-
-    const received = planOriginalReceived(dispatched.state, now);
+    expect(Object.keys(agreementToColumns(acknowledged.state))).not.toContain("agreement_prepaid_dhl_sent_at");
+    const envelope = planRecordPrepaidDhl(acknowledged.state, { sent: true, tracking: "DHL0000TEST" }, now, "print_return");
+    expect(envelope.state.status).toBe("acknowledged");
+    expect(envelope.state.prepaidDhlSentAt).toBe(now);
+    expect(envelope.state.prepaidDhlTracking).toBe("DHL0000TEST");
+    expect(envelope.emails).toEqual([]);
+    expect(agreementToColumns(envelope.state).agreement_prepaid_dhl_sent_at).toBe(now);
+    expect(agreementToColumns(envelope.state).agreement_prepaid_dhl_tracking).toBe("DHL0000TEST");
+    const received = planOriginalReceived(envelope.state, now);
     expect(received.wizardStatus).toBe("signed_original_received");
     const done = planCountersigned(received.state, now);
     expect(done.state.status).toBe("countersigned");
@@ -136,16 +162,32 @@ describe("agreement state machine", () => {
     expect(() => planDispatch(done.state, "TRACK1234", now)).toThrowError(expect.objectContaining({ code: "illegal_transition" }));
   });
 
-  it("lets an in-person buyer skip courier dispatch", () => {
+  it("lets a Zimbabwe buyer sign at the lawyers and refuses DHL", () => {
     const acknowledged = planAcknowledge(blankAgreement(), {
       accepted: true,
-      executionMethod: "in_person",
-      domiciliumAddress: "14 Josiah Tongogara, Harare",
+      executionMethod: "courier",
+      residentialCountry: "Zimbabwe",
+      domiciliumAddress: "14 Example Street, Harare",
       witnesses,
     }, now, false);
+    expect(acknowledged.state.executionMethod).toBe("in_person");
     expect(acknowledged.state.region).toBe("domestic");
     expect(() => planDispatch(acknowledged.state, "TRACK1234", now)).toThrowError(expect.objectContaining({ code: "illegal_transition" }));
+    expect(() => planRecordPrepaidDhl(acknowledged.state, { sent: true }, now, "in_person_lawyers")).toThrowError(expect.objectContaining({ code: "illegal_transition" }));
     expect(planOriginalReceived(acknowledged.state, now).wizardStatus).toBe("signed_original_received");
+  });
+
+  it("does not choose a path when the residential country is missing or unknown", () => {
+    expect(() => planAcknowledge(blankAgreement(), { ...courierInput, residentialCountry: "" }, now, false)).toThrowError(expect.objectContaining({ code: "country_required" }));
+    expect(() => planAcknowledge(blankAgreement(), { ...courierInput, residentialCountry: "Unknown" }, now, false)).toThrowError(expect.objectContaining({ code: "country_required" }));
+    expect(() => planAcknowledge(blankAgreement(), { ...courierInput, residentialCountry: "n/a" }, now, false)).toThrowError(expect.objectContaining({ code: "country_required" }));
+    expect(() => planRecordPrepaidDhl(blankAgreement(), { sent: true }, now, "country_required")).toThrowError(expect.objectContaining({ code: "country_required" }));
+  });
+
+  it("ignores a buyer-chosen method when the residential country says otherwise", () => {
+    const abroad = planAcknowledge(blankAgreement(), { ...courierInput, executionMethod: "in_person", residentialCountry: "United Kingdom" }, now, false);
+    expect(abroad.state.executionMethod).toBe("courier");
+    expect(abroad.state.region).toBe("diaspora");
   });
 
   it("rejects DocuSign actions while the flag is off and does not open an envelope when it is on", () => {
@@ -177,7 +219,7 @@ describe("agreement emails stay queued", () => {
         standNumber: "3076",
         fullName: "Tariro Moyo",
         tracking: "TRACK1234",
-        courierName: "DHL",
+        courierName: "Example Courier",
         actionMessage: "Please check the witness names.",
         executionMethod: "in_person",
       });
@@ -185,10 +227,22 @@ describe("agreement emails stay queued", () => {
       expect(email.html).toContain("queued for preview");
       expect(email.html).toContain("3076");
       expect(email.html).not.toContain("api.resend.com");
-      if (template === "agreement_sent_wet_signature" || (template === "agreement_acknowledged" && email.html.includes("signature pack"))) {
+      if (template === "agreement_acknowledged" || template === "agreement_sent_wet_signature") {
         expect(email.html).toContain("No. 49 The Chase, Mount Pleasant, Harare");
+        expect(email.html).not.toMatch(/DHL/i);
       }
     }
+    const printEmail = renderStandSalesEmail({
+      template: "agreement_acknowledged",
+      to: "test.client@example.com",
+      standNumber: "0000",
+      fullName: "Test Client",
+      executionMethod: "courier",
+    });
+    expect(printEmail.html).toContain("prepaid DHL return envelope");
+    expect(printEmail.html).toContain("pay nothing");
+    expect(printEmail.html).toContain("queued for preview");
+    expect(printEmail.html).not.toMatch(/OI-146|account number/);
     expect(OUTBOX_STATUS).toBe("queued_dev_only");
     expect(outboxInsert({
       application_id: "app-1",
@@ -213,6 +267,17 @@ describe("agreement emails stay queued", () => {
     expect(queued[1].to).toBe("accounts@lakecity.co.zw");
     await expect(acknowledgeAndRequestAgreement(store, { ...paidApp(), stage: "offer" }, courierInput, { docusignEnabled: false, now })).rejects.toMatchObject({ code: "not_paid" });
     await expect(acknowledgeAndRequestAgreement(store, paidApp(), { ...courierInput, executionMethod: "docusign" }, { docusignEnabled: false, now })).rejects.toMatchObject({ code: "docusign_disabled" });
+    await expect(acknowledgeAndRequestAgreement(store, { ...paidApp(), offer: { accepted: true } }, courierInput, { docusignEnabled: false, now })).rejects.toMatchObject({ code: "country_required" });
+    await expect(acknowledgeAndRequestAgreement(store, { ...paidApp(), offer: { accepted: true, residentialCountry: "N/A" } }, { ...courierInput, residentialCountry: "Zimbabwe" }, { docusignEnabled: false, now })).rejects.toMatchObject({ code: "country_required" });
+    const zimQueued: string[] = [];
+    const zimStore = {
+      saveAgreement: async () => undefined,
+      queueEmail: async (_id: string, template: string, _to: string, _subject: string, html: string) => {
+        zimQueued.push(`${template}:${html.includes("DHL") ? "dhl" : "lawyers"}`);
+      },
+    } as unknown as SalesStore;
+    await acknowledgeAndRequestAgreement(zimStore, { ...paidApp(), offer: { accepted: true, residentialCountry: "Zimbabwe" } }, { ...courierInput, residentialCountry: "United Kingdom", executionMethod: "courier" }, { docusignEnabled: false, now });
+    expect(zimQueued[0]).toBe("agreement_acknowledged:lawyers");
     await expect(agreementsForStaff({ isStaff: async () => false } as unknown as SalesStore, "staff-1")).rejects.toMatchObject({ code: "not_staff" });
   });
 });
@@ -227,5 +292,11 @@ describe("agreement migration shape", () => {
     expect(sql).not.toContain("stand_sales_email_status_check");
     expect(sql).not.toContain("stand_sales_stage_check");
     expect(sql).toContain("agreement_status = 'pending_review'");
+    expect(sql).not.toContain("agreement_prepaid_dhl");
+    const dhl = readFileSync(path.join(root, "supabase/migrations/20261201143000_stand_sales_prepaid_dhl_envelope.sql"), "utf8");
+    expect(dhl).toContain("agreement_prepaid_dhl_sent_at");
+    expect(dhl).toContain("agreement_prepaid_dhl_tracking");
+    expect(dhl).toContain("TBC (OI-146)");
+    expect(dhl).not.toMatch(/\$\d|api\.dhl/i);
   });
 });

@@ -10,12 +10,14 @@ import {
   planCountersigned,
   planDispatch,
   planOriginalReceived,
+  planRecordPrepaidDhl,
   AgreementTransitionError,
   type AgreementState,
   type TransitionResult,
 } from "./stand-sales-agreement.ts";
 import { renderStandSalesEmail } from "./stand-sales-email.ts";
 import { AGREEMENT_REVIEW_DOCUMENT_LABEL, AGREEMENT_REVIEW_DOCUMENT_URL, inPersonSigningLine, STAFF_AGREEMENT_NOTIFY_EMAIL } from "./stand-sales-office.ts";
+import { residentialCountryFromBuyer, signingPathForResidentialCountry } from "./stand-sales-signing-path.ts";
 import { DUE_NOW_CENTS, VAT_NOTE, bandOf, priceBands, standPriceCents } from "./stand-pricing.ts";
 import {
   bracedApplicationId,
@@ -314,6 +316,9 @@ export function validateOffer(input: Record<string, unknown>, fullName: string) 
   const signature = String(input.signature ?? "").trim();
   if (idNumber.length < 5) errors.idNumber = "Enter the ID or passport number.";
   if (address.length < 5) errors.address = "Enter the purchaser address.";
+  if (signingPathForResidentialCountry(input.residentialCountry) === "country_required") {
+    errors.residentialCountry = "Enter the residential country. A missing or unknown country cannot choose a signing path.";
+  }
   if (nextOfKin.length < 3) errors.nextOfKin = "Enter a next of kin.";
   if (input.accepted !== true) errors.accepted = "Please accept the conditions to continue.";
   if (signature.toLowerCase() !== fullName.trim().toLowerCase()) errors.signature = "Type your full name as your signature.";
@@ -347,6 +352,7 @@ export async function submitOffer(store: SalesStore, input: { applicationId: str
   const offer = {
     idNumber: String(input.offer.idNumber).trim(),
     address: String(input.offer.address).trim(),
+    residentialCountry: residentialCountryFromBuyer(input.offer),
     nextOfKin: String(input.offer.nextOfKin).trim(),
     signature: String(input.offer.signature).trim(),
     accepted: true,
@@ -449,6 +455,10 @@ export function toBuyerPayload(app: SalesApplication) {
     documentUrl: AGREEMENT_REVIEW_DOCUMENT_URL,
     documentLabel: AGREEMENT_REVIEW_DOCUMENT_LABEL,
     inPersonLine: inPersonSigningLine(),
+    residentialCountry: residentialCountryFromBuyer(app.offer) || null,
+    signingPath: signingPathForResidentialCountry(residentialCountryFromBuyer(app.offer)),
+    prepaidDhlSentAt: agreement.prepaidDhlSentAt,
+    prepaidDhlTracking: agreement.prepaidDhlTracking,
   };
 }
 
@@ -526,7 +536,13 @@ export async function acknowledgeAndRequestAgreement(
 ) {
   requirePaidStage(app);
   const now = options.now ?? new Date().toISOString();
-  const result = unwrapAgreement(() => planAcknowledge(agreementOf(app), input, now, options.docusignEnabled));
+  const residentialCountry = residentialCountryFromBuyer(app.offer);
+  const result = unwrapAgreement(() => planAcknowledge(
+    agreementOf(app),
+    { ...input, residentialCountry, executionMethod: input.executionMethod },
+    now,
+    options.docusignEnabled,
+  ));
   return applyAgreement(store, app, result);
 }
 
@@ -564,8 +580,25 @@ export async function agreementsForStaff(store: SalesStore, staffUserId: string,
       followUp: followUpReview(state, nowMs),
       witnesses: state.witnesses,
       domiciliumAddress: state.domicilium?.address ?? null,
+      residentialCountry: residentialCountryFromBuyer(app.offer) || null,
+      signingPath: signingPathForResidentialCountry(residentialCountryFromBuyer(app.offer)),
+      prepaidDhlSentAt: state.prepaidDhlSentAt,
+      prepaidDhlTracking: state.prepaidDhlTracking,
     };
   });
+}
+
+export async function staffMarkPrepaidDhlSent(
+  store: SalesStore,
+  staffUserId: string,
+  applicationId: string,
+  input: { sent?: boolean; tracking?: string },
+  now = new Date().toISOString(),
+) {
+  const app = await paidForStaff(store, staffUserId, applicationId);
+  const path = signingPathForResidentialCountry(residentialCountryFromBuyer(app.offer));
+  const result = unwrapAgreement(() => planRecordPrepaidDhl(agreementOf(app), input, now, path));
+  return applyAgreement(store, app, result);
 }
 
 export async function staffMarkDispatched(store: SalesStore, staffUserId: string, applicationId: string, tracking: string, now = new Date().toISOString()) {
