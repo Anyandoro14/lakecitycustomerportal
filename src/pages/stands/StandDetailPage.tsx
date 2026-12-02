@@ -6,8 +6,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { WizardFrame } from "@/components/stand-sales/WizardFrame";
+import { confirmationLabel, PriceBreakdown } from "@/components/stand-sales/PriceBreakdown";
 import { standSalesApi, type StandCard } from "@/lib/stand-sales/api";
-import { formatMoney } from "@/lib/stand-sales/money";
 import { readStandSession, saveStandSession } from "@/lib/stand-sales/session";
 
 export default function StandDetailPage() {
@@ -22,6 +22,7 @@ export default function StandDetailPage() {
   const [phone, setPhone] = useState("");
   const [idNumber, setIdNumber] = useState("");
   const [address, setAddress] = useState("");
+  const [residentialCountry, setResidentialCountry] = useState("");
   const [nextOfKin, setNextOfKin] = useState("");
   const [signature, setSignature] = useState("");
   const [accepted, setAccepted] = useState(false);
@@ -71,10 +72,10 @@ export default function StandDetailPage() {
     setBusy(true);
     setFormError(null);
     try {
-      await standSalesApi.submitOffer(session.applicationId, session.accessToken, { idNumber, address, nextOfKin, signature, accepted });
+      await standSalesApi.submitOffer(session.applicationId, session.accessToken, { idNumber, address, residentialCountry, nextOfKin, signature, accepted });
       navigate(`/stands/${standNumber}/pay`);
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Could not save the offer.");
+      setFormError(err instanceof Error ? err.message : "Could not save the reservation.");
     } finally {
       setBusy(false);
     }
@@ -92,10 +93,7 @@ export default function StandDetailPage() {
             <CardContent className="space-y-2 p-6">
               <h1 className="font-display text-3xl">Stand {stand.standNumber}</h1>
               <p className="text-sm text-muted-foreground">{stand.sizeSqm} m² · Phase {stand.phase} · Range {stand.band}</p>
-              <p className="text-lg">{formatMoney(stand.priceCents)} incl. 15.5% VAT</p>
-              <p>Down payment $1,750.00</p>
-              <p>Legal fee $500.00</p>
-              <p className="font-medium">Due now $2,250.00</p>
+              {stand.quote ? <PriceBreakdown quote={stand.quote} /> : <p>A price is not available for this stand.</p>}
               {!stand.available && <p>This stand is reserved.</p>}
             </CardContent>
           </Card>
@@ -106,23 +104,26 @@ export default function StandDetailPage() {
               <Field id="email" label="Email" value={email} onChange={setEmail} type="email" />
               <Field id="phone" label="Phone" value={phone} onChange={setPhone} type="tel" />
               {formError && <p className="text-sm text-destructive">{formError}</p>}
-              <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Continue to the offer"}</Button>
+              <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Continue to reserve"}</Button>
             </form>
           )}
           {stand.available && step === "offer" && (
             <form onSubmit={saveOffer} className="space-y-4" data-testid="offer-form">
-              <h2 className="font-display text-2xl">Digital offer</h2>
-              <p className="text-sm text-muted-foreground">Purchaser {fullName}. Email and phone stay as you entered them. Nothing is charged on this step.</p>
+              <h2 className="font-display text-2xl">Reserve stand {stand.standNumber}</h2>
+              <p className="text-sm text-muted-foreground">Purchaser {fullName}. Your details reserve this stand while you complete your initial payment. Your formal Agreement of Sale is completed after payment.</p>
               <Field id="idNumber" label="ID or passport number" value={idNumber} onChange={setIdNumber} />
-              <Field id="address" label="Address" value={address} onChange={setAddress} />
+              <Field id="address" label="Residential address" value={address} onChange={setAddress} />
+              <Field id="residential-country" label="Residential country" value={residentialCountry} onChange={setResidentialCountry} />
               <Field id="nextOfKin" label="Next of kin" value={nextOfKin} onChange={setNextOfKin} />
-              <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
-                I accept the conditions of the offer, including the USD 2,250 due now.
-              </label>
-              <Field id="signature" label="Type your full name to sign" value={signature} onChange={setSignature} />
+              {stand.quote && (
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
+                  {confirmationLabel(stand.quote)}
+                </label>
+              )}
+              <Field id="signature" label="Type your full name to confirm your reservation" value={signature} onChange={setSignature} />
               {formError && <p className="text-sm text-destructive">{formError}</p>}
-              <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Continue to payment"}</Button>
+              <Button type="submit" disabled={busy || !stand.quote}>{busy ? "Saving…" : "Continue to payment"}</Button>
             </form>
           )}
         </div>

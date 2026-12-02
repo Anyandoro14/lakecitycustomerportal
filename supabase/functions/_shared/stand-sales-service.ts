@@ -1,8 +1,24 @@
 // Stand-sales orchestration shared by the edge functions and the local tests.
 // No Deno imports. Customer emails are queued, never delivered from here.
 
+import {
+  blankAgreement,
+  followUpReview,
+  planAcknowledge,
+  planActionRequired,
+  planBuyerReturn,
+  planCountersigned,
+  planDispatch,
+  planOriginalReceived,
+  planRecordPrepaidDhl,
+  AgreementTransitionError,
+  type AgreementState,
+  type TransitionResult,
+} from "./stand-sales-agreement.ts";
 import { renderStandSalesEmail } from "./stand-sales-email.ts";
-import { DUE_NOW_CENTS, VAT_NOTE, bandOf, priceBands, standPriceCents } from "./stand-pricing.ts";
+import { AGREEMENT_REVIEW_DOCUMENT_LABEL, AGREEMENT_REVIEW_DOCUMENT_URL, inPersonSigningLine, STAFF_AGREEMENT_NOTIFY_EMAIL } from "./stand-sales-office.ts";
+import { residentialCountryFromBuyer, signingPathForResidentialCountry } from "./stand-sales-signing-path.ts";
+import { DUE_NOW_CENTS, VAT_NOTE, bandOf, buildAgreementDocument, priceBands, quoteFromOffer, quoteStand, type StandQuote } from "./stand-pricing.ts";
 import {
   bracedApplicationId,
   buildLiteForm,
@@ -50,6 +66,7 @@ export interface SalesApplication {
   paymentAmountCents: number | null;
   portalUserId: string | null;
   accessTokenHash: string;
+  agreement?: AgreementState;
 }
 
 export interface StandListing {
@@ -61,6 +78,7 @@ export interface StandListing {
   band: "A" | "B" | "C" | null;
   available: boolean;
   status: string | null;
+  quote: StandQuote | null;
 }
 
 export interface StaffQueueRow {
@@ -89,7 +107,7 @@ export interface SalesStore {
   listAttempts(applicationId: string): Promise<PaymentAttempt[]>;
   getAttempt(reference: string): Promise<PaymentAttempt | null>;
   holdReason(reference: string): Promise<string | null>;
-  insertAttempt(row: { reference: string; applicationId: string; standNumber: string; nonce: string }): Promise<void>;
+  insertAttempt(row: { reference: string; applicationId: string; standNumber: string; nonce: string; amountCents: number }): Promise<void>;
   markAttempt(reference: string, status: PaymentAttempt["status"], cardStatus: number | null): Promise<void>;
   applyPayment(input: ApplyPaymentInput): Promise<ApplyStatus>;
   queueEmail(applicationId: string, template: string, to: string, subject: string, html: string): Promise<void>;
@@ -99,6 +117,17 @@ export interface SalesStore {
   createPortalUser(input: { email: string; password: string; fullName: string; phone: string; standNumber: string }): Promise<string>;
   setPortalUser(applicationId: string, userId: string): Promise<void>;
   isStaff(userId: string): Promise<boolean>;
+  saveAgreement(input: {
+    applicationId: string;
+    standInventoryId: string;
+    state: AgreementState;
+    wizardStatus: string | null;
+    requestedOn?: string | null;
+    signedOn?: string | null;
+  }): Promise<void>;
+  listPaidApplications(): Promise<SalesApplication[]>;
+  findPaidApplication(standNumber: string): Promise<SalesApplication | null>;
+  profileByUserId(userId: string): Promise<{ id: string; standNumber: string | null } | null>;
 }
 
 export async function sha256Hex(value: string): Promise<string> {
@@ -184,18 +213,20 @@ export async function startCardPayment(input: {
   const authorise = input.authoriseInfo ?? ((reference: string) => authoriseFromGateway(input.config, reference, input.fetchImpl ?? fetch));
   const deps = withBuyerEmail(input.store, input.config, authorise, app);
   const review = await reviewBeforeStart(deps, attempts);
+  const savedDue = quoteFromOffer(app.offer)?.dueNowCents ?? null;
   if (review.kind === "stop") {
     if (review.code === "already_approved") {
-      return { alreadyApproved: true, outcome: review.outcome, amountCents: DUE_NOW_CENTS, simulationAllowed: input.config.simulations, vatNote: VAT_NOTE };
+      return { alreadyApproved: true, outcome: review.outcome, amountCents: savedDue ?? DUE_NOW_CENTS, simulationAllowed: input.config.simulations, vatNote: VAT_NOTE };
     }
     throw new SalesError(review.status, review.outcome.message, review.code, review.outcome);
   }
+  if (savedDue == null) throw new SalesError(409, "This reservation has no saved price.", "quote_missing");
   const reference = newMerchantReference(app.standNumber);
   const nonce = newNonce();
-  await input.store.insertAttempt({ reference, applicationId: app.id, standNumber: app.standNumber, nonce });
+  await input.store.insertAttempt({ reference, applicationId: app.id, standNumber: app.standNumber, nonce, amountCents: savedDue });
   const form = await buildLiteForm({
     config: input.config,
-    amountCents: DUE_NOW_CENTS,
+    amountCents: savedDue,
     email: app.email,
     reference,
     nonce,
@@ -204,7 +235,7 @@ export async function startCardPayment(input: {
   });
   return {
     reference,
-    amountCents: DUE_NOW_CENTS,
+    amountCents: savedDue,
     action: form.action,
     fields: form.fields,
     simulationAllowed: input.config.simulations,
@@ -288,6 +319,9 @@ export function validateOffer(input: Record<string, unknown>, fullName: string) 
   const signature = String(input.signature ?? "").trim();
   if (idNumber.length < 5) errors.idNumber = "Enter the ID or passport number.";
   if (address.length < 5) errors.address = "Enter the purchaser address.";
+  if (signingPathForResidentialCountry(input.residentialCountry) === "country_required") {
+    errors.residentialCountry = "Enter the residential country. A missing or unknown country cannot choose a signing path.";
+  }
   if (nextOfKin.length < 3) errors.nextOfKin = "Enter a next of kin.";
   if (input.accepted !== true) errors.accepted = "Please accept the conditions to continue.";
   if (signature.toLowerCase() !== fullName.trim().toLowerCase()) errors.signature = "Type your full name as your signature.";
@@ -317,17 +351,22 @@ export async function submitOffer(store: SalesStore, input: { applicationId: str
   if (app.stage === "paid") throw new SalesError(409, "The offer can no longer be changed.", "already_paid");
   const errors = validateOffer(input.offer, app.fullName);
   if (Object.keys(errors).length) throw new SalesError(400, Object.values(errors)[0], "invalid_offer");
+  const stand = await store.standByNumber(app.standNumber);
+  if (!stand?.sizeSqm || stand.sizeSqm <= 0) throw new SalesError(409, "This stand has no size, so a price cannot be saved.", "quote_missing");
   const submittedAt = new Date().toISOString();
+  const quote = { ...quoteStand(stand.sizeSqm), quotedAt: submittedAt };
   const offer = {
     idNumber: String(input.offer.idNumber).trim(),
     address: String(input.offer.address).trim(),
+    residentialCountry: residentialCountryFromBuyer(input.offer),
     nextOfKin: String(input.offer.nextOfKin).trim(),
     signature: String(input.offer.signature).trim(),
     accepted: true,
     submittedAt,
+    quote,
   };
   await store.saveOffer(app.id, offer, submittedAt);
-  const email = renderStandSalesEmail({ template: "offer_completed", to: app.email, standNumber: app.standNumber, fullName: app.fullName });
+  const email = renderStandSalesEmail({ template: "offer_completed", to: app.email, standNumber: app.standNumber, fullName: app.fullName, quote });
   await store.queueEmail(app.id, email.template, email.to, email.subject, email.html);
   return { ok: true };
 }
@@ -390,11 +429,220 @@ export async function queueForStaff(store: SalesStore, staffUserId: string) {
   return store.listStaffQueue(Date.now());
 }
 
+export function agreementOf(app: SalesApplication): AgreementState {
+  return app.agreement ?? blankAgreement();
+}
+
+export function toBuyerPayload(app: SalesApplication) {
+  const agreement = agreementOf(app);
+  const quote = quoteFromOffer(app.offer);
+  return {
+    id: app.id,
+    standNumber: app.standNumber,
+    fullName: app.fullName,
+    email: app.email,
+    phone: app.phone,
+    stage: app.stage,
+    offer: app.offer,
+    paidAt: app.paidAt,
+    paymentReference: app.paymentReference,
+    paymentAmountCents: app.paymentAmountCents,
+    portalReady: Boolean(app.portalUserId),
+    agreementStatus: agreement.status,
+    executionMethod: agreement.executionMethod,
+    region: agreement.region,
+    acknowledgedAt: agreement.acknowledgedAt,
+    dispatchedAt: agreement.dispatchedAt,
+    dispatchTracking: agreement.dispatchTracking,
+    returnSubmittedAt: agreement.returnSubmittedAt,
+    returnTracking: agreement.returnTracking,
+    returnCourier: agreement.returnCourier,
+    originalReceivedAt: agreement.originalReceivedAt,
+    countersignedAt: agreement.countersignedAt,
+    actionMessage: agreement.status === "action_required" ? agreement.actionMessage : null,
+    documentUrl: AGREEMENT_REVIEW_DOCUMENT_URL,
+    documentLabel: AGREEMENT_REVIEW_DOCUMENT_LABEL,
+    inPersonLine: inPersonSigningLine(),
+    residentialCountry: residentialCountryFromBuyer(app.offer) || null,
+    signingPath: signingPathForResidentialCountry(residentialCountryFromBuyer(app.offer)),
+    prepaidDhlSentAt: agreement.prepaidDhlSentAt,
+    prepaidDhlTracking: agreement.prepaidDhlTracking,
+    quote,
+    agreementDocument: quote
+      ? buildAgreementDocument({ standNumber: app.standNumber, purchaser: app.fullName, quote })
+      : null,
+  };
+}
+
+export async function requireAgreementBuyer(store: SalesStore, input: {
+  applicationId?: string;
+  accessToken?: string;
+  standNumber?: string;
+  portalUser?: { id: string; standNumber: string | null } | null;
+}): Promise<SalesApplication> {
+  if (input.accessToken) {
+    const app = await requireBuyer(store, String(input.applicationId ?? ""), input.accessToken);
+    if (input.standNumber && input.standNumber !== app.standNumber) {
+      throw new SalesError(403, "This application link is not valid.", "forbidden");
+    }
+    return app;
+  }
+  const standNumber = String(input.standNumber ?? "");
+  const portal = input.portalUser;
+  if (!portal?.id || !portal.standNumber || portal.standNumber !== standNumber) {
+    throw new SalesError(403, "This application link is not valid.", "forbidden");
+  }
+  const app = await store.findPaidApplication(standNumber);
+  if (!app || app.stage !== "paid") throw new SalesError(403, "This application link is not valid.", "forbidden");
+  if (app.portalUserId && app.portalUserId !== portal.id) throw new SalesError(403, "This application link is not valid.", "forbidden");
+  return app;
+}
+
+function requirePaidStage(app: SalesApplication) {
+  if (app.stage !== "paid") throw new SalesError(409, "Your payment has not been confirmed yet.", "not_paid");
+}
+
+function unwrapAgreement<T>(run: () => T): T {
+  try {
+    return run();
+  } catch (error) {
+    if (error instanceof AgreementTransitionError) throw new SalesError(error.status, error.message, error.code);
+    throw error;
+  }
+}
+
+async function applyAgreement(store: SalesStore, app: SalesApplication, result: TransitionResult) {
+  await store.saveAgreement({
+    applicationId: app.id,
+    standInventoryId: app.standInventoryId,
+    state: result.state,
+    wizardStatus: result.wizardStatus,
+    requestedOn: result.requestedOn ?? null,
+    signedOn: result.signedOn ?? null,
+  });
+  for (const planned of result.emails) {
+    const to = planned.audience === "staff" ? STAFF_AGREEMENT_NOTIFY_EMAIL : app.email;
+    const tracking = planned.template === "agreement_sent_wet_signature"
+      ? result.state.dispatchTracking ?? ""
+      : result.state.returnTracking ?? "";
+    const email = renderStandSalesEmail({
+      template: planned.template,
+      to,
+      standNumber: app.standNumber,
+      fullName: app.fullName,
+      tracking,
+      courierName: result.state.returnCourier ?? "",
+      actionMessage: result.state.actionMessage ?? "",
+      executionMethod: result.state.executionMethod,
+    });
+    await store.queueEmail(app.id, email.template, email.to, email.subject, email.html);
+  }
+  return { ok: true as const, agreementStatus: result.state.status };
+}
+
+export async function acknowledgeAndRequestAgreement(
+  store: SalesStore,
+  app: SalesApplication,
+  input: Record<string, unknown>,
+  options: { docusignEnabled: boolean; now?: string },
+) {
+  requirePaidStage(app);
+  const now = options.now ?? new Date().toISOString();
+  const residentialCountry = residentialCountryFromBuyer(app.offer);
+  const result = unwrapAgreement(() => planAcknowledge(
+    agreementOf(app),
+    { ...input, residentialCountry, executionMethod: input.executionMethod },
+    now,
+    options.docusignEnabled,
+  ));
+  return applyAgreement(store, app, result);
+}
+
+export async function submitBuyerReturn(store: SalesStore, app: SalesApplication, input: Record<string, unknown>, now = new Date().toISOString()) {
+  requirePaidStage(app);
+  const result = unwrapAgreement(() => planBuyerReturn(agreementOf(app), input, now));
+  return applyAgreement(store, app, result);
+}
+
+async function paidForStaff(store: SalesStore, staffUserId: string, applicationId: string) {
+  if (!(await store.isStaff(staffUserId))) throw new SalesError(403, "Staff access is required.", "not_staff");
+  const app = await store.getApplication(applicationId);
+  if (!app || app.stage !== "paid") throw new SalesError(404, "That paid application was not found.", "not_found");
+  return app;
+}
+
+export async function agreementsForStaff(store: SalesStore, staffUserId: string, nowMs = Date.now()) {
+  if (!(await store.isStaff(staffUserId))) throw new SalesError(403, "Staff access is required.", "not_staff");
+  const apps = await store.listPaidApplications();
+  return apps.map((app) => {
+    const state = agreementOf(app);
+    return {
+      applicationId: app.id,
+      standNumber: app.standNumber,
+      fullName: app.fullName,
+      email: app.email,
+      status: state.status,
+      executionMethod: state.executionMethod,
+      region: state.region,
+      dispatchedAt: state.dispatchedAt,
+      dispatchTracking: state.dispatchTracking,
+      returnTracking: state.returnTracking,
+      returnCourier: state.returnCourier,
+      actionMessage: state.actionMessage,
+      followUp: followUpReview(state, nowMs),
+      witnesses: state.witnesses,
+      domiciliumAddress: state.domicilium?.address ?? null,
+      residentialCountry: residentialCountryFromBuyer(app.offer) || null,
+      signingPath: signingPathForResidentialCountry(residentialCountryFromBuyer(app.offer)),
+      prepaidDhlSentAt: state.prepaidDhlSentAt,
+      prepaidDhlTracking: state.prepaidDhlTracking,
+    };
+  });
+}
+
+export async function staffMarkPrepaidDhlSent(
+  store: SalesStore,
+  staffUserId: string,
+  applicationId: string,
+  input: { sent?: boolean; tracking?: string },
+  now = new Date().toISOString(),
+) {
+  const app = await paidForStaff(store, staffUserId, applicationId);
+  const path = signingPathForResidentialCountry(residentialCountryFromBuyer(app.offer));
+  const result = unwrapAgreement(() => planRecordPrepaidDhl(agreementOf(app), input, now, path));
+  return applyAgreement(store, app, result);
+}
+
+export async function staffMarkDispatched(store: SalesStore, staffUserId: string, applicationId: string, tracking: string, now = new Date().toISOString()) {
+  const app = await paidForStaff(store, staffUserId, applicationId);
+  const result = unwrapAgreement(() => planDispatch(agreementOf(app), tracking, now));
+  return applyAgreement(store, app, result);
+}
+
+export async function staffMarkOriginalReceived(store: SalesStore, staffUserId: string, applicationId: string, now = new Date().toISOString()) {
+  const app = await paidForStaff(store, staffUserId, applicationId);
+  const result = unwrapAgreement(() => planOriginalReceived(agreementOf(app), now));
+  return applyAgreement(store, app, result);
+}
+
+export async function staffMarkCountersigned(store: SalesStore, staffUserId: string, applicationId: string, now = new Date().toISOString()) {
+  const app = await paidForStaff(store, staffUserId, applicationId);
+  const result = unwrapAgreement(() => planCountersigned(agreementOf(app), now));
+  return applyAgreement(store, app, result);
+}
+
+export async function staffMarkActionRequired(store: SalesStore, staffUserId: string, applicationId: string, message: string, now = new Date().toISOString()) {
+  const app = await paidForStaff(store, staffUserId, applicationId);
+  const result = unwrapAgreement(() => planActionRequired(agreementOf(app), message, now));
+  return applyAgreement(store, app, result);
+}
+
 export function decorateStands(rows: Array<{ standNumber: string; phase: string | null; landUse: string | null; sizeSqm: number | null; status: string | null; wizardSaleStatus: string | null; paid: boolean }>): StandListing[] {
   const prices = rows.filter((r) => r.sizeSqm && r.sizeSqm > 0).map((r) => standPriceCents(r.sizeSqm!));
   const bands = priceBands(prices);
   return rows.map((row) => {
-    const priceCents = row.sizeSqm && row.sizeSqm > 0 ? standPriceCents(row.sizeSqm) : null;
+    const quote = row.sizeSqm && row.sizeSqm > 0 ? quoteStand(row.sizeSqm) : null;
+    const priceCents = quote ? quote.priceCents : null;
     const official = (row.status ?? "").trim().toLowerCase();
     const marketable = official === "available";
     const wizardFree = !row.wizardSaleStatus || row.wizardSaleStatus === "available";
@@ -404,6 +652,7 @@ export function decorateStands(rows: Array<{ standNumber: string; phase: string 
       landUse: row.landUse,
       sizeSqm: row.sizeSqm,
       priceCents,
+      quote,
       band: priceCents !== null && bands ? bandOf(priceCents, bands) : null,
       available: marketable && wizardFree && !row.paid,
       status: row.status,

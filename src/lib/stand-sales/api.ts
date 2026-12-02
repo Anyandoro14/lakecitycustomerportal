@@ -1,4 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
+import type { StandQuote } from "../../../supabase/functions/_shared/stand-pricing.ts";
+
+export type { StandQuote };
 
 export class StandSalesApiError extends Error {
   code?: string;
@@ -27,7 +30,17 @@ export interface StandCard {
   priceCents: number | null;
   band: "A" | "B" | "C" | null;
   available: boolean;
+  quote?: StandQuote | null;
 }
+
+export type AgreementStatus =
+  | "pending_review"
+  | "acknowledged"
+  | "dispatched"
+  | "return_submitted"
+  | "original_received"
+  | "countersigned"
+  | "action_required";
 
 export interface ApplicationView {
   id: string;
@@ -41,6 +54,49 @@ export interface ApplicationView {
   paymentReference: string | null;
   paymentAmountCents: number | null;
   portalReady: boolean;
+  agreementStatus?: AgreementStatus;
+  executionMethod?: "courier" | "in_person" | "docusign" | null;
+  region?: "domestic" | "diaspora" | null;
+  acknowledgedAt?: string | null;
+  dispatchedAt?: string | null;
+  dispatchTracking?: string | null;
+  returnSubmittedAt?: string | null;
+  returnTracking?: string | null;
+  returnCourier?: string | null;
+  originalReceivedAt?: string | null;
+  countersignedAt?: string | null;
+  actionMessage?: string | null;
+  documentUrl?: string;
+  documentLabel?: string;
+  inPersonLine?: string;
+  residentialCountry?: string | null;
+  signingPath?: "print_return" | "in_person_lawyers" | "country_required";
+  prepaidDhlSentAt?: string | null;
+  prepaidDhlTracking?: string | null;
+  quote?: StandQuote | null;
+  agreementDocument?: string | null;
+}
+
+export interface AgreementStaffRow {
+  applicationId: string;
+  standNumber: string;
+  fullName: string;
+  email: string;
+  status: AgreementStatus;
+  executionMethod: "courier" | "in_person" | "docusign" | null;
+  region: "domestic" | "diaspora" | null;
+  dispatchedAt: string | null;
+  dispatchTracking: string | null;
+  returnTracking: string | null;
+  returnCourier: string | null;
+  actionMessage: string | null;
+  followUp: { due: boolean; limitDays: number; overdueDays: number } | null;
+  witnesses: Array<{ name: string; idNumber: string }>;
+  domiciliumAddress: string | null;
+  residentialCountry: string | null;
+  signingPath: "print_return" | "in_person_lawyers" | "country_required";
+  prepaidDhlSentAt: string | null;
+  prepaidDhlTracking: string | null;
 }
 
 async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T> {
@@ -66,6 +122,24 @@ export const standSalesApi = {
     invoke<{ ok: boolean }>("stand-sales", { action: "submit-offer", applicationId, accessToken, offer }),
   get: (applicationId: string, accessToken: string) =>
     invoke<{ application: ApplicationView }>("stand-sales", { action: "get", applicationId, accessToken }),
+  getForPortal: (standNumber: string) =>
+    invoke<{ application: ApplicationView }>("stand-sales", { action: "get", standNumber }),
+  acknowledgeAgreement: (input: {
+    applicationId?: string;
+    accessToken?: string;
+    standNumber: string;
+    accepted: boolean;
+    domiciliumAddress: string;
+    witnesses: Array<{ name: string; idNumber: string }>;
+  }) => invoke<{ ok: boolean; agreementStatus: string }>("stand-sales", { action: "acknowledge-and-request-agreement", ...input }),
+  submitBuyerReturn: (input: {
+    applicationId?: string;
+    accessToken?: string;
+    standNumber: string;
+    tracking: string;
+    courierName: string;
+    witnessesConfirmed: boolean;
+  }) => invoke<{ ok: boolean; agreementStatus: string }>("stand-sales", { action: "submit-buyer-return", ...input }),
   createPortalLogin: (applicationId: string, accessToken: string, standNumber: string, password: string) =>
     invoke<{ ok: boolean }>("stand-sales", { action: "create-portal-login", applicationId, accessToken, standNumber, password }),
   startPayment: (applicationId: string, accessToken: string) =>
@@ -84,4 +158,15 @@ export const standSalesApi = {
     invoke<PaymentView>("iveri-init", { action: "simulate", applicationId, accessToken, reference, cardStatus, ...extra }),
   staffQueue: () => invoke<{ rows: Array<Record<string, unknown>> }>("stand-sales", { action: "staff-queue" }),
   staffDismiss: (reference: string) => invoke<{ ok: boolean }>("stand-sales", { action: "staff-dismiss", reference }),
+  staffAgreements: () => invoke<{ rows: AgreementStaffRow[] }>("stand-sales", { action: "staff-agreements-queue" }),
+  staffMarkDispatched: (applicationId: string, tracking: string) =>
+    invoke<{ ok: boolean }>("stand-sales", { action: "staff-mark-dispatched", applicationId, tracking }),
+  staffMarkPrepaidDhlSent: (applicationId: string, sent: boolean, tracking: string) =>
+    invoke<{ ok: boolean }>("stand-sales", { action: "staff-mark-prepaid-dhl-sent", applicationId, sent, tracking }),
+  staffMarkOriginalReceived: (applicationId: string) =>
+    invoke<{ ok: boolean }>("stand-sales", { action: "staff-mark-original-received", applicationId }),
+  staffMarkCountersigned: (applicationId: string) =>
+    invoke<{ ok: boolean }>("stand-sales", { action: "staff-mark-countersigned", applicationId }),
+  staffMarkActionRequired: (applicationId: string, message: string) =>
+    invoke<{ ok: boolean }>("stand-sales", { action: "staff-mark-action-required", applicationId, message }),
 };
