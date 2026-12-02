@@ -101,6 +101,33 @@ export async function liteTransactionToken(input: {
   return `${time}:${await sha256Hex(input.secret + time + TOKEN_RESOURCE + input.applicationIdBraced + input.amountCents + input.email)}`;
 }
 
+/** Rejects a callback token that was not produced by liteTransactionToken. */
+export async function liteTransactionTokenMatches(input: {
+  secret: string;
+  token: string;
+  applicationIdBraced: string;
+  amountCents: string;
+  email: string;
+}): Promise<boolean> {
+  const token = input.token.trim();
+  const split = token.indexOf(":");
+  if (split <= 0) return false;
+  const time = token.slice(0, split);
+  const hash = token.slice(split + 1);
+  if (!/^\d+$/.test(time) || !/^[0-9a-f]{64}$/.test(hash)) return false;
+  const expected = await liteTransactionToken({
+    secret: input.secret,
+    applicationIdBraced: input.applicationIdBraced,
+    amountCents: input.amountCents,
+    email: input.email,
+    nowSeconds: Number(time),
+  });
+  if (expected.length !== token.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ token.charCodeAt(i);
+  return diff === 0;
+}
+
 export interface LiteForm {
   action: string;
   fields: Record<string, string>;
@@ -436,7 +463,7 @@ export async function processIveriReturn(
     applied,
     reason: applied,
     ...needsCheckResult(
-      "Your payment was approved, but this stand could not be reserved for you (it may already be sold). LakeCity Accounts will contact you about a refund or another stand; please don't pay again.",
+      "This stand is already sold. The payment was not applied, the stand is not yours, and the charge is recorded for a refund. Please don't pay again.",
     ),
   };
 }

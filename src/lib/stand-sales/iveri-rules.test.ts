@@ -341,6 +341,92 @@ describe("start payment uses the re-check", () => {
     expect(started.alreadyApproved).toBe(true);
     expect(inserted).toBe(0);
   });
+
+  it("refuses to start a payment when the stand is already sold", async () => {
+    const token = "buyer-token";
+    const hash = await sha256Hex(token);
+    let inserted = 0;
+    const store = {
+      standByNumber: async () => ({ id: "inv-1", standNumber: "3076", available: true, availability: "sold" as const, sizeSqm: 1622 }),
+      getApplication: async () => ({
+        id: "app-1",
+        standNumber: "3076",
+        standInventoryId: "inv-1",
+        fullName: "Tariro Moyo",
+        email: "tariro@example.com",
+        phone: "+263771234567",
+        stage: "offer" as const,
+        offer: { accepted: true },
+        paidAt: null,
+        paymentReference: null,
+        paymentAmountCents: null,
+        portalUserId: null,
+        accessTokenHash: hash,
+      }),
+      listAttempts: async () => [],
+      insertAttempt: async () => { inserted += 1; },
+      beginCheckout: async () => "sold" as const,
+    } as unknown as SalesStore;
+    await expect(startCardPayment({
+      store,
+      config,
+      applicationId: "app-1",
+      accessToken: token,
+      returnUrl: "http://127.0.0.1:54321/functions/v1/iveri-return",
+    })).rejects.toMatchObject({ code: "sold" });
+    expect(inserted).toBe(0);
+  });
+
+  it("starts a new payment after the earlier approval was returned to the pool", async () => {
+    const token = "buyer-token";
+    const hash = await sha256Hex(token);
+    let inserted = 0;
+    const store = {
+      standByNumber: async () => ({ id: "inv-1", standNumber: "3076", available: true, sizeSqm: 1622 }),
+      getApplication: async () => ({
+        id: "app-1",
+        standNumber: "3076",
+        standInventoryId: "inv-1",
+        fullName: "Tariro Moyo",
+        email: "tariro@example.com",
+        phone: "+263771234567",
+        stage: "offer" as const,
+        offer: { accepted: true },
+        paidAt: null,
+        paymentReference: null,
+        paymentAmountCents: null,
+        portalUserId: null,
+        accessTokenHash: hash,
+      }),
+      listAttempts: async () => [{
+        reference: "LC3076-OLDER111",
+        applicationId: "app-1",
+        standNumber: "3076",
+        amountCents: 225000,
+        nonce: "abc123noncevalue",
+        status: "approved" as const,
+        cardStatus: 0,
+        createdAt: "2026-11-25T10:00:00.000Z",
+        dismissedAt: "2026-12-02T01:00:00.000Z",
+      }],
+      getAttempt: async () => null,
+      holdReason: async () => null,
+      insertAttempt: async () => { inserted += 1; },
+      markAttempt: async () => undefined,
+      applyPayment: async () => "applied" as ApplyStatus,
+      queueEmail: async () => undefined,
+      beginCheckout: async () => "started" as const,
+    } as unknown as SalesStore;
+    const started = await startCardPayment({
+      store,
+      config,
+      applicationId: "app-1",
+      accessToken: token,
+      returnUrl: "http://127.0.0.1:54321/functions/v1/iveri-return",
+    });
+    expect(started.alreadyApproved).toBeUndefined();
+    expect(inserted).toBe(1);
+  });
 });
 
 describe("emails stay in tests and the outbox", () => {

@@ -24,6 +24,7 @@ export function PaymentPanel(props: {
   error: string | null;
   busy: boolean;
   simulationAllowed: boolean;
+  purchase?: "open" | "yours" | "sold" | "unavailable";
   onPay: () => void;
   onCheck: () => void;
   onClear: () => void;
@@ -37,10 +38,34 @@ export function PaymentPanel(props: {
       <div className="space-y-4" data-testid="payment-received">
         <CheckCircle2 className="h-10 w-10 text-primary" />
         <h2 className="font-display text-2xl">Payment received</h2>
-        <p className="text-sm text-muted-foreground">Stand {props.standNumber} is reserved for you. Reference {props.paymentReference}.</p>
+        <p className="text-sm text-muted-foreground">Stand {props.standNumber} is allocated to you. Reference {props.paymentReference}.</p>
         <Button asChild>
           <Link to={`/stands/${props.standNumber}/welcome`}>Continue</Link>
         </Button>
+      </div>
+    );
+  }
+
+  if (props.result?.result === "second_charge") {
+    return (
+      <div className="space-y-3" data-testid="second-charge">
+        <h2 className="font-display text-2xl">{props.result.title}</h2>
+        <p className="text-sm text-muted-foreground">{props.result.message}</p>
+        <p className="text-sm">This charge is recorded for a refund. It does not pay for the stand again.</p>
+      </div>
+    );
+  }
+
+  if (props.purchase === "sold" || props.purchase === "unavailable") {
+    const sold = props.purchase === "sold";
+    return (
+      <div className="space-y-3" data-testid="stand-not-for-sale">
+        <h2 className="font-display text-2xl">{sold ? "This stand is sold" : "This stand is unavailable"}</h2>
+        <p className="text-sm text-muted-foreground">
+          {sold
+            ? "It can't be paid for again."
+            : "Someone else is paying for this stand. If that payment does not finish, it can be paid again."}
+        </p>
       </div>
     );
   }
@@ -72,7 +97,7 @@ export function PaymentPanel(props: {
         </div>
         <Button size="lg" onClick={props.onPay} disabled={props.busy || held} data-testid="pay-by-card">
           {props.busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CreditCard className="mr-2 h-4 w-4" />}
-          {notApproved && !held ? "Try again" : "Pay $2,250.00 by card"}
+          {notApproved && !held ? "Try again" : `Pay ${formatMoney(props.amountCents)} by card`}
         </Button>
       </div>
       {props.simulationAllowed && props.onSimulate && (

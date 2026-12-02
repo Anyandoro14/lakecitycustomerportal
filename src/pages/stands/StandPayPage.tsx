@@ -4,9 +4,8 @@ import { Loader2 } from "lucide-react";
 import { PaymentPanel } from "@/components/stand-sales/PaymentPanel";
 import { WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { StandSalesApiError, standSalesApi, type ApplicationView, type PaymentView } from "@/lib/stand-sales/api";
+import { getDueNowCents } from "@/lib/stand-sales/due-now";
 import { readStandSession } from "@/lib/stand-sales/session";
-
-const DUE = 225000;
 
 function postToGateway(action: string, fields: Record<string, string>) {
   const form = document.createElement("form");
@@ -23,7 +22,38 @@ function postToGateway(action: string, fields: Record<string, string>) {
   form.submit();
 }
 
+function isStand0000Preview() {
+  if (!import.meta.env.DEV) return false;
+  return new URLSearchParams(window.location.search).get("preview") === "stand-0000";
+}
+
+function StandPayPreview() {
+  const sold = new URLSearchParams(window.location.search).get("sold") === "1";
+  return (
+    <WizardFrame step={2}>
+      <PaymentPanel
+        standNumber="0000"
+        amountCents={getDueNowCents()}
+        paid={false}
+        purchase={sold ? "sold" : "open"}
+        result={null}
+        error={null}
+        busy={false}
+        simulationAllowed={false}
+        onPay={() => undefined}
+        onCheck={() => undefined}
+        onClear={() => undefined}
+      />
+    </WizardFrame>
+  );
+}
+
 export default function StandPayPage() {
+  if (isStand0000Preview()) return <StandPayPreview />;
+  return <StandPayLive />;
+}
+
+function StandPayLive() {
   const { standNumber = "" } = useParams();
   const navigate = useNavigate();
   const session = readStandSession();
@@ -34,6 +64,7 @@ export default function StandPayPage() {
   const [simulationAllowed, setSimulationAllowed] = useState(false);
   const [reference, setReference] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [purchase, setPurchase] = useState<"open" | "yours" | "sold" | "unavailable">("open");
 
   useEffect(() => {
     const current = readStandSession();
@@ -41,7 +72,10 @@ export default function StandPayPage() {
       setLoading(false);
       return;
     }
-    standSalesApi.get(current.applicationId, current.accessToken).then((res) => setApplication(res.application)).catch((err) => setError(err instanceof Error ? err.message : "Could not load the application.")).finally(() => setLoading(false));
+    standSalesApi.get(current.applicationId, current.accessToken).then((res) => {
+      setApplication(res.application);
+      if (res.purchase) setPurchase(res.purchase);
+    }).catch((err) => setError(err instanceof Error ? err.message : "Could not load the application.")).finally(() => setLoading(false));
   }, [standNumber]);
 
   function show(view: PaymentView) {
@@ -66,6 +100,8 @@ export default function StandPayPage() {
       if (started.action && started.fields) postToGateway(started.action, started.fields);
     } catch (err) {
       const apiError = err as StandSalesApiError;
+      if (apiError.code === "sold") setPurchase("sold");
+      if (apiError.code === "in_checkout" || apiError.code === "stand_unavailable") setPurchase("unavailable");
       if (apiError.outcome) setResult(apiError.outcome);
       setError(err instanceof Error ? err.message : "We couldn't start the payment.");
     } finally {
@@ -118,8 +154,9 @@ export default function StandPayPage() {
       {loading ? <Loader2 className="h-6 w-6 animate-spin" aria-label="Loading payment" /> : (
         <PaymentPanel
           standNumber={standNumber}
-          amountCents={DUE}
-          paid={application?.stage === "paid"}
+          amountCents={getDueNowCents(application)}
+          paid={application?.stage === "paid" || purchase === "yours"}
+          purchase={purchase}
           paymentReference={application?.paymentReference}
           result={result}
           error={error}

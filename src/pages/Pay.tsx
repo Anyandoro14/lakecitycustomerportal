@@ -28,6 +28,7 @@ const Pay = () => {
 
   const [loading, setLoading] = useState(true);
   const [stand, setStand] = useState<any>(null);
+  const [standSold, setStandSold] = useState(false);
   const flowStarted = useRef(false);
   const instructionsSeen = useRef<Set<string>>(new Set());
 
@@ -62,6 +63,12 @@ const Pay = () => {
         if (!active) return;
         const first = data?.stands?.[0] || null;
         setStand(first);
+        const standNumber = String(first?.standNumber ?? "");
+        if (standNumber) {
+          const { data: sales } = await supabase.functions.invoke("stand-sales", { body: { action: "list-stands" } });
+          const match = (sales?.stands ?? []).find((item: { standNumber?: string; availability?: string }) => item.standNumber === standNumber);
+          if (active) setStandSold(match?.availability === "sold");
+        }
       } catch {
         if (active) {
           toast({
@@ -113,6 +120,12 @@ const Pay = () => {
           </div>
         </Card>
 
+        {standSold ? (
+          <section className="space-y-2" data-testid="pay-stand-sold">
+            <h2 className="text-lg font-semibold text-foreground">This stand is sold</h2>
+            <p className="text-sm text-muted-foreground">It can't be paid for again.</p>
+          </section>
+        ) : (
         <section className="space-y-4" aria-labelledby="online-payment">
           <div>
             <h2 id="online-payment" className="text-lg font-semibold text-foreground">Pay online with ZikiMall</h2>
@@ -136,6 +149,7 @@ const Pay = () => {
             <li>Choose a supported payment option and submit.</li>
           </ol>
         </section>
+        )}
 
         <section
           className="space-y-3 border-t border-border pt-5 ph-no-capture"

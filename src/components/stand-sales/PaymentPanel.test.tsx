@@ -71,7 +71,17 @@ describe("ZikiMall option", () => {
       "After paying, email your proof of payment to admin@lakecity.co.zw with the stand number 3076.",
     );
     expect(screen.getByTestId("zikimall-settlement")).toHaveTextContent("ending 0018");
-    expect(screen.getByTestId("zikimall-option").textContent).not.toMatch(/moves on automatically|reserved|marked paid/i);
+    expect(screen.queryByTestId("zikimall-hold-button")).not.toBeInTheDocument();
+    expect(screen.getByTestId("zikimall-option").textContent).not.toMatch(/moves on automatically|reserved|marked paid|\bheld\b|\ballocated\b/i);
     expect(screen.getByTestId("zikimall-option").textContent).not.toMatch(/\d{5,}/);
+  });
+
+  it("hides card and ZikiMall once the stand is sold", () => {
+    render(<PaymentPanel {...base} result={null} purchase="sold" />);
+    expect(screen.getByTestId("stand-not-for-sale")).toHaveTextContent("This stand is sold");
+    expect(screen.getByTestId("stand-not-for-sale")).toHaveTextContent("It can't be paid for again.");
+    expect(screen.queryByTestId("pay-by-card")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("zikimall-option")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("zikimall-link")).not.toBeInTheDocument();
   });
 });

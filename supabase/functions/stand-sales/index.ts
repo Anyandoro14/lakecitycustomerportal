@@ -22,7 +22,9 @@ serve(async (req) => {
         if (!app || (await sha256Hex(String(body.accessToken ?? ""))) !== app.accessTokenHash) {
           return json({ error: "This application link is not valid." }, 403);
         }
+        const purchase = (await store.purchaseState?.(app.id)) ?? (app.stage === "paid" ? "yours" : "open");
         return json({
+          purchase,
           application: {
             id: app.id,
             standNumber: app.standNumber,
@@ -57,6 +59,46 @@ serve(async (req) => {
         }
         return json({ rows: await queueForStaff(store, data.user.id) });
       }
+      case "staff-allocated":
+      case "staff-return-to-pool": {
+        const token = (req.headers.get("Authorization") || "").replace("Bearer ", "").trim();
+        const { data } = await db.auth.getUser(token);
+        if (!data.user) return json({ error: "Please sign in as LakeCity staff." }, 401);
+        if (!(await store.isStaff(data.user.id))) return json({ error: "Staff access is required.", code: "not_staff" }, 403);
+        if (body.action === "staff-return-to-pool") {
+          const { data: result, error } = await db.rpc("return_stand_to_pool", {
+            p_application_id: String(body.applicationId ?? ""),
+            p_staff_user_id: data.user.id,
+            p_reason: String(body.reason ?? ""),
+          });
+          if (error) return json({ error: "Something went wrong. Please try again." }, 500);
+          const code = String(result ?? "");
+          if (code === "not_staff") return json({ error: "Staff access is required.", code }, 403);
+          if (code === "reason") return json({ error: "Enter a reason.", code }, 400);
+          if (code !== "returned") return json({ error: "That stand is not allocated.", code }, 409);
+          const returned = await store.getApplication(String(body.applicationId ?? ""));
+          return json({ ok: true, standNumber: returned?.standNumber ?? "" });
+        }
+        const tenantId = await lakecityTenantId(db);
+        const { data: paidRows, error: paidError } = await db
+          .from("stand_sales_applications")
+          .select("id, stand_number, full_name, email, phone, paid_at, payment_reference, payment_amount_cents")
+          .eq("tenant_id", tenantId)
+          .eq("stage", "paid")
+          .is("returned_to_pool_at", null);
+        if (paidError) return json({ error: "Could not load allocated stands." }, 500);
+        const rows = (paidRows ?? []).map((row: { id: string; stand_number: string; full_name: string; email: string; phone: string; paid_at: string | null; payment_reference: string | null; payment_amount_cents: number | null }) => ({
+          applicationId: row.id,
+          standNumber: row.stand_number,
+          fullName: row.full_name,
+          email: row.email,
+          phoneLast4: (row.phone || "").replace(/\D/g, "").slice(-4),
+          paidAt: row.paid_at,
+          paymentReference: row.payment_reference,
+          amountCents: row.payment_amount_cents,
+        }));
+        return json({ rows });
+      }
       default:
         return json({ error: "Unknown action." }, 400);
     }
@@ -66,3 +108,4 @@ serve(async (req) => {
     return json({ error: "Something went wrong. Please try again." }, 500);
   }
 });
+

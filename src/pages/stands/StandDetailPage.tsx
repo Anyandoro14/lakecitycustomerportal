@@ -96,7 +96,7 @@ export default function StandDetailPage() {
               <p>Down payment $1,750.00</p>
               <p>Legal fee $500.00</p>
               <p className="font-medium">Due now $2,250.00</p>
-              {!stand.available && <p>This stand is reserved.</p>}
+              {!stand.available && <p data-testid="stand-state">{stand.availability === "sold" ? "This stand is sold." : "This stand is unavailable."}</p>}
             </CardContent>
           </Card>
           {stand.available && step === "contact" && (

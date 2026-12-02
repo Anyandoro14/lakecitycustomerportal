@@ -1,12 +1,14 @@
 // Stand-sales orchestration shared by the edge functions and the local tests.
 // No Deno imports. Customer emails are queued, never delivered from here.
 
+import { CHECKOUT_LOCK_MINUTES } from "./stand-allocation.ts";
 import { renderStandSalesEmail } from "./stand-sales-email.ts";
 import { DUE_NOW_CENTS, VAT_NOTE, bandOf, priceBands, standPriceCents } from "./stand-pricing.ts";
 import {
   bracedApplicationId,
   buildLiteForm,
   isHold,
+  liteTransactionTokenMatches,
   isStaffAttention,
   newMerchantReference,
   newNonce,
@@ -50,6 +52,9 @@ export interface SalesApplication {
   paymentAmountCents: number | null;
   portalUserId: string | null;
   accessTokenHash: string;
+  zikimallHoldExpiresAt?: string | null;
+  zikimallHoldReleasedAt?: string | null;
+  zikimallConfirmedAt?: string | null;
 }
 
 export interface StandListing {
@@ -60,6 +65,7 @@ export interface StandListing {
   priceCents: number | null;
   band: "A" | "B" | "C" | null;
   available: boolean;
+  availability: "available" | "sold" | "unavailable";
   status: string | null;
 }
 
@@ -75,7 +81,10 @@ export interface StaffQueueRow {
 
 export interface SalesStore {
   listStands(): Promise<StandListing[]>;
-  standByNumber(standNumber: string): Promise<{ id: string; standNumber: string; available: boolean; sizeSqm: number | null } | null>;
+  standByNumber(standNumber: string): Promise<{ id: string; standNumber: string; available: boolean; availability?: "available" | "sold" | "unavailable"; sizeSqm: number | null } | null>;
+  beginCheckout?(applicationId: string, lockMinutes: number): Promise<"started" | "sold" | "unavailable" | "in_checkout">;
+  releaseCheckout?(applicationId: string): Promise<void>;
+  purchaseState?(applicationId: string): Promise<"open" | "yours" | "sold" | "unavailable">;
   insertApplication(row: {
     standInventoryId: string;
     standNumber: string;
@@ -176,10 +185,13 @@ export async function startCardPayment(input: {
   authoriseInfo?: (reference: string) => Promise<AuthoriseInfo>;
 }) {
   const app = await requireBuyer(input.store, input.applicationId, input.accessToken);
-  if (app.stage === "paid") throw new SalesError(409, "This application has already been paid.", "already_paid");
+  if (app.stage === "paid") throw new SalesError(409, "This stand is sold. It can't be paid for again.", "sold");
   if (!app.offer || app.stage !== "offer") throw new SalesError(409, "Complete the offer form first.", "offer_required");
   const stand = await input.store.standByNumber(app.standNumber);
-  if (!stand?.available) throw new SalesError(409, "Sorry, this stand is no longer available.", "stand_unavailable");
+  if (!input.store.beginCheckout && !stand?.available) {
+    const sold = stand?.availability === "sold";
+    throw new SalesError(409, sold ? "This stand is sold. It can't be paid for again." : "This stand is unavailable.", sold ? "sold" : "stand_unavailable");
+  }
   const attempts = await input.store.listAttempts(app.id);
   const authorise = input.authoriseInfo ?? ((reference: string) => authoriseFromGateway(input.config, reference, input.fetchImpl ?? fetch));
   const deps = withBuyerEmail(input.store, input.config, authorise, app);
@@ -190,9 +202,19 @@ export async function startCardPayment(input: {
     }
     throw new SalesError(review.status, review.outcome.message, review.code, review.outcome);
   }
+  if (input.store.beginCheckout) {
+    const gate = await input.store.beginCheckout(app.id, CHECKOUT_LOCK_MINUTES);
+    if (gate === "sold") throw new SalesError(409, "This stand is sold. It can't be paid for again.", "sold");
+    if (gate !== "started") throw new SalesError(409, "This stand is already being paid for. If that payment does not finish, it can be paid again.", "in_checkout");
+  }
   const reference = newMerchantReference(app.standNumber);
   const nonce = newNonce();
-  await input.store.insertAttempt({ reference, applicationId: app.id, standNumber: app.standNumber, nonce });
+  try {
+    await input.store.insertAttempt({ reference, applicationId: app.id, standNumber: app.standNumber, nonce });
+  } catch (error) {
+    await input.store.releaseCheckout?.(app.id);
+    throw error;
+  }
   const form = await buildLiteForm({
     config: input.config,
     amountCents: DUE_NOW_CENTS,
@@ -236,6 +258,7 @@ export async function handleGatewayReturn(input: {
   config: IveriConfig;
   reference: string;
   kind?: string;
+  postedToken?: string | null;
   fetchImpl?: typeof fetch;
   authoriseInfo?: (reference: string) => Promise<AuthoriseInfo>;
 }) {
@@ -243,6 +266,27 @@ export async function handleGatewayReturn(input: {
   if (!attempt) return null;
   const app = await input.store.getApplication(attempt.applicationId);
   if (!app) return null;
+  if (input.postedToken && input.config.sharedSecret) {
+    const matches = await liteTransactionTokenMatches({
+      secret: input.config.sharedSecret,
+      token: input.postedToken,
+      applicationIdBraced: bracedApplicationId(input.config.applicationId),
+      amountCents: String(attempt.amountCents),
+      email: app.email.trim().slice(0, 40),
+    });
+    if (!matches) {
+      return {
+        result: "error" as const,
+        cardStatus: null,
+        title: "Payment not confirmed",
+        message: "This payment result could not be verified. No stand was allocated.",
+        applicationId: app.id,
+        reference: input.reference,
+        applied: null,
+        reason: "bad_token",
+      };
+    }
+  }
   const authorise = input.authoriseInfo ?? ((reference: string) => authoriseFromGateway(input.config, reference, input.fetchImpl ?? fetch));
   const deps = withBuyerEmail(input.store, input.config, authorise, app);
   return processIveriReturn(deps, { reference: input.reference, kind: input.kind });
@@ -299,7 +343,8 @@ export async function createApplication(store: SalesStore, input: { standNumber:
   if (Object.keys(errors).length) throw new SalesError(400, Object.values(errors)[0], "invalid_contact");
   const stand = await store.standByNumber(input.standNumber.trim());
   if (!stand) throw new SalesError(404, "That stand is not in this campaign.", "stand_missing");
-  if (!stand.available) throw new SalesError(409, "Sorry, this stand is no longer available.", "stand_unavailable");
+  if (stand.availability === "sold") throw new SalesError(409, "This stand is sold. It can't be paid for again.", "sold");
+  if (!stand.available) throw new SalesError(409, "This stand is unavailable.", "stand_unavailable");
   const accessToken = newAccessToken();
   const app = await store.insertApplication({
     standInventoryId: stand.id,
@@ -390,7 +435,7 @@ export async function queueForStaff(store: SalesStore, staffUserId: string) {
   return store.listStaffQueue(Date.now());
 }
 
-export function decorateStands(rows: Array<{ standNumber: string; phase: string | null; landUse: string | null; sizeSqm: number | null; status: string | null; wizardSaleStatus: string | null; paid: boolean }>): StandListing[] {
+export function decorateStands(rows: Array<{ standNumber: string; phase: string | null; landUse: string | null; sizeSqm: number | null; status: string | null; wizardSaleStatus: string | null; paid: boolean; checkoutLocked?: boolean }>): StandListing[] {
   const prices = rows.filter((r) => r.sizeSqm && r.sizeSqm > 0).map((r) => standPriceCents(r.sizeSqm!));
   const bands = priceBands(prices);
   return rows.map((row) => {
@@ -398,6 +443,8 @@ export function decorateStands(rows: Array<{ standNumber: string; phase: string 
     const official = (row.status ?? "").trim().toLowerCase();
     const marketable = official === "available";
     const wizardFree = !row.wizardSaleStatus || row.wizardSaleStatus === "available";
+    const sold = row.paid || row.wizardSaleStatus === "paid" || row.wizardSaleStatus === "signed";
+    const availability = sold ? "sold" : !marketable || !wizardFree || row.checkoutLocked ? "unavailable" : "available";
     return {
       standNumber: row.standNumber,
       phase: row.phase,
@@ -405,7 +452,8 @@ export function decorateStands(rows: Array<{ standNumber: string; phase: string 
       sizeSqm: row.sizeSqm,
       priceCents,
       band: priceCents !== null && bands ? bandOf(priceCents, bands) : null,
-      available: marketable && wizardFree && !row.paid,
+      available: availability === "available",
+      availability,
       status: row.status,
     };
   });

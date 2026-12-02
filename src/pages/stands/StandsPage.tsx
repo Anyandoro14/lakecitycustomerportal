@@ -9,17 +9,38 @@ import { formatMoney } from "@/lib/stand-sales/money";
 
 type Filter = "all" | "A" | "B" | "C";
 
+function previewStands(): StandCard[] | null {
+  if (!import.meta.env.DEV) return null;
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("preview") !== "stand-0000") return null;
+  const sold = params.get("sold") === "1";
+  return [
+    {
+      standNumber: "0000",
+      phase: "1",
+      landUse: "Residential",
+      sizeSqm: 100,
+      priceCents: 450000,
+      band: "A",
+      available: !sold,
+      availability: sold ? "sold" : "available",
+    },
+  ];
+}
+
 export default function StandsPage() {
-  const [stands, setStands] = useState<StandCard[] | null>(null);
+  const isPreview = import.meta.env.DEV && new URLSearchParams(window.location.search).get("preview") === "stand-0000";
+  const [stands, setStands] = useState<StandCard[] | null>(() => previewStands());
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
 
   function load() {
+    if (isPreview) return;
     setError(null);
     setStands(null);
     standSalesApi.listStands().then((res) => setStands(res.stands)).catch((err) => setError(err instanceof Error ? err.message : "Could not load the stands."));
   }
-  useEffect(load, []);
+  useEffect(load, [isPreview]);
 
   const visible = useMemo(() => (stands ?? []).filter((stand) => filter === "all" || stand.band === filter), [stands, filter]);
   const available = (stands ?? []).filter((stand) => stand.available).length;
@@ -64,7 +85,7 @@ export default function StandsPage() {
                     <Link to={`/stands/${stand.standNumber}`}>Select stand</Link>
                   </Button>
                 ) : (
-                  <p className="text-sm">Reserved</p>
+                  <p className="text-sm" data-testid={`stand-${stand.standNumber}-state`}>{stand.availability === "sold" ? "Sold" : "Unavailable"}</p>
                 )}
               </CardContent>
             </Card>

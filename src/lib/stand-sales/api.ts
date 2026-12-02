@@ -27,6 +27,7 @@ export interface StandCard {
   priceCents: number | null;
   band: "A" | "B" | "C" | null;
   available: boolean;
+  availability?: "available" | "sold" | "unavailable";
 }
 
 export interface ApplicationView {
@@ -41,6 +42,17 @@ export interface ApplicationView {
   paymentReference: string | null;
   paymentAmountCents: number | null;
   portalReady: boolean;
+}
+
+export interface AllocatedStandRow {
+  applicationId: string;
+  standNumber: string;
+  fullName: string;
+  email: string;
+  phoneLast4: string;
+  paidAt: string | null;
+  paymentReference: string | null;
+  amountCents: number | null;
 }
 
 async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T> {
@@ -65,7 +77,7 @@ export const standSalesApi = {
   submitOffer: (applicationId: string, accessToken: string, offer: Record<string, unknown>) =>
     invoke<{ ok: boolean }>("stand-sales", { action: "submit-offer", applicationId, accessToken, offer }),
   get: (applicationId: string, accessToken: string) =>
-    invoke<{ application: ApplicationView }>("stand-sales", { action: "get", applicationId, accessToken }),
+    invoke<{ application: ApplicationView; purchase?: "open" | "yours" | "sold" | "unavailable" }>("stand-sales", { action: "get", applicationId, accessToken }),
   createPortalLogin: (applicationId: string, accessToken: string, standNumber: string, password: string) =>
     invoke<{ ok: boolean }>("stand-sales", { action: "create-portal-login", applicationId, accessToken, standNumber, password }),
   startPayment: (applicationId: string, accessToken: string) =>
@@ -84,4 +96,7 @@ export const standSalesApi = {
     invoke<PaymentView>("iveri-init", { action: "simulate", applicationId, accessToken, reference, cardStatus, ...extra }),
   staffQueue: () => invoke<{ rows: Array<Record<string, unknown>> }>("stand-sales", { action: "staff-queue" }),
   staffDismiss: (reference: string) => invoke<{ ok: boolean }>("stand-sales", { action: "staff-dismiss", reference }),
+  staffAllocatedStands: () => invoke<{ rows: AllocatedStandRow[] }>("stand-sales", { action: "staff-allocated" }),
+  staffReturnToPool: (input: { applicationId: string; reason: string }) =>
+    invoke<{ ok: boolean; standNumber: string }>("stand-sales", { action: "staff-return-to-pool", ...input }),
 };
