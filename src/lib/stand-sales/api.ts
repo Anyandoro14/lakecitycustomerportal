@@ -27,6 +27,7 @@ export interface StandCard {
   priceCents: number | null;
   band: "A" | "B" | "C" | null;
   available: boolean;
+  availability?: "available" | "sold" | "unavailable";
 }
 
 export interface ApplicationView {
@@ -76,7 +77,7 @@ export const standSalesApi = {
   submitOffer: (applicationId: string, accessToken: string, offer: Record<string, unknown>) =>
     invoke<{ ok: boolean }>("stand-sales", { action: "submit-offer", applicationId, accessToken, offer }),
   get: (applicationId: string, accessToken: string) =>
-    invoke<{ application: ApplicationView }>("stand-sales", { action: "get", applicationId, accessToken }),
+    invoke<{ application: ApplicationView; purchase?: "open" | "yours" | "sold" | "unavailable" }>("stand-sales", { action: "get", applicationId, accessToken }),
   createPortalLogin: (applicationId: string, accessToken: string, standNumber: string, password: string) =>
     invoke<{ ok: boolean }>("stand-sales", { action: "create-portal-login", applicationId, accessToken, standNumber, password }),
   startPayment: (applicationId: string, accessToken: string) =>

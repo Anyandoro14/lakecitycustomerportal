@@ -22,7 +22,9 @@ serve(async (req) => {
         if (!app || (await sha256Hex(String(body.accessToken ?? ""))) !== app.accessTokenHash) {
           return json({ error: "This application link is not valid." }, 403);
         }
+        const purchase = (await store.purchaseState?.(app.id)) ?? (app.stage === "paid" ? "yours" : "open");
         return json({
+          purchase,
           application: {
             id: app.id,
             standNumber: app.standNumber,

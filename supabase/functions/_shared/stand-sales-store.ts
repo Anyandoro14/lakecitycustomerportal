@@ -90,11 +90,11 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
   return {
     async listStands() {
       const stands = await must(
-        await db.from("stand_inventory").select("id, stand_number, phase, land_use, area_sqm, status, wizard_sale_status").eq("tenant_id", tenantId).eq("campaign_stand", true),
+        await db.from("stand_inventory").select("id, stand_number, phase, land_use, area_sqm, status, wizard_sale_status, checkout_locked_until").eq("tenant_id", tenantId).eq("campaign_stand", true),
         "list stands",
       );
       const paid = await must(
-        await db.from("stand_sales_applications").select("stand_number").eq("tenant_id", tenantId).eq("stage", "paid"),
+        await db.from("stand_sales_applications").select("stand_number").eq("tenant_id", tenantId).eq("stage", "paid").is("returned_to_pool_at", null),
         "list paid",
       );
       const paidSet = new Set(asRows(paid).map((row) => String(row.stand_number)));
@@ -107,6 +107,7 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
           status: row.status ? String(row.status) : null,
           wizardSaleStatus: row.wizard_sale_status ? String(row.wizard_sale_status) : null,
           paid: paidSet.has(String(row.stand_number)),
+          checkoutLocked: row.checkout_locked_until != null && Date.parse(String(row.checkout_locked_until)) > Date.now(),
         })),
       );
     },
@@ -120,7 +121,27 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
       );
       const record = asRow(raw);
       if (!record) return null;
-      return { id: String(record.id), standNumber: found.standNumber, available: found.available, sizeSqm: found.sizeSqm };
+      return { id: String(record.id), standNumber: found.standNumber, available: found.available, availability: found.availability, sizeSqm: found.sizeSqm };
+    },
+    async beginCheckout(applicationId, lockMinutes) {
+      const { data, error } = await db.rpc("begin_stand_sales_checkout", {
+        p_application_id: applicationId,
+        p_lock_minutes: lockMinutes,
+      });
+      if (error) throw new Error("Something went wrong. Please try again.");
+      const code = String(data ?? "");
+      if (code === "started" || code === "sold" || code === "unavailable" || code === "in_checkout") return code;
+      return "sold";
+    },
+    async releaseCheckout(applicationId) {
+      await db.rpc("release_stand_sales_checkout", { p_application_id: applicationId });
+    },
+    async purchaseState(applicationId) {
+      const { data, error } = await db.rpc("stand_sales_purchase_state", { p_application_id: applicationId });
+      if (error) return "unavailable";
+      const code = String(data ?? "");
+      if (code === "open" || code === "yours" || code === "sold" || code === "unavailable") return code;
+      return "unavailable";
     },
     async insertApplication(row) {
       const inserted = await must(
@@ -188,6 +209,7 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
         await db.from("stand_sales_payment_attempts").update({ status, card_status: cardStatus }).eq("reference", reference),
         "mark attempt",
       );
+      if (status !== "approved") await this.releaseCheckout(current.applicationId);
     },
     async applyPayment(input: ApplyPaymentInput) {
       const { data, error } = await db.rpc("apply_stand_sales_payment", {
@@ -204,10 +226,32 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
         p_email_html: input.emailHtml,
       });
       if (error) {
-        console.error("[stand-sales] apply failed", error.message ?? "unknown");
+        const message = error.message ?? "";
+        const code = "code" in error ? String(error.code ?? "") : "";
+        if (code === "23505" || message.includes("stand_sales_one_paid_per_stand")) {
+          await db.rpc("record_stand_sales_duplicate", {
+            p_reference: input.reference,
+            p_stand_number: input.standNumber,
+            p_application_id: input.applicationId,
+            p_amount_cents: input.amountCents,
+            p_reason: "duplicate_for_refund",
+          });
+          return "unmatched:already_paid";
+        }
+        console.error("[stand-sales] apply failed", message || "unknown");
         throw new Error("Something went wrong. Please try again.");
       }
-      return String(data) as ApplyStatus;
+      const status = String(data) as ApplyStatus;
+      if (status === "unmatched:already_paid" || status === "unmatched:stand_not_available") {
+        await db.rpc("record_stand_sales_duplicate", {
+          p_reference: input.reference,
+          p_stand_number: input.standNumber,
+          p_application_id: input.applicationId,
+          p_amount_cents: input.amountCents,
+          p_reason: status === "unmatched:already_paid" ? "already_paid" : "duplicate_for_refund",
+        });
+      }
+      return status;
     },
     async queueEmail(applicationId, template, to, subject, html) {
       await must(

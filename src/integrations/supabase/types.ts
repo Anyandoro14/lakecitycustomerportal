@@ -1088,6 +1088,8 @@ export type Database = {
           tenant_id: string
           updated_at: string
           wizard_sale_status: string | null
+          checkout_locked_until: string | null
+          checkout_locked_by: string | null
         }
         Insert: {
           agreement_requested?: string | null
@@ -1109,6 +1111,8 @@ export type Database = {
           tenant_id: string
           updated_at?: string
           wizard_sale_status?: string | null
+          checkout_locked_until?: string | null
+          checkout_locked_by?: string | null
         }
         Update: {
           agreement_requested?: string | null
@@ -1130,6 +1134,8 @@ export type Database = {
           tenant_id?: string
           updated_at?: string
           wizard_sale_status?: string | null
+          checkout_locked_until?: string | null
+          checkout_locked_by?: string | null
         }
         Relationships: [
           {
@@ -1677,6 +1683,16 @@ export type Database = {
         Args: { p_application_id: string; p_reason: string; p_staff_user_id: string }
         Returns: string
       }
+      begin_stand_sales_checkout: {
+        Args: { p_application_id: string; p_lock_minutes: number }
+        Returns: string
+      }
+      release_stand_sales_checkout: { Args: { p_application_id: string }; Returns: string }
+      record_stand_sales_duplicate: {
+        Args: { p_amount_cents: number; p_application_id: string; p_reason: string; p_reference: string; p_stand_number: string }
+        Returns: string
+      }
+      stand_sales_purchase_state: { Args: { p_application_id: string }; Returns: string }
       cleanup_expired_bypass_codes: { Args: never; Returns: undefined }
       cleanup_expired_email_otp_codes: { Args: never; Returns: undefined }
       cleanup_expired_password_reset_tokens: { Args: never; Returns: undefined }

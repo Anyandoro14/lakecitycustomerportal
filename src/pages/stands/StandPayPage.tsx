@@ -28,12 +28,14 @@ function isStand0000Preview() {
 }
 
 function StandPayPreview() {
+  const sold = new URLSearchParams(window.location.search).get("sold") === "1";
   return (
     <WizardFrame step={2}>
       <PaymentPanel
         standNumber="0000"
         amountCents={getDueNowCents()}
         paid={false}
+        purchase={sold ? "sold" : "open"}
         result={null}
         error={null}
         busy={false}
@@ -62,6 +64,7 @@ function StandPayLive() {
   const [simulationAllowed, setSimulationAllowed] = useState(false);
   const [reference, setReference] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [purchase, setPurchase] = useState<"open" | "yours" | "sold" | "unavailable">("open");
 
   useEffect(() => {
     const current = readStandSession();
@@ -69,7 +72,10 @@ function StandPayLive() {
       setLoading(false);
       return;
     }
-    standSalesApi.get(current.applicationId, current.accessToken).then((res) => setApplication(res.application)).catch((err) => setError(err instanceof Error ? err.message : "Could not load the application.")).finally(() => setLoading(false));
+    standSalesApi.get(current.applicationId, current.accessToken).then((res) => {
+      setApplication(res.application);
+      if (res.purchase) setPurchase(res.purchase);
+    }).catch((err) => setError(err instanceof Error ? err.message : "Could not load the application.")).finally(() => setLoading(false));
   }, [standNumber]);
 
   function show(view: PaymentView) {
@@ -94,6 +100,8 @@ function StandPayLive() {
       if (started.action && started.fields) postToGateway(started.action, started.fields);
     } catch (err) {
       const apiError = err as StandSalesApiError;
+      if (apiError.code === "sold") setPurchase("sold");
+      if (apiError.code === "in_checkout" || apiError.code === "stand_unavailable") setPurchase("unavailable");
       if (apiError.outcome) setResult(apiError.outcome);
       setError(err instanceof Error ? err.message : "We couldn't start the payment.");
     } finally {
@@ -147,7 +155,8 @@ function StandPayLive() {
         <PaymentPanel
           standNumber={standNumber}
           amountCents={getDueNowCents(application)}
-          paid={application?.stage === "paid"}
+          paid={application?.stage === "paid" || purchase === "yours"}
+          purchase={purchase}
           paymentReference={application?.paymentReference}
           result={result}
           error={error}

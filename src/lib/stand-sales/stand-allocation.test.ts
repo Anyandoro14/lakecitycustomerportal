@@ -3,7 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { liteTransactionToken, liteTransactionTokenMatches, processIveriReturn, type IveriReturnDeps, type PaymentAttempt } from "../../../supabase/functions/_shared/iveri.ts";
-import { confirmedSaleCount, countsAsSale, returnStandToPool, type AllocationWorld } from "../../../supabase/functions/_shared/stand-allocation.ts";
+import { CHECKOUT_LOCK_MINUTES, allocateOnce, beginCheckout, confirmedSaleCount, countsAsSale, releaseCheckout, returnStandToPool, type AllocationWorld } from "../../../supabase/functions/_shared/stand-allocation.ts";
+import { decorateStands } from "../../../supabase/functions/_shared/stand-sales-service.ts";
 import { zikimallProofNote, zikimallSteps } from "@/lib/stand-sales/zikimall";
 
 const approved = {
@@ -126,6 +127,64 @@ describe("return to pool and counts", () => {
     expect(sql).toContain("return_stand_to_pool");
     expect(sql).toContain("return 'not_used'");
     expect(sql).toContain("drop index if exists public.stand_sales_one_active_zikimall_hold");
+  });
+
+  it("allocates one concurrent success and records the other", () => {
+    const world = { paidStand: null as string | null, duplicates: [] as string[] };
+    expect(allocateOnce(world, { standNumber: "0000", reference: "LC0000-FIRST" })).toEqual({ allocated: true, duplicate: false });
+    expect(allocateOnce(world, { standNumber: "0000", reference: "LC0000-SECOND" })).toEqual({ allocated: false, duplicate: true });
+    expect(world.paidStand).toBe("0000");
+    expect(world.duplicates).toEqual(["LC0000-SECOND"]);
+    const listed = decorateStands([{
+      standNumber: "0000",
+      phase: "1",
+      landUse: "Residential",
+      sizeSqm: 100,
+      status: "available",
+      wizardSaleStatus: "paid",
+      paid: true,
+    }]);
+    expect(listed[0].available).toBe(false);
+    expect(listed[0].availability).toBe("sold");
+  });
+
+  it("locks checkout only until a decline or the TBC timeout, then a return allows payment", () => {
+    expect(CHECKOUT_LOCK_MINUTES).toBe(15);
+    const open = { status: "available" as const, officialAvailable: true, lockedBy: null, lockedUntil: null };
+    const first = beginCheckout(open, "app-1", "2026-12-02T00:00:00.000Z");
+    expect(first.code).toBe("started");
+    expect(beginCheckout(first.stand, "app-2", "2026-12-02T00:01:00.000Z").code).toBe("in_checkout");
+    expect(beginCheckout(releaseCheckout(first.stand, "app-1"), "app-2", "2026-12-02T00:02:00.000Z").code).toBe("started");
+    expect(beginCheckout(first.stand, "app-2", "2026-12-02T00:16:00.000Z").code).toBe("started");
+    const sold = beginCheckout({ ...open, status: "paid" }, "app-2", "2026-12-02T00:00:00.000Z");
+    expect(sold.code).toBe("sold");
+    const returned = returnStandToPool({
+      stands: { "0000": { status: "paid", lockedBy: "app-1", lockedUntil: "2026-12-02T00:15:00.000Z" } },
+      applications: [{ id: "app-1", standNumber: "0000", stage: "paid", returnedAt: null, returnedBy: null, returnReason: null }],
+    }, {
+      applicationId: "app-1",
+      staffUserId: "staff-1",
+      isStaff: true,
+      reason: "Buyer asked to release the stand.",
+      now: "2026-12-02T01:00:00.000Z",
+    });
+    expect(returned.code).toBe("returned");
+    expect(returned.world.stands["0000"].lockedBy).toBeNull();
+    expect(beginCheckout({
+      status: returned.world.stands["0000"].status,
+      officialAvailable: true,
+      lockedBy: null,
+      lockedUntil: null,
+    }, "app-2", "2026-12-02T01:01:00.000Z").code).toBe("started");
+    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+    const sql = readFileSync(path.join(root, "supabase/migrations/20261202233000_stand_one_payment.sql"), "utf8");
+    expect(sql).toContain("for update");
+    expect(sql).toContain("stand_sales_one_paid_per_stand");
+    expect(sql).toContain("record_stand_sales_duplicate");
+    expect(sql).toContain("15 minutes");
+    expect(sql).toContain("dismissed_at = now()");
+    expect(sql).not.toMatch(/create or replace function public\.apply_stand_sales_payment/i);
+    expect("20261202233000_stand_one_payment.sql" > "20261202120000_stand_sales_payment_due_now.sql").toBe(true);
     expect("20261202220000_stand_return_to_pool.sql" > "20261202120000_stand_sales_payment_due_now.sql").toBe(true);
   });
 });

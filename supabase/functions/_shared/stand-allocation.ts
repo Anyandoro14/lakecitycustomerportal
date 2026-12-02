@@ -1,6 +1,10 @@
 // Allocation follows a verified iVeri success. apply_stand_sales_payment already
-// sets the stand to paid. This module only covers the staff return and the
-// sale count. It does not replace that payment function.
+// sets the stand to paid. This module covers the one-payment rule, the short
+// checkout lock, the staff return, and the sale count. It does not replace
+// that payment function.
+
+/** How long a checkout blocks other buyers. TBC Alex. */
+export const CHECKOUT_LOCK_MINUTES = 15;
 
 export interface AllocationRecord {
   id: string;
@@ -12,7 +16,7 @@ export interface AllocationRecord {
 }
 
 export interface AllocationWorld {
-  stands: Record<string, { status: "available" | "paid" | "signed" }>;
+  stands: Record<string, { status: "available" | "paid" | "signed"; lockedBy?: string | null; lockedUntil?: string | null }>;
   applications: AllocationRecord[];
 }
 
@@ -22,6 +26,47 @@ export function countsAsSale(row: Pick<AllocationRecord, "stage" | "returnedAt">
 
 export function confirmedSaleCount(rows: Array<Pick<AllocationRecord, "stage" | "returnedAt">>): number {
   return rows.filter(countsAsSale).length;
+}
+
+export interface CheckoutStand {
+  status: "available" | "paid" | "signed";
+  officialAvailable: boolean;
+  lockedBy: string | null;
+  lockedUntil: string | null;
+}
+
+export function beginCheckout(
+  stand: CheckoutStand,
+  applicationId: string,
+  now: string,
+  lockMinutes = CHECKOUT_LOCK_MINUTES,
+): { stand: CheckoutStand; code: "started" | "sold" | "unavailable" | "in_checkout" } {
+  if (stand.status === "paid" || stand.status === "signed") return { stand, code: "sold" };
+  if (!stand.officialAvailable) return { stand, code: "unavailable" };
+  if (stand.lockedUntil && stand.lockedUntil > now && stand.lockedBy && stand.lockedBy !== applicationId) {
+    return { stand, code: "in_checkout" };
+  }
+  const until = new Date(Date.parse(now) + lockMinutes * 60_000).toISOString();
+  return { stand: { ...stand, lockedBy: applicationId, lockedUntil: until }, code: "started" };
+}
+
+export function releaseCheckout(stand: CheckoutStand, applicationId: string): CheckoutStand {
+  if (stand.lockedBy !== applicationId) return stand;
+  if (stand.status === "paid" || stand.status === "signed") return stand;
+  return { ...stand, lockedBy: null, lockedUntil: null };
+}
+
+/** The first success allocates. A later success is recorded and does not allocate. */
+export function allocateOnce(
+  world: { paidStand: string | null; duplicates: string[] },
+  input: { standNumber: string; reference: string },
+): { allocated: boolean; duplicate: boolean } {
+  if (world.paidStand === input.standNumber) {
+    if (!world.duplicates.includes(input.reference)) world.duplicates.push(input.reference);
+    return { allocated: false, duplicate: true };
+  }
+  world.paidStand = input.standNumber;
+  return { allocated: true, duplicate: false };
 }
 
 export function returnStandToPool(
@@ -40,6 +85,8 @@ export function returnStandToPool(
   const stand = next.stands[app.standNumber];
   if (!stand || stand.status !== "paid") return { world: next, code: "not_allocated" };
   stand.status = "available";
+  stand.lockedBy = null;
+  stand.lockedUntil = null;
   app.stage = "offer";
   app.returnedAt = input.now;
   app.returnedBy = input.staffUserId;
