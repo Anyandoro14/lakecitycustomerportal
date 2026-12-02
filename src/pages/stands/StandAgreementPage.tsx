@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PriceBreakdown } from "@/components/stand-sales/PriceBreakdown";
 import { WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { AGREEMENT_PRINT_CSS } from "@/lib/stand-sales/agreement-print";
-import { standSalesApi, type ApplicationView } from "@/lib/stand-sales/api";
+import { standSalesApi, type ApplicationView, type StandQuote } from "@/lib/stand-sales/api";
 import { AGREEMENT_STATUS_LABEL } from "@/lib/stand-sales/agreement-labels";
 import {
   AGREEMENT_DRAFT_BANNER,
@@ -147,6 +148,15 @@ export default function StandAgreementPage() {
                 <p data-testid="signing-path">{SIGNING_PATH_LABEL[path]}</p>
                 <p>Stand {application.standNumber}. {application.fullName}</p>
                 <p>Residential country: {application.residentialCountry || "not on this reservation"}.</p>
+                {application.quote && (
+                  <section data-testid="price-and-payment-terms">
+                    <h2 className="font-medium">Price and payment terms</h2>
+                    <PriceBreakdown quote={application.quote} />
+                  </section>
+                )}
+                {application.agreementDocument && (
+                  <pre className="whitespace-pre-wrap text-sm" data-testid="agreement-document">{application.agreementDocument}</pre>
+                )}
                 <p data-testid="agreement-draft-banner">{AGREEMENT_DRAFT_BANNER}</p>
                 <p data-testid="agreement-review">{AGREEMENT_REVIEW_DOCUMENT_LABEL}</p>
                 {status === "action_required" && application.actionMessage && <p>{application.actionMessage}</p>}
@@ -205,14 +215,14 @@ export default function StandAgreementPage() {
           )}
         </div>
         {application && application.stage === "paid" && path === "print_return" && (
-          <PrintAgreement standNumber={application.standNumber} fullName={application.fullName} />
+          <PrintAgreement standNumber={application.standNumber} fullName={application.fullName} quote={application.quote} documentText={application.agreementDocument} />
         )}
       </div>
     </WizardFrame>
   );
 }
 
-function PrintAgreement(props: { standNumber: string; fullName: string }) {
+function PrintAgreement(props: { standNumber: string; fullName: string; quote?: StandQuote | null; documentText?: string | null }) {
   return (
     <article className="agreement-print-sheet border border-black bg-white p-8 text-black" data-testid="agreement-print-sheet">
       <style>{AGREEMENT_PRINT_CSS}</style>
@@ -227,6 +237,13 @@ function PrintAgreement(props: { standNumber: string; fullName: string }) {
         <h2 className="text-xl font-semibold">{AGREEMENT_REVIEW_DOCUMENT_LABEL}</h2>
         <p>No Agreement of Sale has been issued. This page is a draft placeholder. It is not a contract and it is not a signed agreement.</p>
         <p>Stand {props.standNumber}. Purchaser {props.fullName}.</p>
+        {props.quote && (
+          <section data-testid="print-price-terms">
+            <h2>Price and payment terms</h2>
+            <PriceBreakdown quote={props.quote} />
+          </section>
+        )}
+        {props.documentText && <pre className="whitespace-pre-wrap text-sm">{props.documentText}</pre>}
         <section className="signature-block">
           <h2>Purchaser</h2>
           <p>Name: {props.fullName}</p>

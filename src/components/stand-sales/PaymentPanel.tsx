@@ -65,7 +65,7 @@ export function PaymentPanel(props: {
         </div>
         <Button size="lg" onClick={props.onPay} disabled={props.busy || held} data-testid="pay-by-card">
           {props.busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CreditCard className="mr-2 h-4 w-4" />}
-          {notApproved && !held ? "Try again" : "Pay $2,250.00 by card"}
+          {notApproved && !held ? "Try again" : `Pay ${formatMoney(props.amountCents)} by card`}
         </Button>
       </div>
       {props.simulationAllowed && props.onSimulate && (

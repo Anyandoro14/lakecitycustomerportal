@@ -2,11 +2,10 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { PaymentPanel } from "@/components/stand-sales/PaymentPanel";
+import { PriceBreakdown } from "@/components/stand-sales/PriceBreakdown";
 import { WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { StandSalesApiError, standSalesApi, type ApplicationView, type PaymentView } from "@/lib/stand-sales/api";
 import { readStandSession } from "@/lib/stand-sales/session";
-
-const DUE = 225000;
 
 function postToGateway(action: string, fields: Record<string, string>) {
   const form = document.createElement("form");
@@ -116,9 +115,11 @@ export default function StandPayPage() {
   return (
     <WizardFrame step={2}>
       {loading ? <Loader2 className="h-6 w-6 animate-spin" aria-label="Loading payment" /> : (
-        <PaymentPanel
+        <div className="space-y-6">
+          {application?.quote && <PriceBreakdown quote={application.quote} testId="pay-price-breakdown" />}
+          <PaymentPanel
           standNumber={standNumber}
-          amountCents={DUE}
+          amountCents={application?.quote?.dueNowCents ?? 0}
           paid={application?.stage === "paid"}
           paymentReference={application?.paymentReference}
           result={result}
@@ -130,6 +131,7 @@ export default function StandPayPage() {
           onClear={() => { setResult(null); setError(null); }}
           onSimulate={(status) => void simulate(status)}
         />
+        </div>
       )}
     </WizardFrame>
   );

@@ -6,8 +6,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { WizardFrame } from "@/components/stand-sales/WizardFrame";
+import { confirmationLabel, PriceBreakdown } from "@/components/stand-sales/PriceBreakdown";
 import { standSalesApi, type StandCard } from "@/lib/stand-sales/api";
-import { formatMoney } from "@/lib/stand-sales/money";
 import { readStandSession, saveStandSession } from "@/lib/stand-sales/session";
 
 export default function StandDetailPage() {
@@ -93,10 +93,7 @@ export default function StandDetailPage() {
             <CardContent className="space-y-2 p-6">
               <h1 className="font-display text-3xl">Stand {stand.standNumber}</h1>
               <p className="text-sm text-muted-foreground">{stand.sizeSqm} m² · Phase {stand.phase} · Range {stand.band}</p>
-              <p className="text-lg">{formatMoney(stand.priceCents)} incl. 15.5% VAT</p>
-              <p>Down payment $1,750.00</p>
-              <p>Legal fee $500.00</p>
-              <p className="font-medium">Due now $2,250.00</p>
+              {stand.quote ? <PriceBreakdown quote={stand.quote} /> : <p>A price is not available for this stand.</p>}
               {!stand.available && <p>This stand is reserved.</p>}
             </CardContent>
           </Card>
@@ -118,13 +115,15 @@ export default function StandDetailPage() {
               <Field id="address" label="Residential address" value={address} onChange={setAddress} />
               <Field id="residential-country" label="Residential country" value={residentialCountry} onChange={setResidentialCountry} />
               <Field id="nextOfKin" label="Next of kin" value={nextOfKin} onChange={setNextOfKin} />
-              <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
-                I confirm these reservation details and accept the initial payment of USD 2,250.00 (USD 1,750.00 down payment and USD 500.00 legal fee).
-              </label>
+              {stand.quote && (
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
+                  {confirmationLabel(stand.quote)}
+                </label>
+              )}
               <Field id="signature" label="Type your full name to confirm your reservation" value={signature} onChange={setSignature} />
               {formError && <p className="text-sm text-destructive">{formError}</p>}
-              <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Continue to payment"}</Button>
+              <Button type="submit" disabled={busy || !stand.quote}>{busy ? "Saving…" : "Continue to payment"}</Button>
             </form>
           )}
         </div>

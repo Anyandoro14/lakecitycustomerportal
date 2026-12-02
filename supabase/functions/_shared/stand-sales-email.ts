@@ -2,7 +2,7 @@
 // The edge functions queue HTML and do not call Resend. A test can pass a mock transport.
 
 import { inPersonSigningLine, offshorePrintInstructions, STAFF_AGREEMENT_NOTIFY_EMAIL } from "./stand-sales-office.ts";
-import { DUE_AT_START_USD, VAT_NOTE, formatUsd } from "./stand-pricing.ts";
+import { DUE_AT_START_USD, formatUsd, type StandQuote } from "./stand-pricing.ts";
 
 export const OUTBOX_STATUS = "queued_dev_only" as const;
 
@@ -58,6 +58,7 @@ export function renderStandSalesEmail(input: {
   fullName: string;
   amountCents?: number;
   reference?: string;
+  quote?: StandQuote;
   tracking?: string;
   courierName?: string;
   actionMessage?: string;
@@ -74,7 +75,7 @@ export function renderStandSalesEmail(input: {
       subject: `Your LakeCity offer for stand ${stand}`,
       html: shell(
         "Offer received",
-        `<p>Hello ${escapeHtml(input.fullName)}, we have your offer for stand ${escapeHtml(stand)}. The stand price is ${VAT_NOTE}. ${due} is due now (down payment and legal fee) by card.</p>`,
+        `<p>Hello ${escapeHtml(input.fullName)}, we have your offer for stand ${escapeHtml(stand)}. ${offerPriceSentence(input.quote, due)}</p>`,
       ),
     };
   }
@@ -198,6 +199,11 @@ export function renderStandSalesEmail(input: {
     };
   }
   throw new Error("Unknown stand-sales email template");
+}
+
+function offerPriceSentence(quote: StandQuote | undefined, dueFallback: string): string {
+  if (!quote) return `The amount due now is ${dueFallback} (deposit and legal fee) by card.`;
+  return `The stand price is ${formatUsd(quote.priceCents)} including VAT of ${formatUsd(quote.vatCents)}. The deposit is ${formatUsd(quote.depositCents)} and the Agreement of Sale legal fee is ${formatUsd(quote.legalFeeCents)}. ${formatUsd(quote.dueNowCents)} is due now by card.`;
 }
 
 function escapeHtml(value: string): string {

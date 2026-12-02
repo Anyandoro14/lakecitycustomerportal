@@ -178,7 +178,7 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
           reference: row.reference,
           application_id: row.applicationId,
           stand_number: row.standNumber,
-          amount_cents: 225000,
+          amount_cents: row.amountCents,
           nonce: row.nonce,
           merchant_reference: row.reference,
         }),

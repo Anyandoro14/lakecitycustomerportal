@@ -18,7 +18,7 @@ import {
 import { renderStandSalesEmail } from "./stand-sales-email.ts";
 import { AGREEMENT_REVIEW_DOCUMENT_LABEL, AGREEMENT_REVIEW_DOCUMENT_URL, inPersonSigningLine, STAFF_AGREEMENT_NOTIFY_EMAIL } from "./stand-sales-office.ts";
 import { residentialCountryFromBuyer, signingPathForResidentialCountry } from "./stand-sales-signing-path.ts";
-import { DUE_NOW_CENTS, VAT_NOTE, bandOf, priceBands, standPriceCents } from "./stand-pricing.ts";
+import { DUE_NOW_CENTS, VAT_NOTE, bandOf, buildAgreementDocument, priceBands, quoteFromOffer, quoteStand, type StandQuote } from "./stand-pricing.ts";
 import {
   bracedApplicationId,
   buildLiteForm,
@@ -78,6 +78,7 @@ export interface StandListing {
   band: "A" | "B" | "C" | null;
   available: boolean;
   status: string | null;
+  quote: StandQuote | null;
 }
 
 export interface StaffQueueRow {
@@ -106,7 +107,7 @@ export interface SalesStore {
   listAttempts(applicationId: string): Promise<PaymentAttempt[]>;
   getAttempt(reference: string): Promise<PaymentAttempt | null>;
   holdReason(reference: string): Promise<string | null>;
-  insertAttempt(row: { reference: string; applicationId: string; standNumber: string; nonce: string }): Promise<void>;
+  insertAttempt(row: { reference: string; applicationId: string; standNumber: string; nonce: string; amountCents: number }): Promise<void>;
   markAttempt(reference: string, status: PaymentAttempt["status"], cardStatus: number | null): Promise<void>;
   applyPayment(input: ApplyPaymentInput): Promise<ApplyStatus>;
   queueEmail(applicationId: string, template: string, to: string, subject: string, html: string): Promise<void>;
@@ -212,18 +213,20 @@ export async function startCardPayment(input: {
   const authorise = input.authoriseInfo ?? ((reference: string) => authoriseFromGateway(input.config, reference, input.fetchImpl ?? fetch));
   const deps = withBuyerEmail(input.store, input.config, authorise, app);
   const review = await reviewBeforeStart(deps, attempts);
+  const savedDue = quoteFromOffer(app.offer)?.dueNowCents ?? null;
   if (review.kind === "stop") {
     if (review.code === "already_approved") {
-      return { alreadyApproved: true, outcome: review.outcome, amountCents: DUE_NOW_CENTS, simulationAllowed: input.config.simulations, vatNote: VAT_NOTE };
+      return { alreadyApproved: true, outcome: review.outcome, amountCents: savedDue ?? DUE_NOW_CENTS, simulationAllowed: input.config.simulations, vatNote: VAT_NOTE };
     }
     throw new SalesError(review.status, review.outcome.message, review.code, review.outcome);
   }
+  if (savedDue == null) throw new SalesError(409, "This reservation has no saved price.", "quote_missing");
   const reference = newMerchantReference(app.standNumber);
   const nonce = newNonce();
-  await input.store.insertAttempt({ reference, applicationId: app.id, standNumber: app.standNumber, nonce });
+  await input.store.insertAttempt({ reference, applicationId: app.id, standNumber: app.standNumber, nonce, amountCents: savedDue });
   const form = await buildLiteForm({
     config: input.config,
-    amountCents: DUE_NOW_CENTS,
+    amountCents: savedDue,
     email: app.email,
     reference,
     nonce,
@@ -232,7 +235,7 @@ export async function startCardPayment(input: {
   });
   return {
     reference,
-    amountCents: DUE_NOW_CENTS,
+    amountCents: savedDue,
     action: form.action,
     fields: form.fields,
     simulationAllowed: input.config.simulations,
@@ -348,7 +351,10 @@ export async function submitOffer(store: SalesStore, input: { applicationId: str
   if (app.stage === "paid") throw new SalesError(409, "The offer can no longer be changed.", "already_paid");
   const errors = validateOffer(input.offer, app.fullName);
   if (Object.keys(errors).length) throw new SalesError(400, Object.values(errors)[0], "invalid_offer");
+  const stand = await store.standByNumber(app.standNumber);
+  if (!stand?.sizeSqm || stand.sizeSqm <= 0) throw new SalesError(409, "This stand has no size, so a price cannot be saved.", "quote_missing");
   const submittedAt = new Date().toISOString();
+  const quote = { ...quoteStand(stand.sizeSqm), quotedAt: submittedAt };
   const offer = {
     idNumber: String(input.offer.idNumber).trim(),
     address: String(input.offer.address).trim(),
@@ -357,9 +363,10 @@ export async function submitOffer(store: SalesStore, input: { applicationId: str
     signature: String(input.offer.signature).trim(),
     accepted: true,
     submittedAt,
+    quote,
   };
   await store.saveOffer(app.id, offer, submittedAt);
-  const email = renderStandSalesEmail({ template: "offer_completed", to: app.email, standNumber: app.standNumber, fullName: app.fullName });
+  const email = renderStandSalesEmail({ template: "offer_completed", to: app.email, standNumber: app.standNumber, fullName: app.fullName, quote });
   await store.queueEmail(app.id, email.template, email.to, email.subject, email.html);
   return { ok: true };
 }
@@ -428,6 +435,7 @@ export function agreementOf(app: SalesApplication): AgreementState {
 
 export function toBuyerPayload(app: SalesApplication) {
   const agreement = agreementOf(app);
+  const quote = quoteFromOffer(app.offer);
   return {
     id: app.id,
     standNumber: app.standNumber,
@@ -459,6 +467,10 @@ export function toBuyerPayload(app: SalesApplication) {
     signingPath: signingPathForResidentialCountry(residentialCountryFromBuyer(app.offer)),
     prepaidDhlSentAt: agreement.prepaidDhlSentAt,
     prepaidDhlTracking: agreement.prepaidDhlTracking,
+    quote,
+    agreementDocument: quote
+      ? buildAgreementDocument({ standNumber: app.standNumber, purchaser: app.fullName, quote })
+      : null,
   };
 }
 
@@ -629,7 +641,8 @@ export function decorateStands(rows: Array<{ standNumber: string; phase: string 
   const prices = rows.filter((r) => r.sizeSqm && r.sizeSqm > 0).map((r) => standPriceCents(r.sizeSqm!));
   const bands = priceBands(prices);
   return rows.map((row) => {
-    const priceCents = row.sizeSqm && row.sizeSqm > 0 ? standPriceCents(row.sizeSqm) : null;
+    const quote = row.sizeSqm && row.sizeSqm > 0 ? quoteStand(row.sizeSqm) : null;
+    const priceCents = quote ? quote.priceCents : null;
     const official = (row.status ?? "").trim().toLowerCase();
     const marketable = official === "available";
     const wizardFree = !row.wizardSaleStatus || row.wizardSaleStatus === "available";
@@ -639,6 +652,7 @@ export function decorateStands(rows: Array<{ standNumber: string; phase: string 
       landUse: row.landUse,
       sizeSqm: row.sizeSqm,
       priceCents,
+      quote,
       band: priceCents !== null && bands ? bandOf(priceCents, bands) : null,
       available: marketable && wizardFree && !row.paid,
       status: row.status,

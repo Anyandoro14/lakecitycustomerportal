@@ -1,4 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
+import type { StandQuote } from "../../../supabase/functions/_shared/stand-pricing.ts";
+
+export type { StandQuote };
 
 export class StandSalesApiError extends Error {
   code?: string;
@@ -27,6 +30,7 @@ export interface StandCard {
   priceCents: number | null;
   band: "A" | "B" | "C" | null;
   available: boolean;
+  quote?: StandQuote | null;
 }
 
 export type AgreementStatus =
@@ -69,6 +73,8 @@ export interface ApplicationView {
   signingPath?: "print_return" | "in_person_lawyers" | "country_required";
   prepaidDhlSentAt?: string | null;
   prepaidDhlTracking?: string | null;
+  quote?: StandQuote | null;
+  agreementDocument?: string | null;
 }
 
 export interface AgreementStaffRow {

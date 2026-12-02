@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { PriceBreakdown } from "@/components/stand-sales/PriceBreakdown";
 import { standSalesApi, type ApplicationView, type PaymentView } from "@/lib/stand-sales/api";
 import { formatMoney } from "@/lib/stand-sales/money";
 import { readStandSession } from "@/lib/stand-sales/session";
@@ -41,6 +42,11 @@ export default function StandWelcomePage() {
         <section className="rounded-2xl bg-primary px-6 py-12 text-primary-foreground" data-testid="welcome">
           <h1 className="font-display text-4xl">Welcome, {application.fullName.split(" ")[0]}. Stand {application.standNumber} is reserved for you.</h1>
           <p className="mt-4 max-w-xl text-primary-foreground/80">Thank you for your payment of {formatMoney(application.paymentAmountCents)}. A thank-you email is queued for preview and is not sent from this build.</p>
+          {application.quote && (
+            <div className="mt-6 max-w-xl rounded-xl bg-primary-foreground p-4 text-primary" data-testid="welcome-price-breakdown">
+              <PriceBreakdown quote={application.quote} />
+            </div>
+          )}
           <dl className="mt-6 max-w-md space-y-2 text-sm">
             <div className="flex justify-between gap-4"><dt>Stand</dt><dd>{application.standNumber}</dd></div>
             <div className="flex justify-between gap-4"><dt>Reference</dt><dd>{application.paymentReference}</dd></div>
