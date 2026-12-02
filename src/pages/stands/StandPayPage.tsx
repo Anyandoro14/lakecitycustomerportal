@@ -4,9 +4,8 @@ import { Loader2 } from "lucide-react";
 import { PaymentPanel } from "@/components/stand-sales/PaymentPanel";
 import { WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { StandSalesApiError, standSalesApi, type ApplicationView, type PaymentView } from "@/lib/stand-sales/api";
+import { getDueNowCents } from "@/lib/stand-sales/due-now";
 import { readStandSession } from "@/lib/stand-sales/session";
-
-const DUE = 225000;
 
 function postToGateway(action: string, fields: Record<string, string>) {
   const form = document.createElement("form");
@@ -23,7 +22,39 @@ function postToGateway(action: string, fields: Record<string, string>) {
   form.submit();
 }
 
+function isStand0000Preview() {
+  if (!import.meta.env.DEV) return false;
+  return new URLSearchParams(window.location.search).get("preview") === "stand-0000";
+}
+
+function StandPayPreview() {
+  const held = new URLSearchParams(window.location.search).get("held") === "1";
+  return (
+    <WizardFrame step={2}>
+      <PaymentPanel
+        standNumber="0000"
+        amountCents={getDueNowCents()}
+        paid={false}
+        result={null}
+        error={null}
+        busy={false}
+        simulationAllowed={false}
+        onPay={() => undefined}
+        onCheck={() => undefined}
+        onClear={() => undefined}
+        zikimallHold={held ? { expiresAt: "2026-12-03T17:52:00.000Z" } : null}
+        onHoldZikimall={() => undefined}
+      />
+    </WizardFrame>
+  );
+}
+
 export default function StandPayPage() {
+  if (isStand0000Preview()) return <StandPayPreview />;
+  return <StandPayLive />;
+}
+
+function StandPayLive() {
   const { standNumber = "" } = useParams();
   const navigate = useNavigate();
   const session = readStandSession();
@@ -34,6 +65,8 @@ export default function StandPayPage() {
   const [simulationAllowed, setSimulationAllowed] = useState(false);
   const [reference, setReference] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [zikimallHold, setZikimallHold] = useState<{ expiresAt: string } | null>(null);
+  const [holdError, setHoldError] = useState<string | null>(null);
 
   useEffect(() => {
     const current = readStandSession();
@@ -41,7 +74,10 @@ export default function StandPayPage() {
       setLoading(false);
       return;
     }
-    standSalesApi.get(current.applicationId, current.accessToken).then((res) => setApplication(res.application)).catch((err) => setError(err instanceof Error ? err.message : "Could not load the application.")).finally(() => setLoading(false));
+    standSalesApi.get(current.applicationId, current.accessToken).then((res) => {
+      setApplication(res.application);
+      setZikimallHold(res.application.zikimallHold ?? null);
+    }).catch((err) => setError(err instanceof Error ? err.message : "Could not load the application.")).finally(() => setLoading(false));
   }, [standNumber]);
 
   function show(view: PaymentView) {
@@ -91,6 +127,20 @@ export default function StandPayPage() {
     }
   }
 
+  async function holdZikimall() {
+    if (!session) return;
+    setBusy(true);
+    setHoldError(null);
+    try {
+      const held = await standSalesApi.holdZikimall(session.applicationId, session.accessToken);
+      setZikimallHold({ expiresAt: held.expiresAt });
+    } catch (err) {
+      setHoldError(err instanceof Error ? err.message : "This stand could not be held.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function check() {
     if (!session) return;
     setBusy(true);
@@ -118,7 +168,7 @@ export default function StandPayPage() {
       {loading ? <Loader2 className="h-6 w-6 animate-spin" aria-label="Loading payment" /> : (
         <PaymentPanel
           standNumber={standNumber}
-          amountCents={DUE}
+          amountCents={getDueNowCents(application)}
           paid={application?.stage === "paid"}
           paymentReference={application?.paymentReference}
           result={result}
@@ -129,6 +179,9 @@ export default function StandPayPage() {
           onCheck={() => void check()}
           onClear={() => { setResult(null); setError(null); }}
           onSimulate={(status) => void simulate(status)}
+          zikimallHold={zikimallHold}
+          holdError={holdError}
+          onHoldZikimall={() => void holdZikimall()}
         />
       )}
     </WizardFrame>

@@ -13,9 +13,15 @@ serve(async (req) => {
   const serviceKey = envGet("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   if (!bearer || bearer !== serviceKey) return json({ error: "forbidden" }, 403);
   try {
-    const config = iveriConfigFromEnv(envGet);
-    if ("disabled" in config) return json({ skipped: true, reason: "iveri_off" });
     const db = createClient(envGet("SUPABASE_URL") ?? "", serviceKey);
+    const { data: released, error: releaseError } = await db.rpc("expire_stand_sales_zikimall_holds");
+    if (releaseError) {
+      console.error("[iveri-sweep] zikimall", releaseError.message ?? "unknown");
+      return json({ error: "Sweep failed" }, 500);
+    }
+    const zikimallHoldsReleased = Number(released ?? 0);
+    const config = iveriConfigFromEnv(envGet);
+    if ("disabled" in config) return json({ skipped: true, reason: "iveri_off", zikimallHoldsReleased });
     const store = createSupabaseStore(db, await lakecityTenantId(db));
     const result = await sweepOpenAttempts({
       store,
@@ -41,7 +47,7 @@ serve(async (req) => {
         }));
       },
     });
-    return json(result);
+    return json({ ...result, zikimallHoldsReleased });
   } catch (error) {
     console.error("[iveri-sweep]", error instanceof Error ? error.message : "unknown");
     return json({ error: "Sweep failed" }, 500);

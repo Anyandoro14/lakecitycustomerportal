@@ -50,6 +50,9 @@ export interface SalesApplication {
   paymentAmountCents: number | null;
   portalUserId: string | null;
   accessTokenHash: string;
+  zikimallHoldExpiresAt?: string | null;
+  zikimallHoldReleasedAt?: string | null;
+  zikimallConfirmedAt?: string | null;
 }
 
 export interface StandListing {

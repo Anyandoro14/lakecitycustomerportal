@@ -1668,6 +1668,21 @@ export type Database = {
         }
         Returns: string
       }
+      confirm_zikimall_payment: {
+        Args: {
+          p_amount_cents: number
+          p_application_id: string
+          p_due_now_cents: number
+          p_reference: string
+          p_staff_user_id: string
+        }
+        Returns: string
+      }
+      expire_stand_sales_zikimall_holds: { Args: never; Returns: number }
+      hold_stand_sales_zikimall: {
+        Args: { p_application_id: string; p_buyer_cap: number; p_hold_hours: number }
+        Returns: string
+      }
       cleanup_expired_bypass_codes: { Args: never; Returns: undefined }
       cleanup_expired_email_otp_codes: { Args: never; Returns: undefined }
       cleanup_expired_password_reset_tokens: { Args: never; Returns: undefined }

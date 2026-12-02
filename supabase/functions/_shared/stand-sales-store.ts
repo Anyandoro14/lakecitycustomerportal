@@ -50,6 +50,9 @@ function rowApp(row: Record<string, unknown>): SalesApplication {
     paymentAmountCents: row.payment_amount_cents == null ? null : Number(row.payment_amount_cents),
     portalUserId: row.portal_user_id ? String(row.portal_user_id) : null,
     accessTokenHash: String(row.access_token_hash),
+    zikimallHoldExpiresAt: row.zikimall_hold_expires_at ? String(row.zikimall_hold_expires_at) : null,
+    zikimallHoldReleasedAt: row.zikimall_hold_released_at ? String(row.zikimall_hold_released_at) : null,
+    zikimallConfirmedAt: row.zikimall_confirmed_at ? String(row.zikimall_confirmed_at) : null,
   };
 }
 

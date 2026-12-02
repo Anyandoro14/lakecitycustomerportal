@@ -41,6 +41,14 @@ export interface ApplicationView {
   paymentReference: string | null;
   paymentAmountCents: number | null;
   portalReady: boolean;
+  zikimallHold?: { status: "pending_zikimall_payment"; expiresAt: string } | null;
+}
+
+export interface ZikimallHoldRow {
+  applicationId: string;
+  standNumber: string;
+  fullName: string;
+  expiresAt: string;
 }
 
 async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T> {
@@ -84,4 +92,14 @@ export const standSalesApi = {
     invoke<PaymentView>("iveri-init", { action: "simulate", applicationId, accessToken, reference, cardStatus, ...extra }),
   staffQueue: () => invoke<{ rows: Array<Record<string, unknown>> }>("stand-sales", { action: "staff-queue" }),
   staffDismiss: (reference: string) => invoke<{ ok: boolean }>("stand-sales", { action: "staff-dismiss", reference }),
+  holdZikimall: (applicationId: string, accessToken: string) =>
+    invoke<{ status: "pending_zikimall_payment"; expiresAt: string; message: string }>("stand-sales", {
+      action: "hold-zikimall",
+      applicationId,
+      accessToken,
+    }),
+  staffZikimallHolds: () =>
+    invoke<{ rows: ZikimallHoldRow[]; dueNowCents: number }>("stand-sales", { action: "staff-zikimall-holds" }),
+  staffConfirmZikimall: (input: { applicationId: string; reference: string; amountCents: number }) =>
+    invoke<{ ok: boolean; standNumber: string }>("stand-sales", { action: "staff-confirm-zikimall", ...input }),
 };
