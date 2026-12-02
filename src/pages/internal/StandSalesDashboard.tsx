@@ -5,10 +5,9 @@ import InternalNav from "@/components/InternalNav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ZikimallConfirmPanel, type ZikimallHoldRow } from "@/components/stand-sales/ZikimallConfirmPanel";
+import { AllocatedStandsPanel } from "@/components/stand-sales/AllocatedStandsPanel";
 import { supabase } from "@/integrations/supabase/client";
-import { standSalesApi } from "@/lib/stand-sales/api";
-import { getDueNowCents } from "@/lib/stand-sales/due-now";
+import { standSalesApi, type AllocatedStandRow } from "@/lib/stand-sales/api";
 
 interface QueueRow {
   reference: string;
@@ -32,12 +31,11 @@ export default function StandSalesDashboard() {
   const [rows, setRows] = useState<QueueRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
-  const [holds, setHolds] = useState<ZikimallHoldRow[]>([]);
-  const [dueNowCents, setDueNowCents] = useState(getDueNowCents());
-  const [confirmError, setConfirmError] = useState<string | null>(null);
-  const [confirmNotice, setConfirmNotice] = useState<string | null>(null);
-  const [confirmBusy, setConfirmBusy] = useState(false);
-  const previewHeld = preview && new URLSearchParams(window.location.search).get("held") === "1";
+  const [allocated, setAllocated] = useState<AllocatedStandRow[]>([]);
+  const [poolError, setPoolError] = useState<string | null>(null);
+  const [poolNotice, setPoolNotice] = useState<string | null>(null);
+  const [poolBusy, setPoolBusy] = useState(false);
+  const previewAllocated = preview && new URLSearchParams(window.location.search).get("allocated") === "1";
 
   async function load() {
     const { data, error: queueError } = await supabase.functions.invoke("stand-sales", { body: { action: "staff-queue" } });
@@ -54,8 +52,16 @@ export default function StandSalesDashboard() {
     if (preview) {
       setEmail("LakeCity staff");
       setRows([]);
-      setHolds(previewHeld ? [{ applicationId: "preview-0000", standNumber: "0000", fullName: "Preview buyer", expiresAt: "2026-12-03T17:52:00.000Z" }] : []);
-      setDueNowCents(getDueNowCents());
+      setAllocated(previewAllocated ? [{
+        applicationId: "preview-0000",
+        standNumber: "0000",
+        fullName: "Preview buyer",
+        email: "buyer@lakecity.co.zw",
+        phoneLast4: "4412",
+        paidAt: "2026-12-02T05:00:00.000Z",
+        paymentReference: "LC0000-TESTREF",
+        amountCents: 225000,
+      }] : []);
       setReady(true);
       return;
     }
@@ -75,14 +81,13 @@ export default function StandSalesDashboard() {
       setReady(true);
       await load();
       try {
-        const held = await standSalesApi.staffZikimallHolds();
-        setHolds(held.rows ?? []);
-        setDueNowCents(held.dueNowCents ?? getDueNowCents());
+        const allocatedRows = await standSalesApi.staffAllocatedStands();
+        setAllocated(allocatedRows.rows ?? []);
       } catch (err) {
-        setConfirmError(err instanceof Error ? err.message : "Could not load ZikiMall holds.");
+        setPoolError(err instanceof Error ? err.message : "Could not load allocated stands.");
       }
     })();
-  }, [navigate, preview, previewHeld]);
+  }, [navigate, preview, previewAllocated]);
 
   async function dismiss(reference: string) {
     setError(null);
@@ -94,20 +99,20 @@ export default function StandSalesDashboard() {
     }
   }
 
-  async function confirmHold(row: ZikimallHoldRow, reference: string, amountCents: number) {
+  async function returnToPool(row: AllocatedStandRow, reason: string) {
     if (preview) return;
-    setConfirmBusy(true);
-    setConfirmError(null);
-    setConfirmNotice(null);
+    setPoolBusy(true);
+    setPoolError(null);
+    setPoolNotice(null);
     try {
-      const result = await standSalesApi.staffConfirmZikimall({ applicationId: row.applicationId, reference, amountCents });
-      setConfirmNotice(`Payment confirmed for stand ${result.standNumber}.`);
-      const held = await standSalesApi.staffZikimallHolds();
-      setHolds(held.rows ?? []);
+      const result = await standSalesApi.staffReturnToPool({ applicationId: row.applicationId, reason });
+      const next = await standSalesApi.staffAllocatedStands();
+      setAllocated(next.rows ?? []);
+      setPoolNotice(`Stand ${result.standNumber} is back in the pool.`);
     } catch (err) {
-      setConfirmError(err instanceof Error ? err.message : "Could not confirm that payment.");
+      setPoolError(err instanceof Error ? err.message : "Could not return that stand.");
     } finally {
-      setConfirmBusy(false);
+      setPoolBusy(false);
     }
   }
 
@@ -157,13 +162,12 @@ export default function StandSalesDashboard() {
             </Table>
           </CardContent>
         </Card>
-        <ZikimallConfirmPanel
-          rows={holds}
-          dueNowCents={dueNowCents}
-          busy={confirmBusy}
-          error={confirmError}
-          notice={confirmNotice}
-          onConfirm={(row, reference, amountCents) => void confirmHold(row, reference, amountCents)}
+        <AllocatedStandsPanel
+          rows={allocated}
+          busy={poolBusy}
+          error={poolError}
+          notice={poolNotice}
+          onReturn={(row, reason) => void returnToPool(row, reason)}
         />
       </main>
     </div>

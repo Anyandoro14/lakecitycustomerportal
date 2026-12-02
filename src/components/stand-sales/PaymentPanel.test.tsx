@@ -71,25 +71,8 @@ describe("ZikiMall option", () => {
       "After paying, email your proof of payment to admin@lakecity.co.zw with the stand number 3076.",
     );
     expect(screen.getByTestId("zikimall-settlement")).toHaveTextContent("ending 0018");
-    expect(screen.getByTestId("zikimall-hold-button")).toHaveTextContent("Hold this stand while I pay with ZikiMall");
-    expect(screen.getByTestId("zikimall-option").textContent).not.toMatch(/moves on automatically|reserved|marked paid/i);
-    expect(screen.getByTestId("zikimall-option").textContent).not.toMatch(/\d{5,}/);
-  });
-
-  it("says the stand is held until a time, pending payment confirmation", () => {
-    render(
-      <PaymentPanel
-        {...base}
-        zikimallHold={{ expiresAt: "2026-12-03T17:52:00.000Z" }}
-        onHoldZikimall={vi.fn()}
-      />,
-    );
-    expect(screen.getByTestId("zikimall-hold")).toHaveTextContent(
-      "This stand is held until 3 Dec 2026, 19:52 CAT, pending payment confirmation.",
-    );
     expect(screen.queryByTestId("zikimall-hold-button")).not.toBeInTheDocument();
-    expect(screen.getByTestId("pay-by-card")).toBeDisabled();
-    expect(screen.getByTestId("zikimall-proof")).toHaveTextContent("proof of payment");
-    expect(screen.getByTestId("zikimall-option").textContent).not.toMatch(/\breserved\b|\bpaid\b/);
+    expect(screen.getByTestId("zikimall-option").textContent).not.toMatch(/moves on automatically|reserved|marked paid|\bheld\b|\ballocated\b/i);
+    expect(screen.getByTestId("zikimall-option").textContent).not.toMatch(/\d{5,}/);
   });
 });

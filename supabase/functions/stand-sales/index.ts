@@ -2,13 +2,10 @@
 // Does not send customer email or WhatsApp. Paynow is not used here.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
-import { getDueNowCents } from "../_shared/due-now.ts";
 import { iveriConfigFromEnv } from "../_shared/iveri.ts";
-import { SalesError, createApplication, createPortalLogin, dismissForStaff, queueForStaff, recheckAttempt, requireBuyer, sha256Hex, submitOffer } from "../_shared/stand-sales-service.ts";
-import type { SalesApplication } from "../_shared/stand-sales-service.ts";
+import { SalesError, createApplication, createPortalLogin, dismissForStaff, queueForStaff, recheckAttempt, sha256Hex, submitOffer } from "../_shared/stand-sales-service.ts";
 import { corsHeaders, envGet, json } from "../_shared/stand-sales-http.ts";
 import { createSupabaseStore, lakecityTenantId } from "../_shared/stand-sales-store.ts";
-import { formatZikimallHoldUntil, parseHoldRpc, parseUsdToCents, zikimallBuyerHoldCap, zikimallHoldHours } from "../_shared/zikimall-hold.ts";
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -38,27 +35,7 @@ serve(async (req) => {
             paymentReference: app.paymentReference,
             paymentAmountCents: app.paymentAmountCents,
             portalReady: Boolean(app.portalUserId),
-            zikimallHold: buyerZikimallHold(app),
           },
-        });
-      }
-      case "hold-zikimall": {
-        const app = await requireBuyer(store, String(body.applicationId ?? ""), String(body.accessToken ?? ""));
-        const { data, error } = await db.rpc("hold_stand_sales_zikimall", {
-          p_application_id: app.id,
-          p_hold_hours: zikimallHoldHours(envGet),
-          p_buyer_cap: zikimallBuyerHoldCap(envGet),
-        });
-        if (error) {
-          console.error("[stand-sales] hold failed", error.message ?? "unknown");
-          return json({ error: "Something went wrong. Please try again." }, 500);
-        }
-        const outcome = parseHoldRpc(String(data ?? ""));
-        if (!outcome.ok) return json({ error: outcome.message, code: outcome.code }, outcome.status);
-        return json({
-          status: "pending_zikimall_payment",
-          expiresAt: outcome.expiresAt,
-          message: formatZikimallHoldUntil(outcome.expiresAt ?? ""),
         });
       }
       case "start":
@@ -80,48 +57,45 @@ serve(async (req) => {
         }
         return json({ rows: await queueForStaff(store, data.user.id) });
       }
-      case "staff-zikimall-holds":
-      case "staff-confirm-zikimall": {
+      case "staff-allocated":
+      case "staff-return-to-pool": {
         const token = (req.headers.get("Authorization") || "").replace("Bearer ", "").trim();
         const { data } = await db.auth.getUser(token);
         if (!data.user) return json({ error: "Please sign in as LakeCity staff." }, 401);
         if (!(await store.isStaff(data.user.id))) return json({ error: "Staff access is required.", code: "not_staff" }, 403);
-        if (body.action === "staff-confirm-zikimall") {
-          const amountCents = typeof body.amountCents === "number" ? body.amountCents : parseUsdToCents(String(body.amount ?? ""));
-          if (amountCents == null) return json({ error: "The amount does not match the amount due now.", code: "amount" }, 400);
-          const { data: result, error } = await db.rpc("confirm_zikimall_payment", {
+        if (body.action === "staff-return-to-pool") {
+          const { data: result, error } = await db.rpc("return_stand_to_pool", {
             p_application_id: String(body.applicationId ?? ""),
             p_staff_user_id: data.user.id,
-            p_reference: String(body.reference ?? ""),
-            p_amount_cents: amountCents,
-            p_due_now_cents: getDueNowCents(),
+            p_reason: String(body.reason ?? ""),
           });
-          if (error) {
-            console.error("[stand-sales] confirm failed", error.message ?? "unknown");
-            return json({ error: "Something went wrong. Please try again." }, 500);
-          }
-          const outcome = parseHoldRpc(String(result ?? ""));
-          if (!outcome.ok) return json({ error: outcome.message, code: outcome.code }, outcome.status);
-          const confirmed = await store.getApplication(String(body.applicationId ?? ""));
-          return json({ ok: true, standNumber: confirmed?.standNumber ?? "" });
+          if (error) return json({ error: "Something went wrong. Please try again." }, 500);
+          const code = String(result ?? "");
+          if (code === "not_staff") return json({ error: "Staff access is required.", code }, 403);
+          if (code === "reason") return json({ error: "Enter a reason.", code }, 400);
+          if (code !== "returned") return json({ error: "That stand is not allocated.", code }, 409);
+          const returned = await store.getApplication(String(body.applicationId ?? ""));
+          return json({ ok: true, standNumber: returned?.standNumber ?? "" });
         }
-        await db.rpc("expire_stand_sales_zikimall_holds");
         const tenantId = await lakecityTenantId(db);
-        const { data: holdRows, error: holdError } = await db
+        const { data: paidRows, error: paidError } = await db
           .from("stand_sales_applications")
-          .select("id, stand_number, full_name, zikimall_hold_expires_at")
+          .select("id, stand_number, full_name, email, phone, paid_at, payment_reference, payment_amount_cents")
           .eq("tenant_id", tenantId)
-          .is("zikimall_hold_released_at", null)
-          .is("zikimall_confirmed_at", null)
-          .gt("zikimall_hold_expires_at", new Date().toISOString());
-        if (holdError) return json({ error: "Could not load ZikiMall holds." }, 500);
-        const rows = (holdRows ?? []).map((row: { id: string; stand_number: string; full_name: string; zikimall_hold_expires_at: string }) => ({
+          .eq("stage", "paid")
+          .is("returned_to_pool_at", null);
+        if (paidError) return json({ error: "Could not load allocated stands." }, 500);
+        const rows = (paidRows ?? []).map((row: { id: string; stand_number: string; full_name: string; email: string; phone: string; paid_at: string | null; payment_reference: string | null; payment_amount_cents: number | null }) => ({
           applicationId: row.id,
           standNumber: row.stand_number,
           fullName: row.full_name,
-          expiresAt: row.zikimall_hold_expires_at,
+          email: row.email,
+          phoneLast4: (row.phone || "").replace(/\D/g, "").slice(-4),
+          paidAt: row.paid_at,
+          paymentReference: row.payment_reference,
+          amountCents: row.payment_amount_cents,
         }));
-        return json({ rows, dueNowCents: getDueNowCents() });
+        return json({ rows });
       }
       default:
         return json({ error: "Unknown action." }, 400);
@@ -133,8 +107,3 @@ serve(async (req) => {
   }
 });
 
-function buyerZikimallHold(app: SalesApplication) {
-  if (!app.zikimallHoldExpiresAt || app.zikimallHoldReleasedAt || app.zikimallConfirmedAt) return null;
-  if (Date.parse(app.zikimallHoldExpiresAt) <= Date.now()) return null;
-  return { status: "pending_zikimall_payment" as const, expiresAt: app.zikimallHoldExpiresAt };
-}

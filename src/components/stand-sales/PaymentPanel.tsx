@@ -14,7 +14,6 @@ import {
   zikimallProofNote,
   zikimallSteps,
 } from "@/lib/stand-sales/zikimall";
-import { formatZikimallHoldUntil } from "../../../supabase/functions/_shared/zikimall-hold.ts";
 
 export function PaymentPanel(props: {
   standNumber: string;
@@ -29,12 +28,8 @@ export function PaymentPanel(props: {
   onCheck: () => void;
   onClear: () => void;
   onSimulate?: (status: number | null) => void;
-  zikimallHold?: { expiresAt: string } | null;
-  onHoldZikimall?: () => void;
-  holdError?: string | null;
 }) {
   const held = paymentIsHeld(props.result) || props.result?.result === "second_charge";
-  const zikimallHeld = Boolean(props.zikimallHold?.expiresAt);
   const notApproved = props.result && props.result.result !== "approved";
 
   if (props.paid && props.result?.result !== "second_charge") {
@@ -42,7 +37,7 @@ export function PaymentPanel(props: {
       <div className="space-y-4" data-testid="payment-received">
         <CheckCircle2 className="h-10 w-10 text-primary" />
         <h2 className="font-display text-2xl">Payment received</h2>
-        <p className="text-sm text-muted-foreground">Stand {props.standNumber} is reserved for you. Reference {props.paymentReference}.</p>
+        <p className="text-sm text-muted-foreground">Stand {props.standNumber} is allocated to you. Reference {props.paymentReference}.</p>
         <Button asChild>
           <Link to={`/stands/${props.standNumber}/welcome`}>Continue</Link>
         </Button>
@@ -75,7 +70,7 @@ export function PaymentPanel(props: {
           <Label htmlFor="payment-amount">Amount due now for stand {props.standNumber}</Label>
           <Input id="payment-amount" readOnly tabIndex={-1} value={formatMoney(props.amountCents)} aria-readonly="true" />
         </div>
-        <Button size="lg" onClick={props.onPay} disabled={props.busy || held || zikimallHeld} data-testid="pay-by-card">
+        <Button size="lg" onClick={props.onPay} disabled={props.busy || held} data-testid="pay-by-card">
           {props.busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CreditCard className="mr-2 h-4 w-4" />}
           {notApproved && !held ? "Try again" : `Pay ${formatMoney(props.amountCents)} by card`}
         </Button>
@@ -107,14 +102,7 @@ export function PaymentPanel(props: {
           </Button>
         </div>
       </div>
-      <ZikiMallOption
-        standNumber={props.standNumber}
-        amountCents={props.amountCents}
-        hold={props.zikimallHold}
-        busy={props.busy}
-        error={props.holdError}
-        onHold={props.onHoldZikimall}
-      />
+      <ZikiMallOption standNumber={props.standNumber} amountCents={props.amountCents} />
     </div>
   );
 }
@@ -131,21 +119,7 @@ function emphasizeDoNotValidate(step: string) {
   );
 }
 
-function ZikiMallOption({
-  standNumber,
-  amountCents,
-  hold,
-  busy,
-  error,
-  onHold,
-}: {
-  standNumber: string;
-  amountCents: number;
-  hold?: { expiresAt: string } | null;
-  busy: boolean;
-  error?: string | null;
-  onHold?: () => void;
-}) {
+function ZikiMallOption({ standNumber, amountCents }: { standNumber: string; amountCents: number }) {
   const proof = zikimallProofNote(standNumber);
   const proofEmail = "admin@lakecity.co.zw";
   const proofLead = proof.split(proofEmail)[0];
@@ -170,17 +144,6 @@ function ZikiMallOption({
         </div>
       </div>
       <div className="space-y-2">
-        {hold?.expiresAt ? (
-          <p className="text-sm font-medium" data-testid="zikimall-hold">{formatZikimallHoldUntil(hold.expiresAt)}</p>
-        ) : (
-          <Button type="button" size="lg" className="w-full sm:w-auto" onClick={onHold} disabled={busy || !onHold} data-testid="zikimall-hold-button">
-            Hold this stand while I pay with ZikiMall
-          </Button>
-        )}
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        {hold?.expiresAt && (
-          <p className="text-sm text-muted-foreground">Card payment is closed while this stand is held pending payment confirmation.</p>
-        )}
         <Button asChild size="lg" className="w-full sm:w-auto">
           <a href={ZIKIMALL_URL} target="_blank" rel="noopener noreferrer" data-testid="zikimall-link">
             Pay via ZikiMall

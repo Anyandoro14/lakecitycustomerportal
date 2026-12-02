@@ -28,7 +28,6 @@ function isStand0000Preview() {
 }
 
 function StandPayPreview() {
-  const held = new URLSearchParams(window.location.search).get("held") === "1";
   return (
     <WizardFrame step={2}>
       <PaymentPanel
@@ -42,8 +41,6 @@ function StandPayPreview() {
         onPay={() => undefined}
         onCheck={() => undefined}
         onClear={() => undefined}
-        zikimallHold={held ? { expiresAt: "2026-12-03T17:52:00.000Z" } : null}
-        onHoldZikimall={() => undefined}
       />
     </WizardFrame>
   );
@@ -65,8 +62,6 @@ function StandPayLive() {
   const [simulationAllowed, setSimulationAllowed] = useState(false);
   const [reference, setReference] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [zikimallHold, setZikimallHold] = useState<{ expiresAt: string } | null>(null);
-  const [holdError, setHoldError] = useState<string | null>(null);
 
   useEffect(() => {
     const current = readStandSession();
@@ -74,10 +69,7 @@ function StandPayLive() {
       setLoading(false);
       return;
     }
-    standSalesApi.get(current.applicationId, current.accessToken).then((res) => {
-      setApplication(res.application);
-      setZikimallHold(res.application.zikimallHold ?? null);
-    }).catch((err) => setError(err instanceof Error ? err.message : "Could not load the application.")).finally(() => setLoading(false));
+    standSalesApi.get(current.applicationId, current.accessToken).then((res) => setApplication(res.application)).catch((err) => setError(err instanceof Error ? err.message : "Could not load the application.")).finally(() => setLoading(false));
   }, [standNumber]);
 
   function show(view: PaymentView) {
@@ -127,20 +119,6 @@ function StandPayLive() {
     }
   }
 
-  async function holdZikimall() {
-    if (!session) return;
-    setBusy(true);
-    setHoldError(null);
-    try {
-      const held = await standSalesApi.holdZikimall(session.applicationId, session.accessToken);
-      setZikimallHold({ expiresAt: held.expiresAt });
-    } catch (err) {
-      setHoldError(err instanceof Error ? err.message : "This stand could not be held.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function check() {
     if (!session) return;
     setBusy(true);
@@ -179,9 +157,6 @@ function StandPayLive() {
           onCheck={() => void check()}
           onClear={() => { setResult(null); setError(null); }}
           onSimulate={(status) => void simulate(status)}
-          zikimallHold={zikimallHold}
-          holdError={holdError}
-          onHoldZikimall={() => void holdZikimall()}
         />
       )}
     </WizardFrame>

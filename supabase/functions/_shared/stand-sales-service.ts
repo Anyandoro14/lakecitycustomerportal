@@ -7,6 +7,7 @@ import {
   bracedApplicationId,
   buildLiteForm,
   isHold,
+  liteTransactionTokenMatches,
   isStaffAttention,
   newMerchantReference,
   newNonce,
@@ -239,6 +240,7 @@ export async function handleGatewayReturn(input: {
   config: IveriConfig;
   reference: string;
   kind?: string;
+  postedToken?: string | null;
   fetchImpl?: typeof fetch;
   authoriseInfo?: (reference: string) => Promise<AuthoriseInfo>;
 }) {
@@ -246,6 +248,27 @@ export async function handleGatewayReturn(input: {
   if (!attempt) return null;
   const app = await input.store.getApplication(attempt.applicationId);
   if (!app) return null;
+  if (input.postedToken && input.config.sharedSecret) {
+    const matches = await liteTransactionTokenMatches({
+      secret: input.config.sharedSecret,
+      token: input.postedToken,
+      applicationIdBraced: bracedApplicationId(input.config.applicationId),
+      amountCents: String(attempt.amountCents),
+      email: app.email.trim().slice(0, 40),
+    });
+    if (!matches) {
+      return {
+        result: "error" as const,
+        cardStatus: null,
+        title: "Payment not confirmed",
+        message: "This payment result could not be verified. No stand was allocated.",
+        applicationId: app.id,
+        reference: input.reference,
+        applied: null,
+        reason: "bad_token",
+      };
+    }
+  }
   const authorise = input.authoriseInfo ?? ((reference: string) => authoriseFromGateway(input.config, reference, input.fetchImpl ?? fetch));
   const deps = withBuyerEmail(input.store, input.config, authorise, app);
   return processIveriReturn(deps, { reference: input.reference, kind: input.kind });
