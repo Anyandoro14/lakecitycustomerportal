@@ -34,7 +34,7 @@ interface MapFile {
   stands: MapStand[];
 }
 
-const mapFile = mapJson as MapFile;
+const mapFile = mapJson as unknown as MapFile;
 
 export const MAP_TITLE = mapFile.title;
 export const MAP_LEGEND = mapFile.legend;
