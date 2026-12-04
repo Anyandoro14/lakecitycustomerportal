@@ -29,6 +29,8 @@ export function zikimallSteps(standNumber: string): string[] {
   ];
 }
 
+export const ZIKIMALL_PROOF_EMAIL = "accounts@lakecity.co.zw";
+
 export function zikimallProofNote(standNumber: string): string {
-  return `After paying, email your proof of payment to admin@lakecity.co.zw with the stand number ${standNumber}.`;
+  return `After paying, email your proof of payment to ${ZIKIMALL_PROOF_EMAIL} with the stand number ${standNumber}.`;
 }

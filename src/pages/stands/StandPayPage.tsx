@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { PaymentPanel } from "@/components/stand-sales/PaymentPanel";
-import { WizardFrame } from "@/components/stand-sales/WizardFrame";
+import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { StandSalesApiError, standSalesApi, type ApplicationView, type PaymentView } from "@/lib/stand-sales/api";
 import { readStandSession } from "@/lib/stand-sales/session";
 
@@ -106,16 +106,16 @@ export default function StandPayPage() {
 
   if (!session || session.standNumber !== standNumber) {
     return (
-      <WizardFrame step={2}>
-        <p>Start from the stand page so we can match this payment to your offer.</p>
+      <WizardFrame step={2} backdrop={WIZARD_BACKDROPS.pay}>
+        <p className="text-[var(--lc-soft)]">Start from the stand page so we can match this payment to your offer.</p>
         <ButtonLink standNumber={standNumber} />
       </WizardFrame>
     );
   }
 
   return (
-    <WizardFrame step={2}>
-      {loading ? <Loader2 className="h-6 w-6 animate-spin" aria-label="Loading payment" /> : (
+    <WizardFrame step={2} backdrop={WIZARD_BACKDROPS.pay}>
+      {loading ? <Loader2 className="h-6 w-6 animate-spin text-[var(--lc-gold-top)]" aria-label="Loading payment" /> : (
         <PaymentPanel
           standNumber={standNumber}
           amountCents={DUE}
@@ -136,5 +136,5 @@ export default function StandPayPage() {
 }
 
 function ButtonLink({ standNumber }: { standNumber: string }) {
-  return <Link className="mt-4 inline-block underline" to={`/stands/${standNumber}`}>Back to stand {standNumber}</Link>;
+  return <Link className="mt-4 inline-block text-[var(--lc-cream)] underline decoration-[var(--lc-gold)] underline-offset-4" to={`/stands/${standNumber}`}>Back to stand {standNumber}</Link>;
 }

@@ -38,3 +38,7 @@ Use `fuse-overlayfs` storage driver and `iptables-legacy` when running Docker in
 ### Cloud Supabase fallback
 
 Without Docker, `npm run dev` still serves the UI using the publishable anon key and URL baked into `vite.config.ts` (hosted project). Dashboard flows that need Edge Functions require either local `test:env:serve-functions` or deployed functions on that project.
+
+### Stand-sales wizard theme
+- The dark luxury look is scoped to the `.lc-wizard` wrapper in `WizardFrame` (tokens + `.lc-glass`/`.lc-btn-gold` in `src/index.css`); dialogs portal outside it, so their content adds `lc-wizard` too. Why: keeps staff/portal screens on the light theme.
+- Wizard media lives in `public/media/wizard/` and plays through `AmbientVideo` (lazy, muted, poster-only for reduced motion/data saver). Why: owner-specified paths and no autoplay cost off-screen.
