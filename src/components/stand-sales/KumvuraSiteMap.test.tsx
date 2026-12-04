@@ -1,0 +1,69 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it } from "vitest";
+import { KumvuraSiteMap } from "./KumvuraSiteMap";
+import type { InventoryStand } from "@/lib/stand-sales/kumvura-map";
+
+const openStand: InventoryStand = { standNumber: "3033", available: true, sizeSqm: 200 };
+
+function renderMap(inventory: readonly InventoryStand[] | null, error: string | null = null) {
+  return render(
+    <MemoryRouter>
+      <KumvuraSiteMap inventory={inventory} inventoryError={error} />
+    </MemoryRouter>,
+  );
+}
+
+describe("Kumvura site map", () => {
+  it("matches the locked header, key, sections, and church label", () => {
+    renderMap([openStand]);
+    expect(screen.getByRole("heading", { name: "Kumvura estate Stands promotion" })).toBeInTheDocument();
+    expect(screen.getByTestId("map-key")).toHaveTextContent("Available");
+    expect(screen.getByTestId("map-key")).toHaveTextContent("Not available");
+    expect(screen.getByTestId("map-key")).not.toHaveTextContent(/open market|under mandate/i);
+    expect(screen.getByTestId("section-k1")).toHaveTextContent("K1");
+    expect(screen.getByTestId("section-q")).toHaveTextContent("SECTION Q");
+    expect(screen.getByTestId("section-m")).toHaveTextContent("SECTION M");
+    expect(screen.getByText("Church")).toBeInTheDocument();
+    expect(screen.getByTestId("plot-3033")).toHaveAttribute("fill", "#1f7a46");
+    expect(screen.getByTestId("plot-3033")).toHaveAttribute("points", expect.stringContaining("653.7,979.9"));
+    expect(screen.getByTestId("plot-church")).toHaveAttribute("fill", "#111111");
+    expect(screen.getByTestId("plot-3501")).toHaveAttribute("fill", "#d4534c");
+    expect(document.body).not.toHaveTextContent("3749");
+    expect(document.body.querySelector("table")).toBeNull();
+  });
+
+  it("shows the campaign amounts and a path into the existing offer", () => {
+    renderMap([openStand]);
+    fireEvent.click(screen.getByTestId("plot-3033"));
+    expect(screen.getByTestId("offer-quote")).toHaveTextContent("$9,000.00");
+    expect(screen.getByTestId("offer-quote")).toHaveTextContent("incl. 15.5% VAT");
+    expect(screen.getByTestId("offer-quote")).toHaveTextContent("$1,750.00");
+    expect(screen.getByTestId("offer-quote")).toHaveTextContent("$500.00");
+    expect(screen.getByTestId("offer-quote")).toHaveTextContent("$2,250.00");
+    expect(screen.getByTestId("offer-quote")).toHaveTextContent("48 months");
+    expect(screen.getByTestId("create-offer")).toHaveAttribute("href", "/stands/3033");
+  });
+
+  it("does not start an offer from a red stand, the church, or a held promotion stand", () => {
+    const { rerender } = renderMap([openStand, { standNumber: "3501", available: true, sizeSqm: 200 }]);
+    fireEvent.click(screen.getByTestId("plot-3501"));
+    expect(screen.getByText(/not part of this promotion/i)).toBeInTheDocument();
+    expect(screen.queryByTestId("create-offer")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("plot-church"));
+    expect(screen.getByRole("heading", { name: "Church" })).toBeInTheDocument();
+    expect(screen.queryByTestId("create-offer")).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("3749");
+
+    rerender(
+      <MemoryRouter>
+        <KumvuraSiteMap inventory={[{ ...openStand, available: false }]} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByTestId("plot-3033"));
+    expect(screen.getByTestId("offer-blocked")).toBeInTheDocument();
+    expect(screen.queryByTestId("create-offer")).not.toBeInTheDocument();
+    expect(screen.getByTestId("plot-3033")).toHaveAttribute("fill", "#1f7a46");
+  });
+});

@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { quoteBalance } from "../../../supabase/functions/_shared/stand-pricing.ts";
+import {
+  MAP_STANDS,
+  PROMOTION_STANDS,
+  canStartOffer,
+  keyLegend,
+  legendPaint,
+  polygonPoints,
+  promotionQuote,
+  visibleLabel,
+} from "./kumvura-map";
+
+const PROMOTION = [
+  ...Array.from({ length: 30 }, (_, index) => 3033 + index),
+  3075, 3076, 3084, 3089, 3093, 3095, 3096, 3567,
+];
+
+describe("locked Kumvura promotion map", () => {
+  it("draws 216 stands and keeps the 38 promotion stands selectable", () => {
+    expect(MAP_STANDS).toHaveLength(216);
+    const selectable = MAP_STANDS.filter((stand) => stand.selectable).map((stand) => stand.stand).sort((a, b) => a - b);
+    expect(selectable).toEqual([...PROMOTION].sort((a, b) => a - b));
+    expect(PROMOTION_STANDS).toEqual(expect.arrayContaining(PROMOTION));
+    expect(PROMOTION_STANDS).toHaveLength(38);
+    for (const stand of MAP_STANDS) {
+      expect(stand.selectable).toBe(stand.status === "available");
+    }
+  });
+
+  it("keeps polygon Y in the metre system", () => {
+    const stand = MAP_STANDS.find((item) => item.stand === 3033)!;
+    const points = polygonPoints(stand.polygon);
+    expect(points).toContain("653.7,979.9");
+    expect(points).not.toContain(",-979.9");
+    expect(stand.polygon.every(([, y]) => y > 0)).toBe(true);
+  });
+
+  it("uses the locked colours and a key of Available and Not available", () => {
+    expect(legendPaint("available")).toMatchObject({ label: "Available", fill: "#1f7a46" });
+    expect(legendPaint("not_available")).toMatchObject({ label: "Not available", fill: "#d4534c" });
+    expect(legendPaint("church")).toMatchObject({ label: "Church", fill: "#111111", text: "#ffffff" });
+    expect(keyLegend().map((item) => item.label)).toEqual(["Available", "Not available"]);
+  });
+
+  it("labels the church block Church and does not treat it as a stand number", () => {
+    const church = MAP_STANDS.find((stand) => stand.status === "church")!;
+    expect(church.selectable).toBe(false);
+    expect(visibleLabel(church)).toBe("Church");
+    expect(visibleLabel(church)).not.toContain("3749");
+    expect(canStartOffer(church, { standNumber: "3749", available: true, sizeSqm: 400 })).toBe(false);
+  });
+
+  it("prices a promotion stand with the wizard campaign quote", () => {
+    const stand = MAP_STANDS.find((item) => item.stand === 3033)!;
+    expect(promotionQuote(200)).toEqual(quoteBalance(200));
+    expect(promotionQuote(0)).toBeNull();
+    expect(canStartOffer(stand, { standNumber: "3033", available: true, sizeSqm: 200 })).toBe(true);
+    expect(canStartOffer(stand, { standNumber: "3033", available: false, sizeSqm: 200 })).toBe(false);
+    expect(canStartOffer(stand, null)).toBe(false);
+    const red = MAP_STANDS.find((item) => item.stand === 3501)!;
+    expect(canStartOffer(red, { standNumber: "3501", available: true, sizeSqm: 200 })).toBe(false);
+  });
+});
