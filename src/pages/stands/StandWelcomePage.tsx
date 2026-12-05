@@ -44,7 +44,7 @@ export default function StandWelcomePage() {
         <PreviewBanner />
         <section className="rounded-2xl bg-primary px-6 py-12 text-primary-foreground" data-testid="welcome">
           <h1 className="font-display text-4xl">Welcome, Sample. Stand {standNumber} is reserved for you.</h1>
-          <p className="mt-4 max-w-xl text-primary-foreground/80">Thank you for your payment of {formatMoney(225000)}. A thank-you email is queued for preview and is not sent from this build.</p>
+          <p className="mt-4 max-w-xl text-primary-foreground/80">Thank you for your sample payment. A thank-you email is queued for preview and is not sent from this build.</p>
           <dl className="mt-6 max-w-md space-y-2 text-sm">
             <div className="flex justify-between gap-4"><dt>Stand</dt><dd>{standNumber}</dd></div>
             {section && <div className="flex justify-between gap-4"><dt>Section</dt><dd>{section}</dd></div>}

@@ -21,7 +21,7 @@ describe("welcome preview", () => {
     expect(screen.getByTestId("wizard-preview-banner")).toHaveTextContent("Preview, no real payment");
     expect(screen.getByRole("heading", { name: /Welcome, Sample/ })).toBeInTheDocument();
     expect(screen.getByText("PREVIEW")).toBeInTheDocument();
-    expect(screen.getByText(/\$2,250\.00/)).toBeInTheDocument();
+    expect(screen.getByText(/sample payment/)).toBeInTheDocument();
     expect(standSalesApi.get).not.toHaveBeenCalled();
     expect(standSalesApi.checkPayment).not.toHaveBeenCalled();
   });

@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { cardCheckoutHandoff } from "./card-checkout";
+import { describe, expect, it } from "vitest";
+import { amountDigits, cardCheckoutHandoff } from "./card-checkout";
 
 describe("placeholder card checkout", () => {
   it("does not build a redirect when the checkout URL is unset", () => {
@@ -17,14 +17,7 @@ describe("placeholder card checkout", () => {
     expect(url.searchParams.get("amount")).toBe("2250.00");
   });
 
-  it("does not navigate when checkout is not configured", () => {
-    const assign = vi.fn();
-    const handoff = cardCheckoutHandoff(undefined, { reference: "3033", amountCents: 225000 });
-    if (!handoff.ok) {
-      expect(assign).not.toHaveBeenCalled();
-      return;
-    }
-    assign(handoff.href);
-    expect(assign).toHaveBeenCalled();
+  it("copies amount digits without a currency symbol", () => {
+    expect(amountDigits(225000)).toBe("2250.00");
   });
 });

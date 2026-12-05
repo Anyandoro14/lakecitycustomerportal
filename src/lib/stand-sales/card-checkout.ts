@@ -1,4 +1,4 @@
-import { formatMoney } from "@/lib/stand-sales/money";
+import { formatUsd } from "../../../supabase/functions/_shared/stand-pricing.ts";
 
 /** Public checkout link only. No Stripe secret and no server call. */
 export function cardCheckoutHandoff(baseUrl: string | undefined, input: { reference: string; amountCents: number }): { ok: true; href: string } | { ok: false } {
@@ -16,5 +16,10 @@ export function cardCheckoutHandoff(baseUrl: string | undefined, input: { refere
 }
 
 export function cardAmountLabel(amountCents: number) {
-  return formatMoney(amountCents);
+  return formatUsd(amountCents);
+}
+
+/** Digits for a biller amount field. Display stays on cardAmountLabel. */
+export function amountDigits(amountCents: number) {
+  return (amountCents / 100).toFixed(2);
 }

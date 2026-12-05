@@ -153,7 +153,7 @@ export function OfferStepForm(props: {
       <AddressFields address={props.value.address} onChange={(address) => props.onChange({ ...props.value, address })} errors={errors} />
       <label className="flex items-start gap-2 text-sm">
         <input id="offerAccepted" name="offerAccepted" type="checkbox" checked={props.value.accepted} onChange={(event) => props.onChange({ ...props.value, accepted: event.target.checked })} />
-        I accept the conditions of the offer, including the USD 2,250 due now.
+        I accept the conditions of the offer.
       </label>
       <Field id="offerSignature" label="Type your full name to sign" value={props.value.signature} onChange={(signature) => props.onChange({ ...props.value, signature })} />
       {errors.signature && <p className="text-sm text-destructive">{errors.signature}</p>}
