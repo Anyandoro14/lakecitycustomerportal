@@ -25,6 +25,7 @@ export type Database = {
           sent_by_email: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           article_id: string
           broadcast_type?: string
@@ -62,6 +63,7 @@ export type Database = {
           recipient_email: string
           sent_at: string
         }
+        ComputedFields: never
         Insert: {
           article_id: string
           id?: string
@@ -94,6 +96,7 @@ export type Database = {
           stand_number: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           article_id: string
           comment: string
@@ -132,6 +135,7 @@ export type Database = {
           read_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           article_id: string
           created_at?: string
@@ -175,6 +179,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           author_email: string
           author_name?: string | null
@@ -217,6 +222,7 @@ export type Database = {
           performed_by: string | null
           performed_by_email: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -252,6 +258,7 @@ export type Database = {
           note_type: string
           stand_number: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -289,6 +296,7 @@ export type Database = {
           stand_number: string
           tone: string | null
         }
+        ComputedFields: never
         Insert: {
           channel: string
           created_at?: string
@@ -329,6 +337,7 @@ export type Database = {
           id: string
           stand_number: string
         }
+        ComputedFields: never
         Insert: {
           contact_identifier: string
           contact_type: string
@@ -361,6 +370,7 @@ export type Database = {
           to_user_email: string | null
           to_user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           changed_at?: string
           changed_by?: string | null
@@ -402,6 +412,7 @@ export type Database = {
           linked_by_email: string | null
           support_case_id: string
         }
+        ComputedFields: never
         Insert: {
           conversation_id: string
           id?: string
@@ -450,6 +461,7 @@ export type Database = {
           unread_count: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           assigned_to_user_id?: string | null
           created_at?: string
@@ -500,6 +512,7 @@ export type Database = {
           status: Database["public"]["Enums"]["invitation_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           channel?: Database["public"]["Enums"]["invitation_channel"]
@@ -548,10 +561,11 @@ export type Database = {
           current_step: number
           id: string
           skipped: boolean
-          steps_completed: Json
+          steps_completed: NonNullable<Json>
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed?: boolean
           completed_at?: string | null
@@ -559,7 +573,7 @@ export type Database = {
           current_step?: number
           id?: string
           skipped?: boolean
-          steps_completed?: Json
+          steps_completed?: NonNullable<Json>
           updated_at?: string
           user_id: string
         }
@@ -570,7 +584,7 @@ export type Database = {
           current_step?: number
           id?: string
           skipped?: boolean
-          steps_completed?: Json
+          steps_completed?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -590,6 +604,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           code_hash: string
@@ -627,6 +642,7 @@ export type Database = {
           id: string
           note: string
         }
+        ComputedFields: never
         Insert: {
           conversation_id: string
           created_at?: string
@@ -666,6 +682,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -704,6 +721,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           category: string
           content: string
@@ -743,6 +761,7 @@ export type Database = {
           received_at: string | null
           sent_at: string | null
         }
+        ComputedFields: never
         Insert: {
           body: string
           channel: Database["public"]["Enums"]["message_channel"]
@@ -800,6 +819,7 @@ export type Database = {
           statement_month: string
           total_payments: number
         }
+        ComputedFields: never
         Insert: {
           closing_balance?: number
           created_at?: string
@@ -842,6 +862,7 @@ export type Database = {
           used_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           created_at?: string
@@ -886,6 +907,7 @@ export type Database = {
           stand_number: string
           tenant_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -972,6 +994,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           amount_local?: number | null
           amount_usd: number
@@ -1041,6 +1064,7 @@ export type Database = {
           stand_number: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -1089,6 +1113,7 @@ export type Database = {
           updated_at: string
           wizard_sale_status: string | null
         }
+        ComputedFields: never
         Insert: {
           agreement_requested?: string | null
           agreement_signed_by_client?: string | null
@@ -1161,6 +1186,7 @@ export type Database = {
           term_months: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deposit_amount?: number | null
@@ -1229,6 +1255,7 @@ export type Database = {
           tenant_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           access_token_hash: string
           created_at?: string
@@ -1295,6 +1322,7 @@ export type Database = {
           template: string
           to_email: string
         }
+        ComputedFields: never
         Insert: {
           application_id: string
           created_at?: string
@@ -1340,6 +1368,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount_cents: number
           application_id: string
@@ -1389,6 +1418,7 @@ export type Database = {
           source: string
           stand_number: string
         }
+        ComputedFields: never
         Insert: {
           amount_cents: number
           application_id?: string | null
@@ -1436,6 +1466,7 @@ export type Database = {
           user_id: string | null
           whatsapp_number: string | null
         }
+        ComputedFields: never
         Insert: {
           case_number: string
           created_at?: string
@@ -1481,6 +1512,7 @@ export type Database = {
           slug: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           crm_provider?: string | null
@@ -1512,6 +1544,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -1544,6 +1577,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -1583,6 +1617,7 @@ export type Database = {
           user_email: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -1619,6 +1654,7 @@ export type Database = {
           stand_number: string
           used_at: string | null
         }
+        ComputedFields: never
         Insert: {
           bypass_code: string
           created_at?: string
@@ -1668,9 +1704,18 @@ export type Database = {
         }
         Returns: string
       }
-      cleanup_expired_bypass_codes: { Args: never; Returns: undefined }
-      cleanup_expired_email_otp_codes: { Args: never; Returns: undefined }
-      cleanup_expired_password_reset_tokens: { Args: never; Returns: undefined }
+      cleanup_expired_bypass_codes: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      cleanup_expired_email_otp_codes: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      cleanup_expired_password_reset_tokens: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       get_internal_role: {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["internal_role"]
@@ -1678,7 +1723,7 @@ export type Database = {
       get_user_stand_number: { Args: { user_id: string }; Returns: string }
       is_internal_user: { Args: { _user_id: string }; Returns: boolean }
       is_override_approver: { Args: { _user_id: string }; Returns: boolean }
-      jwt_tenant_id: { Args: never; Returns: string }
+      jwt_tenant_id: { Args: Record<PropertyKey, never>; Returns: string }
       vault_read_secret: { Args: { secret_name: string }; Returns: string }
     }
     Enums: {
