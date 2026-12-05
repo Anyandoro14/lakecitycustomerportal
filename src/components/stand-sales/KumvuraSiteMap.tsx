@@ -151,6 +151,18 @@ export function KumvuraSiteMap({
               <clipPath id="kumvura-park-clip">
                 <polygon points={polygonPoints(MAP_ORIENTATION.park_fill)} />
               </clipPath>
+              {MAP_ORIENTATION.road_west_clip != null ? (
+                <clipPath id="kumvura-road-east-clip">
+                  <polygon
+                    points={polygonPoints([
+                      [MAP_ORIENTATION.road_west_clip, VIEW.minY],
+                      [VIEW.maxX + 40, VIEW.minY],
+                      [VIEW.maxX + 40, VIEW.maxY],
+                      [MAP_ORIENTATION.road_west_clip, VIEW.maxY],
+                    ])}
+                  />
+                </clipPath>
+              ) : null}
             </defs>
             <g transform={MAP_NORTH_UP} data-testid="map-orientation" aria-hidden="true">
               {(() => {
@@ -210,37 +222,39 @@ export function KumvuraSiteMap({
                   strokeWidth={1}
                 />
               ))}
-              {MAP_ORIENTATION.road_reserve_fill ? (
-                <polygon
-                  data-testid="orientation-road-reserve"
-                  points={polygonPoints(MAP_ORIENTATION.road_reserve_fill)}
-                  fill={ROAD_RESERVE_FILL}
-                  stroke="none"
-                />
-              ) : null}
-              {MAP_ORIENTATION.oatlands_road.map((chain, index) => (
-                <path
-                  key={`oatlands-soft-${index}`}
-                  d={polylinePath(chain)}
-                  fill="none"
-                  stroke={ROAD_FILL}
-                  strokeWidth={10}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              ))}
-              {MAP_ORIENTATION.oatlands_road.map((chain, index) => (
-                <path
-                  key={`oatlands-${index}`}
-                  data-testid={index === 0 ? "orientation-oatlands" : undefined}
-                  d={polylinePath(chain)}
-                  fill="none"
-                  stroke={ROAD_EDGE}
-                  strokeWidth={4}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              ))}
+              <g clipPath={MAP_ORIENTATION.road_west_clip != null ? "url(#kumvura-road-east-clip)" : undefined}>
+                {MAP_ORIENTATION.road_reserve_fill ? (
+                  <polygon
+                    data-testid="orientation-road-reserve"
+                    points={polygonPoints(MAP_ORIENTATION.road_reserve_fill)}
+                    fill={ROAD_RESERVE_FILL}
+                    stroke="none"
+                  />
+                ) : null}
+                {MAP_ORIENTATION.oatlands_road.map((chain, index) => (
+                  <path
+                    key={`oatlands-soft-${index}`}
+                    d={polylinePath(chain)}
+                    fill="none"
+                    stroke={ROAD_FILL}
+                    strokeWidth={10}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                ))}
+                {MAP_ORIENTATION.oatlands_road.map((chain, index) => (
+                  <path
+                    key={`oatlands-${index}`}
+                    data-testid={index === 0 ? "orientation-oatlands" : undefined}
+                    d={polylinePath(chain)}
+                    fill="none"
+                    stroke={ROAD_EDGE}
+                    strokeWidth={4}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                ))}
+              </g>
             </g>
             <g transform={MAP_NORTH_UP}>
               {MAP_STANDS.map((stand) => {

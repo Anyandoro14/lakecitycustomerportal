@@ -48,6 +48,7 @@ interface OrientationFile {
   textures?: { lake: string; park: string };
   road_centerline?: [number, number][];
   road_reserve_fill?: [number, number][];
+  road_west_clip?: number;
   terrain_contours?: [number, number][][];
   oatlands_road: [number, number][][];
   lake_shore: [number, number][][];

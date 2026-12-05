@@ -43,6 +43,9 @@ describe("locked Kumvura promotion map", () => {
     const path = polylinePath(MAP_ORIENTATION.oatlands_road[0]);
     expect(path.startsWith("M ")).toBe(true);
     expect(path).toContain("L ");
+    const west = MAP_ORIENTATION.road_west_clip ?? 0;
+    expect(MAP_ORIENTATION.road_centerline?.[0]?.[0] ?? 0).toBeGreaterThanOrEqual(west - 0.5);
+    expect(MAP_ORIENTATION.oatlands_road[0][0][0]).toBeGreaterThanOrEqual(west - 0.5);
   });
 
   it("keeps polygon Y in the metre system", () => {

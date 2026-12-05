@@ -26,6 +26,12 @@ STANDS_JSON = ROOT / "src/lib/stand-sales/kumvura-promotion-map.json"
 OX, OY = 267637.878610107, 8020104.317084447
 PIN = (345.92, 1413.19)
 
+# Metres north of the Kumvura stand edge (approved GP: ~35 m road reserve + 30 m road).
+RESERVE_DEPTH_M = 18.0
+ROAD_CENTER_ABOVE_RESERVE_M = 11.0
+ENVELOPE_STEP_M = 10.0
+ENVELOPE_SMOOTH_WINDOW = 9
+
 
 def main() -> None:
     kmz = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("KUMVURA_KMZ", ""))
@@ -66,11 +72,19 @@ def main() -> None:
             continue
         exterior.append((a, b))
 
-    road_centerline = _oatlands_centerline(exterior, minx, maxx, maxy, x0)
+    church_east = max(
+        (max(x for x, _ in s["polygon"]) for s in stands if s.get("status") == "church"),
+        default=minx,
+    )
+    road_west = max(park_right + 8, church_east + 4)
+    envelope = _stand_north_envelope(stands, road_west, maxx + 8, ENVELOPE_STEP_M)
+    envelope = _smooth_envelope(envelope, ENVELOPE_SMOOTH_WINDOW)
+    road_centerline, road_reserve_fill = _road_corridor_from_envelope(
+        envelope, RESERVE_DEPTH_M, ROAD_CENTER_ABOVE_RESERVE_M
+    )
     contours = _terrain_contours(exterior, x0, park_right, miny, maxy)
 
-    reserve_top = maxy + 2
-    reserve_bot = maxy + 22
+    mid = road_centerline[len(road_centerline) // 2]
 
     out = {
         "source": "UTM Warwick GE Layout.kmz (LakeCity layout)",
@@ -87,14 +101,10 @@ def main() -> None:
             "lake": "/media/kumvura-map/lake-context.png",
             "park": "/media/kumvura-map/park-context.png",
         },
+        "road_west_clip": road_west,
         "road_centerline": road_centerline,
         "oatlands_road": [road_centerline] if len(road_centerline) >= 2 else [],
-        "road_reserve_fill": [
-            [x0, reserve_bot],
-            [maxx + 10, reserve_bot],
-            [maxx + 10, reserve_top],
-            [x0, reserve_top],
-        ],
+        "road_reserve_fill": road_reserve_fill,
         "terrain_contours": contours,
         "lake_shore": [],
         "lake_fill": [
@@ -113,8 +123,8 @@ def main() -> None:
             {
                 "id": "oatlands-label",
                 "text": "Oatlands Road",
-                "x": (minx + maxx) / 2,
-                "y": maxy + 48,
+                "x": mid[0],
+                "y": mid[1] + 6,
                 "anchor": "middle",
                 "muted": True,
             },
@@ -175,59 +185,71 @@ def _point_in_poly(x: float, y: float, poly: list[list[float]]) -> bool:
     return inside
 
 
-def _oatlands_centerline(
-    exterior: list[tuple[tuple[float, float], tuple[float, float]]],
-    minx: float,
-    maxx: float,
-    maxy: float,
-    x0: float,
-) -> list[list[float]]:
-    y_road_lo, y_road_hi = maxy + 24, maxy + 62
-    horiz: list[tuple[tuple[float, float], tuple[float, float]]] = []
-    for a, b in exterior:
-        my = (a[1] + b[1]) / 2
-        if not (y_road_lo <= my <= y_road_hi):
-            continue
-        if min(a[0], b[0]) < x0 - 20 or max(a[0], b[0]) > maxx + 12:
-            continue
-        dx, dy = abs(b[0] - a[0]), abs(b[1] - a[1])
-        if dy > dx * 1.2:
-            continue
-        horiz.append((a, b))
+def _stand_north_envelope(
+    stands: list[dict],
+    x_min: float,
+    x_max: float,
+    step: float,
+) -> list[tuple[float, float]]:
+    """Upper edge of Kumvura stands (church excluded), sampled along X."""
+    polys = [s["polygon"] for s in stands if s.get("status") != "church"]
+    half = step * 0.55
+    envelope: list[tuple[float, float]] = []
+    x = x_min
+    while x <= x_max + 0.01:
+        best = -1e9
+        for poly in polys:
+            n = len(poly)
+            for i in range(n):
+                x1, y1 = poly[i]
+                x2, y2 = poly[(i + 1) % n]
+                xmin_seg, xmax_seg = min(x1, x2), max(x1, x2)
+                if xmin_seg - 0.05 <= x <= xmax_seg + 0.05:
+                    if abs(x2 - x1) < 1e-9:
+                        best = max(best, max(y1, y2))
+                    else:
+                        t = (x - x1) / (x2 - x1)
+                        if -0.02 <= t <= 1.02:
+                            y = y1 + t * (y2 - y1)
+                            best = max(best, y)
+            for px, py in poly:
+                if abs(px - x) <= half:
+                    best = max(best, py)
+        if best > -1e8:
+            envelope.append((x, best))
+        x += step
+    return envelope
 
-    pts: list[tuple[float, float]] = []
-    for a, b in horiz:
-        pts.extend([a, b])
 
-    seen: dict[tuple[int, int], tuple[float, float]] = {}
-    uniq: list[tuple[float, float]] = []
-    for p in pts:
-        k = (round(p[0] / 8) * 8, round(p[1] / 4) * 4)
-        if k in seen:
-            continue
-        seen[k] = p
-        uniq.append(p)
-    uniq.sort(key=lambda p: p[0])
+def _smooth_envelope(points: list[tuple[float, float]], window: int) -> list[tuple[float, float]]:
+    if len(points) < 3 or window < 3:
+        return points
+    w = max(3, window | 1)
+    half = w // 2
+    out: list[tuple[float, float]] = []
+    for i, (x, _) in enumerate(points):
+        lo = max(0, i - half)
+        hi = min(len(points), i + half + 1)
+        ys = [points[j][1] for j in range(lo, hi)]
+        out.append((x, sum(ys) / len(ys)))
+    return out
 
-    bins: dict[int, list[tuple[float, float]]] = {}
-    for p in uniq:
-        bx = int(p[0] // 12)
-        bins.setdefault(bx, []).append(p)
 
-    centerline = [max(chunk, key=lambda p: p[1]) for bx, chunk in sorted(bins.items())]
-    centerline = [p for p in centerline if p[1] <= maxy + 65 and p[0] <= maxx + 5]
+def _road_corridor_from_envelope(
+    envelope: list[tuple[float, float]],
+    reserve_depth: float,
+    road_center_above_reserve: float,
+) -> tuple[list[list[float]], list[list[float]]]:
+    if len(envelope) < 2:
+        return [], []
 
-    if len(centerline) >= 2:
-        avg_y = sum(p[1] for p in centerline) / len(centerline)
-        if centerline[0][0] > x0 + 40:
-            centerline.insert(0, (x0 + 30, avg_y))
-        last_x = centerline[-1][0]
-        if last_x < maxx - 40:
-            centerline.append((maxx - 15, avg_y))
-        elif centerline[-1][1] > avg_y + 12:
-            centerline[-1] = (last_x, avg_y)
-
-    return [[round(x, 1), round(y, 1)] for x, y in centerline]
+    bottom = [(round(x, 1), round(y, 1)) for x, y in envelope]
+    top = [(x, y + reserve_depth) for x, y in envelope]
+    center = [
+        [round(x, 1), round(y + reserve_depth + road_center_above_reserve, 1)] for x, y in envelope
+    ]
+    reserve_ring = [[x, y] for x, y in bottom] + [[round(x, 1), round(y, 1)] for x, y in reversed(top)]
+    return center, reserve_ring
 
 
 def _terrain_contours(
