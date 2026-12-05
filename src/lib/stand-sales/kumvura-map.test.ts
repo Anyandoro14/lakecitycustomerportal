@@ -32,9 +32,14 @@ describe("locked Kumvura promotion map", () => {
   });
 
   it("loads orientation linework aligned to the Warwick layout KMZ", () => {
-    expect(MAP_ORIENTATION.oatlands_road.length).toBeGreaterThan(0);
+    expect(MAP_ORIENTATION.oatlands_road).toHaveLength(1);
+    expect(MAP_ORIENTATION.road_reserve_fill?.length).toBeGreaterThan(2);
     expect(MAP_ORIENTATION.lake_fill.length).toBeGreaterThan(2);
-    expect(orientationLabels().some((label) => label.text === "Oatlands Road")).toBe(true);
+    const labels = orientationLabels();
+    expect(labels.some((label) => label.text === "Oatlands Road")).toBe(true);
+    expect(labels.some((label) => label.text === "South Cove")).toBe(true);
+    expect(labels.some((label) => label.text === "Jetty")).toBe(true);
+    expect(labels.every((label) => !/^Section [KMQ]$/i.test(label.text))).toBe(true);
     const path = polylinePath(MAP_ORIENTATION.oatlands_road[0]);
     expect(path.startsWith("M ")).toBe(true);
     expect(path).toContain("L ");

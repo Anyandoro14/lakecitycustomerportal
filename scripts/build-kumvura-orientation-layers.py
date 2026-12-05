@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Regenerate kumvura-orientation-layers.json from UTM Warwick GE Layout.kmz.
 
-Layout (west → east): Lake Chivero | National park | Kumvura stands.
-Oatlands Road follows northern exterior linework along the top of the map.
+Layout (west → east): Lake Chivero | National park | Kumvura stands (K, M, Q).
+Oatlands Road sits in the corridor north of the stands (between section O and Q on the GP).
+No section K/M/Q labels are emitted — only contextual place names.
 
 Requires: python3 -m venv .venv && .venv/bin/pip install pyproj
 """
@@ -65,8 +66,11 @@ def main() -> None:
             continue
         exterior.append((a, b))
 
-    roads = _oatlands_segments(exterior, minx, maxx, miny, maxy, x0)
-    lake_shore = _boundary_shore(exterior, lake_right, park_right, miny, maxy)
+    road_centerline = _oatlands_centerline(exterior, minx, maxx, maxy, x0)
+    contours = _terrain_contours(exterior, x0, park_right, miny, maxy)
+
+    reserve_top = maxy + 2
+    reserve_bot = maxy + 22
 
     out = {
         "source": "UTM Warwick GE Layout.kmz (LakeCity layout)",
@@ -79,8 +83,20 @@ def main() -> None:
                 "poster": [PIN[0], PIN[1]],
             },
         },
-        "oatlands_road": roads,
-        "lake_shore": lake_shore,
+        "textures": {
+            "lake": "/media/kumvura-map/lake-context.png",
+            "park": "/media/kumvura-map/park-context.png",
+        },
+        "road_centerline": road_centerline,
+        "oatlands_road": [road_centerline] if len(road_centerline) >= 2 else [],
+        "road_reserve_fill": [
+            [x0, reserve_bot],
+            [maxx + 10, reserve_bot],
+            [maxx + 10, reserve_top],
+            [x0, reserve_top],
+        ],
+        "terrain_contours": contours,
+        "lake_shore": [],
         "lake_fill": [
             [x0, miny - 20],
             [lake_right, miny - 20],
@@ -98,27 +114,54 @@ def main() -> None:
                 "id": "oatlands-label",
                 "text": "Oatlands Road",
                 "x": (minx + maxx) / 2,
-                "y": maxy + 58,
+                "y": maxy + 48,
                 "anchor": "middle",
+                "muted": True,
             },
             {
                 "id": "lake-label",
                 "text": "Lake Chivero",
-                "x": x0 + 85,
-                "y": (miny + maxy) / 2,
+                "x": x0 + 75,
+                "y": maxy - 120,
                 "anchor": "start",
+                "muted": True,
+            },
+            {
+                "id": "south-cove-label",
+                "text": "South Cove",
+                "x": x0 + 55,
+                "y": miny + 30,
+                "anchor": "start",
+                "muted": True,
+            },
+            {
+                "id": "tea-gardens-label",
+                "text": "Tea Gardens & Boat Station",
+                "x": x0 + 45,
+                "y": (miny + maxy) / 2 - 40,
+                "anchor": "start",
+                "muted": True,
+            },
+            {
+                "id": "jetty-label",
+                "text": "Jetty",
+                "x": lake_right - 25,
+                "y": miny + 140,
+                "anchor": "end",
+                "muted": True,
             },
             {
                 "id": "park-label",
                 "text": "National park",
-                "x": lake_right + 35,
+                "x": lake_right + 28,
                 "y": (miny + maxy) / 2,
                 "anchor": "start",
+                "muted": True,
             },
         ],
     }
     OUT.write_text(json.dumps(out, indent=2) + "\n")
-    print(f"Wrote {OUT}")
+    print(f"Wrote {OUT} ({len(road_centerline)} road points, {len(contours)} contours)")
 
 
 def _point_in_poly(x: float, y: float, poly: list[list[float]]) -> bool:
@@ -132,52 +175,85 @@ def _point_in_poly(x: float, y: float, poly: list[list[float]]) -> bool:
     return inside
 
 
-def _oatlands_segments(
+def _oatlands_centerline(
     exterior: list[tuple[tuple[float, float], tuple[float, float]]],
     minx: float,
     maxx: float,
-    miny: float,
     maxy: float,
     x0: float,
-) -> list[list[list[float]]]:
-    segments: list[list[list[float]]] = []
+) -> list[list[float]]:
+    y_road_lo, y_road_hi = maxy + 24, maxy + 62
+    horiz: list[tuple[tuple[float, float], tuple[float, float]]] = []
     for a, b in exterior:
-        y1, y2 = a[1], b[1]
-        if max(y1, y2) < maxy + 8:
+        my = (a[1] + b[1]) / 2
+        if not (y_road_lo <= my <= y_road_hi):
             continue
-        if min(y1, y2) > maxy + 95:
-            continue
-        if max(a[0], b[0]) < x0 or min(a[0], b[0]) > maxx + 20:
-            continue
-        hi, lo = max(y1, y2), min(y1, y2)
-        if hi < maxy + 22 or lo < maxy - 8:
+        if min(a[0], b[0]) < x0 - 20 or max(a[0], b[0]) > maxx + 12:
             continue
         dx, dy = abs(b[0] - a[0]), abs(b[1] - a[1])
-        if dy > dx * 3 and lo < maxy + 5:
+        if dy > dx * 1.2:
             continue
-        segments.append([[round(a[0], 1), round(a[1], 1)], [round(b[0], 1), round(b[1], 1)]])
-    return segments
+        horiz.append((a, b))
+
+    pts: list[tuple[float, float]] = []
+    for a, b in horiz:
+        pts.extend([a, b])
+
+    seen: dict[tuple[int, int], tuple[float, float]] = {}
+    uniq: list[tuple[float, float]] = []
+    for p in pts:
+        k = (round(p[0] / 8) * 8, round(p[1] / 4) * 4)
+        if k in seen:
+            continue
+        seen[k] = p
+        uniq.append(p)
+    uniq.sort(key=lambda p: p[0])
+
+    bins: dict[int, list[tuple[float, float]]] = {}
+    for p in uniq:
+        bx = int(p[0] // 12)
+        bins.setdefault(bx, []).append(p)
+
+    centerline = [max(chunk, key=lambda p: p[1]) for bx, chunk in sorted(bins.items())]
+    centerline = [p for p in centerline if p[1] <= maxy + 65 and p[0] <= maxx + 5]
+
+    if len(centerline) >= 2:
+        avg_y = sum(p[1] for p in centerline) / len(centerline)
+        if centerline[0][0] > x0 + 40:
+            centerline.insert(0, (x0 + 30, avg_y))
+        last_x = centerline[-1][0]
+        if last_x < maxx - 40:
+            centerline.append((maxx - 15, avg_y))
+        elif centerline[-1][1] > avg_y + 12:
+            centerline[-1] = (last_x, avg_y)
+
+    return [[round(x, 1), round(y, 1)] for x, y in centerline]
 
 
-def _boundary_shore(
+def _terrain_contours(
     exterior: list[tuple[tuple[float, float], tuple[float, float]]],
-    lake_right: float,
+    x0: float,
     park_right: float,
     miny: float,
     maxy: float,
 ) -> list[list[list[float]]]:
-    shore: list[list[list[float]]] = []
+    contours: list[list[list[float]]] = []
     for a, b in exterior:
-        if math.hypot(b[0] - a[0], b[1] - a[1]) < 22:
+        length = math.hypot(b[0] - a[0], b[1] - a[1])
+        if length < 80 or length > 400:
             continue
         mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
-        if not (miny - 35 < my < maxy + 30):
+        if mx > park_right + 40 or mx < x0 - 80:
             continue
-        if abs(mx - lake_right) < 40 or abs(mx - park_right) < 30:
-            shore.append([[round(a[0], 1), round(a[1], 1)], [round(b[0], 1), round(b[1], 1)]])
-        if len(shore) >= 8:
+        if my < miny - 50 or my > maxy + 30:
+            continue
+        dx, dy = abs(b[0] - a[0]), abs(b[1] - a[1])
+        if dy < dx * 0.6:
+            continue
+        contours.append([[round(a[0], 1), round(a[1], 1)], [round(b[0], 1), round(b[1], 1)]])
+        if len(contours) >= 6:
             break
-    return shore
+    return contours
 
 
 if __name__ == "__main__":

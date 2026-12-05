@@ -41,9 +41,14 @@ export interface OrientationLabel {
   x: number;
   y: number;
   anchor: "start" | "middle" | "end";
+  muted?: boolean;
 }
 
 interface OrientationFile {
+  textures?: { lake: string; park: string };
+  road_centerline?: [number, number][];
+  road_reserve_fill?: [number, number][];
+  terrain_contours?: [number, number][][];
   oatlands_road: [number, number][][];
   lake_shore: [number, number][][];
   lake_fill: [number, number][];
