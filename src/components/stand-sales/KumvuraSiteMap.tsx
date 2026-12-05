@@ -14,7 +14,6 @@ import {
   polygonPoints,
   promotionQuote,
   screenY,
-  sectionCaptions,
   visibleLabel,
   type InventoryStand,
   type MapStand,
@@ -36,16 +35,6 @@ const VIEW = { minX: -44, maxX: 1415.4 + 24, minY: 940, maxY: 1478 };
 const VIEW_BOX = `${VIEW.minX} ${screenY(VIEW.maxY)} ${VIEW.maxX - VIEW.minX} ${VIEW.maxY - VIEW.minY}`;
 const VIEW_W = VIEW.maxX - VIEW.minX;
 
-function mapCaptions() {
-  const k1 = MAP_STANDS.filter((stand) => stand.stand >= 3033 && stand.stand <= 3062);
-  const k1Left = Math.min(...k1.flatMap((stand) => stand.polygon.map((point) => point[0])));
-  return sectionCaptions().map((caption) => {
-    if (caption.id === "section-k1") return { ...caption, text: "Section K1", x: k1Left + 70, y: 1050, anchor: "start" as const };
-    if (caption.id === "section-q") return { ...caption, text: "Section Q" };
-    return { ...caption, text: "Section M" };
-  });
-}
-
 export function KumvuraSiteMap({
   inventory,
   inventoryError,
@@ -60,7 +49,6 @@ export function KumvuraSiteMap({
   const [zoom, setZoom] = useState(1);
   const [renderedWidth, setRenderedWidth] = useState(880);
   const svgRef = useRef<SVGSVGElement>(null);
-  const captions = mapCaptions();
   const row = picked ? findInventory(picked, inventory) : null;
   const quote = row ? promotionQuote(row.sizeSqm) : null;
   const offerReady = picked ? canStartOffer(picked, row) : false;
@@ -186,31 +174,6 @@ export function KumvuraSiteMap({
                 >
                   {visibleLabel(stand)}
                 </text>
-              );
-            })}
-            {captions.map((caption) => {
-              const size = (renderedWidth < 640 ? 16 : 22) / pxPerUnit;
-              const width = caption.text.length * size * 0.52;
-              const x0 = caption.anchor === "start" ? caption.x : caption.x - width / 2;
-              return (
-                <g key={caption.id} pointerEvents="none">
-                  <text
-                    data-testid={caption.id}
-                    x={caption.x}
-                    y={screenY(caption.y)}
-                    textAnchor={caption.anchor}
-                    fill={CREAM}
-                    stroke={HALO}
-                    strokeWidth={size * 0.18}
-                    paintOrder="stroke"
-                    fontSize={size}
-                    fontWeight={600}
-                    fontFamily="'Playfair Display', Georgia, serif"
-                  >
-                    {caption.text}
-                  </text>
-                  <line x1={x0} x2={x0 + size * 1.6} y1={screenY(caption.y) + size * 0.4} y2={screenY(caption.y) + size * 0.4} stroke="#dda23c" strokeWidth={size * 0.09} />
-                </g>
               );
             })}
             <g transform={`translate(${30} ${screenY(1000)})`} aria-hidden="true" data-testid="north-arrow">

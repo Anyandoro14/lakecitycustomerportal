@@ -15,15 +15,12 @@ function renderMap(inventory: readonly InventoryStand[] | null, error: string | 
 }
 
 describe("Kumvura site map", () => {
-  it("matches the locked header, key, sections, and church label", () => {
+  it("matches the locked header, key, and church label", () => {
     renderMap([openStand]);
-    expect(screen.getByRole("heading", { name: "Kumvura estate Stands promotion" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Kumvura estate promotion" })).toBeInTheDocument();
     expect(screen.getByTestId("map-key")).toHaveTextContent("Available");
     expect(screen.getByTestId("map-key")).toHaveTextContent("Not available");
     expect(screen.getByTestId("map-key")).not.toHaveTextContent(/open market|under mandate/i);
-    expect(screen.getByTestId("section-k1")).toHaveTextContent("Section K1");
-    expect(screen.getByTestId("section-q")).toHaveTextContent("Section Q");
-    expect(screen.getByTestId("section-m")).toHaveTextContent("Section M");
     expect(screen.getAllByText("Church").length).toBeGreaterThan(0);
     expect(screen.getByTestId("plot-3033")).toHaveAttribute("fill", "#2fa866");
     expect(screen.getByTestId("plot-3033")).toHaveAttribute("points", expect.stringContaining("653.7,979.9"));

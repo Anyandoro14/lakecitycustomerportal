@@ -82,36 +82,6 @@ export function mapViewBox(stands: readonly MapStand[] = MAP_STANDS): string {
   return `${minX} ${screenY(maxY)} ${maxX - minX} ${maxY - minY}`;
 }
 
-export interface MapCaption {
-  id: string;
-  text: string;
-  x: number;
-  /** Metre Y. Draw text at screenY(y). */
-  y: number;
-  anchor: "start" | "middle";
-  size: number;
-}
-
-export function sectionCaptions(stands: readonly MapStand[] = MAP_STANDS): MapCaption[] {
-  const of = (display: string) => stands.filter((stand) => stand.display_section === display && stand.status !== "church");
-  const place = (id: string, text: string, group: MapStand[], above: boolean, anchor: "start" | "middle", size: number): MapCaption => {
-    const bounds = boundsOf(group);
-    return {
-      id,
-      text,
-      x: anchor === "start" ? bounds.minX : (bounds.minX + bounds.maxX) / 2,
-      y: above ? bounds.maxY + 30 : bounds.minY - 46,
-      anchor,
-      size,
-    };
-  };
-  return [
-    place("section-q", "SECTION Q", of("Q"), true, "middle", 18),
-    place("section-m", "SECTION M", of("M"), true, "middle", 18),
-    place("section-k1", "K1", of("K1"), false, "start", 22),
-  ];
-}
-
 export function northArrowMetre(stands: readonly MapStand[] = MAP_STANDS) {
   const bounds = boundsOf(stands);
   return { x: bounds.minX - 78, y: bounds.minY - 6 };
