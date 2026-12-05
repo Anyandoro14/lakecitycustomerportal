@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Minus, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -9,11 +10,7 @@ import {
   MAP_TITLE,
   canStartOffer,
   findInventory,
-  sectionTitle,
-  keyLegend,
   legendPaint,
-  mapViewBox,
-  northArrowMetre,
   polygonPoints,
   promotionQuote,
   screenY,
@@ -24,9 +21,30 @@ import {
 } from "@/lib/stand-sales/kumvura-map";
 import { PRICING, VAT_NOTE } from "../../../supabase/functions/_shared/stand-pricing.ts";
 
-const TITLE_GREEN = "#1b4332";
-const INK = "#1a1a1a";
-const RULE = "#d4a24a";
+const MAP_PAINT = {
+  available: { fill: "#2fa866", edge: "#9be3bd", width: 1.4, opacity: 1 },
+  not_available: { fill: "#c24a44", edge: "#f08a85", width: 1.2, opacity: 0.78 },
+  church: { fill: "#000000", edge: "#faf8f5", width: 2.4, opacity: 1 },
+} as const;
+const SELECTED = { fill: "#dda23c", edge: "#faf8f5" };
+const CREAM = "#faf8f5";
+const HALO = "#07261c";
+const MIN_RENDERED_PX = 9;
+
+// View window in metres (Y north). Leaves room for the church label, captions and a right-edge margin.
+const VIEW = { minX: -44, maxX: 1415.4 + 24, minY: 940, maxY: 1478 };
+const VIEW_BOX = `${VIEW.minX} ${screenY(VIEW.maxY)} ${VIEW.maxX - VIEW.minX} ${VIEW.maxY - VIEW.minY}`;
+const VIEW_W = VIEW.maxX - VIEW.minX;
+
+function mapCaptions() {
+  const k1 = MAP_STANDS.filter((stand) => stand.stand >= 3033 && stand.stand <= 3062);
+  const k1Left = Math.min(...k1.flatMap((stand) => stand.polygon.map((point) => point[0])));
+  return sectionCaptions().map((caption) => {
+    if (caption.id === "section-k1") return { ...caption, text: "Section K1", x: k1Left + 70, y: 1050, anchor: "start" as const };
+    if (caption.id === "section-q") return { ...caption, text: "Section Q" };
+    return { ...caption, text: "Section M" };
+  });
+}
 
 export function KumvuraSiteMap({
   inventory,
@@ -38,118 +56,190 @@ export function KumvuraSiteMap({
   onRetry?: () => void;
 }) {
   const [picked, setPicked] = useState<MapStand | null>(null);
-  const captions = sectionCaptions();
-  const north = northArrowMetre();
+  const [hovered, setHovered] = useState<number | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [renderedWidth, setRenderedWidth] = useState(880);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const captions = mapCaptions();
   const row = picked ? findInventory(picked, inventory) : null;
   const quote = row ? promotionQuote(row.sizeSqm) : null;
   const offerReady = picked ? canStartOffer(picked, row) : false;
+  const [titleLead, titleTail] = splitTitle(MAP_TITLE);
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([entry]) => setRenderedWidth(entry.contentRect.width));
+    ro.observe(svg);
+    return () => ro.disconnect();
+  }, []);
+  const pxPerUnit = renderedWidth / VIEW_W;
+  const legend = [
+    { status: "available", label: "Available", ...MAP_PAINT.available },
+    { status: "not_available", label: "Not available", ...MAP_PAINT.not_available },
+    { status: "church", label: "Church", ...MAP_PAINT.church },
+  ];
 
   return (
-    <section className="bg-white px-4 py-6 text-[#1a1a1a] sm:px-6" data-testid="kumvura-site-map">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="font-display text-3xl leading-tight sm:text-4xl" style={{ color: TITLE_GREEN }}>
-          {MAP_TITLE}
-        </h1>
-        <ul className="flex gap-5 text-sm" data-testid="map-key">
-          {keyLegend().map((item) => (
-            <li key={item.status} className="flex items-center gap-2">
-              <span className="inline-block h-3.5 w-3.5" style={{ background: item.fill }} aria-hidden="true" />
-              {item.label}
-            </li>
-          ))}
-        </ul>
-      </header>
-      <div className="mt-3 border-t" style={{ borderColor: RULE }} />
-      {inventoryError && (
-        <div className="mt-4 flex flex-wrap items-center gap-3 text-sm" data-testid="stands-error">
-          <p>{inventoryError}</p>
-          {onRetry && (
-            <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-              Try again
-            </Button>
-          )}
+    <section className="lc-fade-up" data-testid="kumvura-site-map">
+      <span className="inline-flex rounded-full border border-[rgba(221,162,60,0.55)] bg-[rgba(7,38,28,0.4)] px-3 py-1 text-xs text-[var(--lc-gold-top)]">
+        Kumvura estate · {MAP_STANDS.filter((stand) => stand.status === "available" && stand.selectable).length} stands in promotion
+      </span>
+      <h1 className="mt-4 max-w-3xl font-display text-4xl leading-[1.08] text-[var(--lc-cream)] sm:text-6xl">
+        {titleLead}
+        {titleTail && <> <span className="text-[var(--lc-gold-top)]">{titleTail}</span></>}
+      </h1>
+      <div className="mt-4 h-0.5 w-24 bg-[var(--lc-gold)]" aria-hidden="true" />
+      <div className="lc-glass lc-fade-up lc-stagger-1 mt-8 p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h2 className="font-display text-xl sm:text-2xl">Pick an available stand</h2>
+          <ul className="flex flex-wrap gap-4 text-sm text-[var(--lc-soft)]" data-testid="map-key">
+            {legend.map((item) => (
+              <li key={item.status} className="flex items-center gap-2">
+                <span className="inline-block h-3.5 w-3.5 rounded-[3px]" style={{ background: item.fill, opacity: item.opacity, outline: `1.5px solid ${item.edge}`, outlineOffset: -1.5 }} aria-hidden="true" />
+                {item.label}
+              </li>
+            ))}
+          </ul>
         </div>
-      )}
-      <svg viewBox={mapViewBox()} className="mt-4 h-auto w-full" role="group" aria-label={MAP_TITLE}>
-        <g transform={MAP_NORTH_UP}>
-          {MAP_STANDS.map((stand) => {
-            const paint = legendPaint(stand.status);
-            const church = stand.status === "church";
-            return (
-              <polygon
-                key={church ? "church" : stand.stand}
-                data-testid={church ? "plot-church" : `plot-${stand.stand}`}
-                points={polygonPoints(stand.polygon)}
-                fill={paint.fill}
-                stroke={paint.edge}
-                strokeWidth={1.4}
-                strokeLinejoin="miter"
-                className={stand.selectable ? "cursor-pointer" : "cursor-default"}
-                role="button"
-                tabIndex={stand.selectable || church ? 0 : -1}
-                aria-label={church ? "Church" : `Stand ${stand.stand}, ${paint.label}`}
-                onClick={() => setPicked(stand)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    setPicked(stand);
-                  }
-                }}
-              />
-            );
-          })}
-        </g>
-        {MAP_STANDS.map((stand) => {
-          const church = stand.status === "church";
-          const paint = legendPaint(stand.status);
-          const [cx, cy] = centroid(stand.polygon);
-          return (
-            <text
-              key={church ? "church-label" : `label-${stand.stand}`}
-              x={cx}
-              y={screenY(cy)}
-              textAnchor="middle"
-              dominantBaseline="central"
-              fill={paint.text ?? "#ffffff"}
-              fontSize={church ? 15 : labelSize(stand.polygon)}
-              fontWeight={church ? 700 : 500}
-              fontFamily="Inter, Helvetica, Arial, sans-serif"
-              pointerEvents="none"
-            >
-              {visibleLabel(stand)}
-            </text>
-          );
-        })}
-        {captions.map((caption) => (
-          <text
-            key={caption.id}
-            data-testid={caption.id}
-            x={caption.x}
-            y={screenY(caption.y)}
-            textAnchor={caption.anchor}
-            fill={INK}
-            fontSize={caption.size}
-            fontStyle="italic"
-            fontFamily="Georgia, 'Playfair Display', serif"
+        {inventoryError && (
+          <div className="mt-4 flex flex-wrap items-center gap-3 text-sm" data-testid="stands-error">
+            <p>{inventoryError}</p>
+            {onRetry && (
+              <Button type="button" variant="outline" size="sm" className="lc-btn-outline" onClick={onRetry}>
+                Try again
+              </Button>
+            )}
+          </div>
+        )}
+        <div className="mt-4 flex items-center justify-end gap-2">
+          <Button type="button" variant="outline" size="icon" className="lc-btn-outline h-9 w-9" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z - 0.5))}>
+            <Minus className="h-4 w-4" />
+          </Button>
+          <Button type="button" variant="outline" size="icon" className="lc-btn-outline h-9 w-9" aria-label="Zoom in" disabled={zoom >= 3} onClick={() => setZoom((z) => Math.min(3, z + 0.5))}>
+            <Plus className="h-4 w-4" />
+          </Button>
+        </div>
+        <div className="mt-2 overflow-auto rounded-xl" style={{ touchAction: "pan-x pan-y pinch-zoom" }}>
+          <svg
+            ref={svgRef}
+            viewBox={VIEW_BOX}
+            className="block h-auto min-w-[340px]"
+            style={{ width: `${zoom * 100}%` }}
+            role="group"
+            aria-label={MAP_TITLE}
           >
-            {caption.text}
-          </text>
-        ))}
-        <g transform={`translate(${north.x} ${screenY(north.y)})`} aria-hidden="true" data-testid="north-arrow">
-          <line x1="0" y1="34" x2="0" y2="8" stroke={INK} strokeWidth="1.6" />
-          <polygon points="0,0 -5.5,11 5.5,11" fill={INK} />
-          <text x="0" y="50" textAnchor="middle" fill={INK} fontSize="14" fontFamily="Georgia, serif">
-            N
-          </text>
-        </g>
-      </svg>
+            <g transform={MAP_NORTH_UP}>
+              {MAP_STANDS.map((stand) => {
+                const church = stand.status === "church";
+                const paint = MAP_PAINT[stand.status];
+                const selected = !church && picked?.stand === stand.stand;
+                return (
+                  <polygon
+                    key={church ? "church" : stand.stand}
+                    data-testid={church ? "plot-church" : `plot-${stand.stand}`}
+                    points={polygonPoints(stand.polygon)}
+                    fill={selected ? SELECTED.fill : paint.fill}
+                    fillOpacity={selected ? 1 : paint.opacity}
+                    stroke={selected ? SELECTED.edge : paint.edge}
+                    strokeWidth={paint.width}
+                    strokeLinejoin="miter"
+                    className={stand.selectable ? "cursor-pointer outline-none focus-visible:[stroke:#e8b556] focus-visible:[stroke-width:3]" : "cursor-default outline-none"}
+                    role="button"
+                    tabIndex={stand.selectable || church ? 0 : -1}
+                    aria-label={church ? "Church" : `Stand ${stand.stand}, ${legendPaint(stand.status).label}`}
+                    onMouseEnter={() => setHovered(stand.stand)}
+                    onMouseLeave={() => setHovered((h) => (h === stand.stand ? null : h))}
+                    onFocus={() => setHovered(stand.stand)}
+                    onClick={() => setPicked(stand)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        setPicked(stand);
+                      }
+                    }}
+                  />
+                );
+              })}
+            </g>
+            {MAP_STANDS.map((stand) => {
+              const church = stand.status === "church";
+              const [cx, cy] = centroid(stand.polygon);
+              const size = church ? 15 : labelSize(stand);
+              const reveal = hovered === stand.stand || picked?.stand === stand.stand;
+              if (!church && size * pxPerUnit < MIN_RENDERED_PX && !reveal) return null;
+              return (
+                <text
+                  key={church ? "church-label" : `label-${stand.stand}`}
+                  x={cx}
+                  y={screenY(cy)}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fill={church ? CREAM : "#ffffff"}
+                  stroke={church ? undefined : HALO}
+                  strokeWidth={church ? undefined : Math.max(1.6, size * 0.22)}
+                  paintOrder="stroke"
+                  fontSize={reveal && !church ? Math.max(size, MIN_RENDERED_PX / pxPerUnit) : size}
+                  fontWeight={church ? 700 : 600}
+                  fontFamily="Inter, Helvetica, Arial, sans-serif"
+                  pointerEvents="none"
+                >
+                  {visibleLabel(stand)}
+                </text>
+              );
+            })}
+            {captions.map((caption) => {
+              const size = (renderedWidth < 640 ? 16 : 22) / pxPerUnit;
+              const width = caption.text.length * size * 0.52;
+              const x0 = caption.anchor === "start" ? caption.x : caption.x - width / 2;
+              return (
+                <g key={caption.id} pointerEvents="none">
+                  <text
+                    data-testid={caption.id}
+                    x={caption.x}
+                    y={screenY(caption.y)}
+                    textAnchor={caption.anchor}
+                    fill={CREAM}
+                    stroke={HALO}
+                    strokeWidth={size * 0.18}
+                    paintOrder="stroke"
+                    fontSize={size}
+                    fontWeight={600}
+                    fontFamily="'Playfair Display', Georgia, serif"
+                  >
+                    {caption.text}
+                  </text>
+                  <line x1={x0} x2={x0 + size * 1.6} y1={screenY(caption.y) + size * 0.4} y2={screenY(caption.y) + size * 0.4} stroke="#dda23c" strokeWidth={size * 0.09} />
+                </g>
+              );
+            })}
+            <g transform={`translate(${30} ${screenY(1000)})`} aria-hidden="true" data-testid="north-arrow">
+              <line x1="0" y1="34" x2="0" y2="8" stroke={CREAM} strokeWidth="1.6" />
+              <polygon points="0,0 -5.5,11 5.5,11" fill={CREAM} />
+              <text x="0" y="50" textAnchor="middle" fill={CREAM} fontSize="14" fontFamily="Georgia, serif">
+                N
+              </text>
+            </g>
+          </svg>
+        </div>
+        <p className="mt-3 text-xs text-[var(--lc-muted)] sm:hidden">Pinch or use + to zoom. Tap a stand to see its number.</p>
+      </div>
       <Dialog open={picked !== null} onOpenChange={(open) => { if (!open) setPicked(null); }}>
-        <DialogContent className="bg-white text-[#1a1a1a]" data-testid="stand-popup">
+        <DialogContent
+          className="lc-wizard gap-0 overflow-hidden border border-[rgba(250,248,245,0.14)] bg-[var(--lc-surface)] p-0 text-[var(--lc-cream)] sm:max-w-md sm:rounded-2xl max-sm:bottom-0 max-sm:top-auto max-sm:max-h-[85vh] max-sm:translate-y-0 max-sm:overflow-y-auto max-sm:rounded-b-none max-sm:rounded-t-3xl max-sm:pb-[env(safe-area-inset-bottom)] max-sm:data-[state=closed]:slide-out-to-bottom max-sm:data-[state=open]:slide-in-from-bottom [&>button]:text-[var(--lc-cream)] [&>button]:opacity-90"
+          data-testid="stand-popup"
+        >
+          <div className="mx-auto mt-3 h-1.5 w-12 rounded-full bg-[rgba(250,248,245,0.3)] sm:hidden" aria-hidden="true" />
           {picked && <StandQuickLook stand={picked} inventory={inventory} inventoryError={inventoryError} quote={quote} offerReady={offerReady} />}
         </DialogContent>
       </Dialog>
     </section>
   );
+}
+
+function splitTitle(title: string): [string, string] {
+  const at = title.indexOf(" Stands");
+  return at < 0 ? [title, ""] : [title.slice(0, at), title.slice(at + 1)];
 }
 
 function StandQuickLook({
@@ -165,74 +255,81 @@ function StandQuickLook({
   quote: ReturnType<typeof promotionQuote>;
   offerReady: boolean;
 }) {
-  if (stand.status === "church") {
-    return (
-      <>
-        <DialogHeader>
-          <DialogTitle className="font-display text-2xl">Church</DialogTitle>
-          <DialogDescription>This block is not for sale.</DialogDescription>
-        </DialogHeader>
-      </>
-    );
-  }
-  if (stand.status !== "available" || !stand.selectable) {
-    return (
-      <>
-        <DialogHeader>
-          <DialogTitle className="font-display text-2xl">Not available</DialogTitle>
-          <DialogDescription>Stand {stand.stand} is not part of this promotion. An offer cannot be started.</DialogDescription>
-        </DialogHeader>
-      </>
-    );
-  }
+  const church = stand.status === "church";
+  const unavailable = !church && (stand.status !== "available" || !stand.selectable);
+  const section = church ? null : `Section ${stand.display_section}`;
   return (
     <>
-      <DialogHeader>
-        <DialogTitle className="font-display text-2xl">Stand {stand.stand}</DialogTitle>
-        <DialogDescription>
-          {sectionTitle(stand.stand) ?? `Section ${stand.display_section}`} · USD {PRICING.pricePerSqmUsd} per m², {VAT_NOTE}
-        </DialogDescription>
-      </DialogHeader>
-      {inventory === null && !inventoryError && <p data-testid="quote-pending">Checking this stand…</p>}
-      {inventoryError && <p>The promotion list did not load, so an offer cannot be started from the map.</p>}
-      {inventory !== null && !offerReady && (
-        <p data-testid="offer-blocked">This stand is not open for an offer.</p>
-      )}
-      {quote && offerReady && (
-        <div className="space-y-3 text-sm" data-testid="offer-quote">
-          <p>
-            {formatArea(stand, inventory)} · {formatMoney(quote.priceCents)} {VAT_NOTE}
-          </p>
-          <div>
-            <p className="font-medium">To create the offer</p>
-            <dl className="mt-1 space-y-1">
-              <Row label="Down payment" cents={quote.downCents} />
-              <Row label="Legal fee" cents={quote.legalFeeCents} />
-              <Row label="Due now" cents={quote.dueNowCents} />
-            </dl>
-          </div>
-          <div>
-            <p className="font-medium">Balance over {quote.termMonths} months</p>
-            <dl className="mt-1 space-y-1">
-              <Row label="Balance" cents={quote.balanceCents} />
-              <Row label="Monthly instalment" cents={quote.monthlyCents} />
-              {quote.finalMonthlyCents !== quote.monthlyCents && <Row label="Last instalment" cents={quote.finalMonthlyCents} />}
-            </dl>
-          </div>
-          <Button asChild>
-            <Link to={`/stands/${stand.stand}`} data-testid="create-offer">
-              See my offer
-            </Link>
-          </Button>
-        </div>
-      )}
+      <div className="bg-[var(--lc-brand)] px-6 pb-5 pt-5 sm:pt-6">
+        <DialogHeader className="space-y-2 text-left">
+          {section && (
+            <span className="w-fit rounded-full border border-[rgba(232,181,86,0.6)] px-2.5 py-0.5 text-xs font-semibold text-[var(--lc-gold-top)]">{section}</span>
+          )}
+          <DialogTitle className="font-display text-4xl font-semibold text-[var(--lc-cream)]">
+            {church ? "Church" : unavailable ? "Not available" : `Stand ${stand.stand}`}
+          </DialogTitle>
+          <DialogDescription className="text-[var(--lc-soft)]">
+            {church
+              ? "This block is not for sale."
+              : unavailable
+                ? `Stand ${stand.stand} is not part of this promotion. An offer cannot be started.`
+                : `${section} · USD ${PRICING.pricePerSqmUsd} per m², ${VAT_NOTE}`}
+          </DialogDescription>
+        </DialogHeader>
+      </div>
+      <div className="space-y-4 px-6 pb-6 pt-5">
+        {(church || unavailable) && (
+          <Button type="button" disabled className="lc-btn-gold h-12 w-full">See my offer</Button>
+        )}
+        {!church && !unavailable && (
+          <>
+            {inventory === null && !inventoryError && <p className="text-[var(--lc-soft)]" data-testid="quote-pending">Checking this stand…</p>}
+            {inventoryError && <p className="text-[var(--lc-soft)]">The promotion list did not load, so an offer cannot be started from the map.</p>}
+            {inventory !== null && !offerReady && (
+              <p className="text-[var(--lc-soft)]" data-testid="offer-blocked">This stand is not open for an offer.</p>
+            )}
+            {quote && offerReady && (
+              <div className="space-y-4 text-sm" data-testid="offer-quote">
+                <div>
+                  <p className="text-[var(--lc-soft)]">{formatArea(stand, inventory)} · total price</p>
+                  <p className="font-display text-3xl font-semibold text-[var(--lc-cream)]">
+                    {formatMoney(quote.priceCents)} <span className="font-body text-xs font-normal text-[var(--lc-muted)]">{VAT_NOTE}</span>
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-xl border border-[var(--lc-gold)] bg-[rgba(221,162,60,0.08)] p-3">
+                    <p className="text-xs text-[var(--lc-soft)]">Due now</p>
+                    <p className="font-display text-2xl font-semibold text-[var(--lc-gold-top)]">{formatMoney(quote.dueNowCents)}</p>
+                  </div>
+                  <div className="rounded-xl border border-[rgba(250,248,245,0.18)] bg-[var(--lc-raised)] p-3">
+                    <p className="text-xs text-[var(--lc-soft)]">Monthly instalment</p>
+                    <p className="font-display text-2xl font-semibold text-[var(--lc-cream)]">{formatMoney(quote.monthlyCents)}</p>
+                  </div>
+                </div>
+                <dl>
+                  <Row label="Down payment" cents={quote.downCents} />
+                  <Row label="Legal fee" cents={quote.legalFeeCents} />
+                  <Row label={`Balance over ${quote.termMonths} months`} cents={quote.balanceCents} />
+                  {quote.finalMonthlyCents !== quote.monthlyCents && <Row label="Last instalment" cents={quote.finalMonthlyCents} />}
+                </dl>
+                <Button asChild className="lc-btn-gold h-12 w-full text-base">
+                  <Link to={`/stands/${stand.stand}`} data-testid="create-offer">
+                    See my offer
+                  </Link>
+                </Button>
+              </div>
+            )}
+            {!(quote && offerReady) && <Button type="button" disabled className="lc-btn-gold h-12 w-full">See my offer</Button>}
+          </>
+        )}
+      </div>
     </>
   );
 }
 
 function Row({ label, cents }: { label: string; cents: number }) {
   return (
-    <div className="flex justify-between gap-4">
+    <div className="lc-row">
       <dt>{label}</dt>
       <dd>{formatMoney(cents)}</dd>
     </div>
@@ -250,9 +347,10 @@ function centroid(polygon: [number, number][]): [number, number] {
   return [x, y];
 }
 
-function labelSize(polygon: [number, number][]) {
-  const xs = polygon.map((point) => point[0]);
-  const ys = polygon.map((point) => point[1]);
+function labelSize(stand: MapStand) {
+  const xs = stand.polygon.map((point) => point[0]);
+  const ys = stand.polygon.map((point) => point[1]);
   const span = Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-  return Math.max(7, Math.min(13, span * 0.32));
+  const factor = stand.display_section === "M" ? 0.26 : 0.32;
+  return Math.max(6, Math.min(13, span * factor));
 }

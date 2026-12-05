@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { KumvuraSiteMap } from "@/components/stand-sales/KumvuraSiteMap";
-import { WizardFrame } from "@/components/stand-sales/WizardFrame";
+import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { standSalesApi, type StandCard } from "@/lib/stand-sales/api";
 
 export default function StandsPage() {
@@ -18,7 +18,7 @@ export default function StandsPage() {
   useEffect(load, []);
 
   return (
-    <WizardFrame step={0}>
+    <WizardFrame step={0} backdrop={WIZARD_BACKDROPS.stands}>
       <KumvuraSiteMap inventory={stands} inventoryError={error} onRetry={load} />
     </WizardFrame>
   );

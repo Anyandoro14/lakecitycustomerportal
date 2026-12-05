@@ -68,7 +68,7 @@ export function OfferStepForm(props: {
 
   return (
     <form
-      className="space-y-4"
+      className="lc-glass lc-fade-up lc-stagger-1 space-y-4 p-6 sm:p-8"
       data-testid="offer-form"
       autoComplete="off"
       {...passwordManagerIgnore}

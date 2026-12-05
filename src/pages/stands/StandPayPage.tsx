@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { Loader2 } from "lucide-react";
 import { PaymentPanel } from "@/components/stand-sales/PaymentPanel";
 import { PreviewBanner } from "@/components/stand-sales/PreviewBanner";
-import { WizardFrame } from "@/components/stand-sales/WizardFrame";
+import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { StandSalesApiError, standSalesApi, type ApplicationView, type PaymentView } from "@/lib/stand-sales/api";
 import { readStandSession } from "@/lib/stand-sales/session";
 import { clearWizardDraft } from "@/lib/stand-sales/wizard-draft";
@@ -118,7 +118,7 @@ export default function StandPayPage() {
 
   if (preview) {
     return (
-      <WizardFrame step={2}>
+      <WizardFrame step={2} backdrop={WIZARD_BACKDROPS.pay}>
         <PreviewBanner />
         <PaymentPanel standNumber={standNumber} amountCents={DUE} paid={false} result={null} error={null} busy={false} simulationAllowed={false} onPay={() => undefined} onCheck={() => undefined} onClear={() => undefined} />
       </WizardFrame>
@@ -127,20 +127,20 @@ export default function StandPayPage() {
 
   if (!session || session.standNumber !== standNumber) {
     return (
-      <WizardFrame step={2}>
-        <p>Start from the stand page so we can match this payment to your offer.</p>
+      <WizardFrame step={2} backdrop={WIZARD_BACKDROPS.pay}>
+        <p className="text-[var(--lc-soft)]">Start from the stand page so we can match this payment to your offer.</p>
         <ButtonLink standNumber={standNumber} />
       </WizardFrame>
     );
   }
 
   return (
-    <WizardFrame step={2}>
-      {application?.stage !== "paid" && <p className="mb-4"><Link className="text-sm underline" to={`/stands/${standNumber}`}>Back</Link></p>}
-      <p className="mb-4 text-sm text-muted-foreground" data-testid="stand-sale-refund">
+    <WizardFrame step={2} backdrop={WIZARD_BACKDROPS.pay}>
+      {application?.stage !== "paid" && <p className="mb-4"><Link className="text-sm text-[var(--lc-soft)] underline" to={`/stands/${standNumber}`}>Back</Link></p>}
+      <p className="mb-4 text-sm text-[var(--lc-soft)]" data-testid="stand-sale-refund">
         Payments made towards a stand (deposit, legal fee, instalments) are not refundable, unless the agreement of sale is cancelled, in which case the terms of the cancelled agreement apply. Warwickshire PVT Ltd.
       </p>
-      {loading ? <Loader2 className="h-6 w-6 animate-spin" aria-label="Loading payment" /> : (
+      {loading ? <Loader2 className="h-6 w-6 animate-spin text-[var(--lc-gold-top)]" aria-label="Loading payment" /> : (
         <PaymentPanel
           standNumber={standNumber}
           amountCents={DUE}
@@ -161,5 +161,5 @@ export default function StandPayPage() {
 }
 
 function ButtonLink({ standNumber }: { standNumber: string }) {
-  return <Link className="mt-4 inline-block underline" to={`/stands/${standNumber}`}>Back to stand {standNumber}</Link>;
+  return <Link className="mt-4 inline-block text-[var(--lc-cream)] underline decoration-[var(--lc-gold)] underline-offset-4" to={`/stands/${standNumber}`}>Back to stand {standNumber}</Link>;
 }

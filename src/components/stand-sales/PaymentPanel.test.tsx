@@ -63,7 +63,8 @@ describe("ZikiMall option", () => {
   it("sits beside Pay by card and tells the buyer to email proof", () => {
     renderPanel();
 
-    expect(screen.getByTestId("pay-by-card")).toHaveTextContent("Pay $2,250.00 by card");
+    expect(screen.getByTestId("pay-by-card")).toBeDisabled();
+    expect(screen.getByTestId("pay-by-card")).toHaveTextContent("Coming soon");
     const link = screen.getByTestId("zikimall-link");
     expect(link).toHaveAttribute("href", "https://zikimall.com");
     expect(link).toHaveAttribute("target", "_blank");
@@ -71,7 +72,7 @@ describe("ZikiMall option", () => {
     expect(screen.getByTestId("zikimall-region-note")).toHaveTextContent(
       "On ZikiMall, only payments from the UK, South Africa and Canada are working for now.",
     );
-    expect(screen.getByLabelText("Your ZikiMall account number")).toHaveValue("3076");
+    expect(screen.getByLabelText("Stand number")).toHaveValue("3076");
     expect(screen.getByTestId("zikimall-steps")).toHaveTextContent("Warwickshire");
     expect(screen.getByTestId("zikimall-steps")).toHaveTextContent("Do not validate");
     expect(screen.getByTestId("zikimall-proof")).toHaveTextContent(
