@@ -61,6 +61,9 @@
     3093,
     3095,
     3096,
+    3087,
+    3088,
+    3507,
     3567
   ],
   "stands": [
@@ -1508,8 +1511,8 @@
       "stand": 3087,
       "section": "Q",
       "display_section": "Q",
-      "status": "not_available",
-      "selectable": false,
+      "status": "available",
+      "selectable": true,
       "label": "3087",
       "polygon": [
         [
@@ -1534,8 +1537,8 @@
       "stand": 3088,
       "section": "Q",
       "display_section": "Q",
-      "status": "not_available",
-      "selectable": false,
+      "status": "available",
+      "selectable": true,
       "label": "3088",
       "polygon": [
         [
@@ -2104,8 +2107,8 @@
       "stand": 3507,
       "section": "M",
       "display_section": "M",
-      "status": "not_available",
-      "selectable": false,
+      "status": "available",
+      "selectable": true,
       "label": "3507",
       "polygon": [
         [

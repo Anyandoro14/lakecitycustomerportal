@@ -16,16 +16,16 @@ import {
 
 const PROMOTION = [
   ...Array.from({ length: 30 }, (_, index) => 3033 + index),
-  3075, 3076, 3084, 3089, 3093, 3095, 3096, 3567,
+  3075, 3076, 3084, 3087, 3088, 3089, 3093, 3095, 3096, 3507, 3567,
 ];
 
 describe("locked Kumvura promotion map", () => {
-  it("draws 216 stands and keeps the 38 promotion stands selectable", () => {
+  it("draws 216 stands and keeps the 41 promotion stands selectable", () => {
     expect(MAP_STANDS).toHaveLength(216);
     const selectable = MAP_STANDS.filter((stand) => stand.selectable).map((stand) => stand.stand).sort((a, b) => a - b);
     expect(selectable).toEqual([...PROMOTION].sort((a, b) => a - b));
     expect(PROMOTION_STANDS).toEqual(expect.arrayContaining(PROMOTION));
-    expect(PROMOTION_STANDS).toHaveLength(38);
+    expect(PROMOTION_STANDS).toHaveLength(41);
     for (const stand of MAP_STANDS) {
       expect(stand.selectable).toBe(stand.status === "available");
     }
