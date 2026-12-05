@@ -28,6 +28,13 @@ describe("Kumvura site map", () => {
     expect(screen.getByTestId("plot-3501")).toHaveAttribute("fill", "#c24a44");
     expect(document.body).not.toHaveTextContent("3749");
     expect(document.body.querySelector("table")).toBeNull();
+    expect(screen.getByTestId("map-orientation")).toBeInTheDocument();
+    expect(screen.getByTestId("orientation-oatlands")).toBeInTheDocument();
+    expect(screen.getByTestId("orientation-road-reserve")).toBeInTheDocument();
+    expect(screen.getByTestId("oatlands-label")).toHaveTextContent("Oatlands Road");
+    expect(screen.getByTestId("south-cove-label")).toHaveTextContent("South Cove");
+    expect(screen.getByTestId("jetty-label")).toHaveTextContent("Jetty");
+    expect(screen.queryByText(/^Section [KMQ]$/)).toBeNull();
   });
 
   it("shows the campaign amounts and a path into the existing offer", () => {

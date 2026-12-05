@@ -6,12 +6,15 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { formatMoney } from "@/lib/stand-sales/money";
 import {
   MAP_NORTH_UP,
+  MAP_ORIENTATION,
   MAP_STANDS,
   MAP_TITLE,
   canStartOffer,
   findInventory,
   legendPaint,
+  orientationLabels,
   polygonPoints,
+  polylinePath,
   promotionQuote,
   screenY,
   visibleLabel,
@@ -29,9 +32,33 @@ const SELECTED = { fill: "#dda23c", edge: "#faf8f5" };
 const CREAM = "#faf8f5";
 const HALO = "#07261c";
 const MIN_RENDERED_PX = 9;
+const LAKE_FILL = "rgba(72, 132, 175, 0.12)";
+const LAKE_EDGE = "rgba(120, 168, 205, 0.28)";
+const PARK_FILL = "rgba(72, 118, 82, 0.1)";
+const ROAD_RESERVE_FILL = "rgba(76, 140, 82, 0.18)";
+const ROAD_FILL = "rgba(160, 145, 120, 0.18)";
+const ROAD_EDGE = "rgba(196, 178, 148, 0.45)";
+const CONTOUR_STROKE = "rgba(182, 168, 140, 0.22)";
+const CONTEXT_LABEL = "rgba(220, 210, 195, 0.72)";
+const CONTEXT_LABEL_MUTED = "rgba(200, 192, 178, 0.48)";
+const TEXTURE_OPACITY = 0.32;
 
-// View window in metres (Y north). Leaves room for the church label, captions and a right-edge margin.
-const VIEW = { minX: -44, maxX: 1415.4 + 24, minY: 940, maxY: 1478 };
+function fillBounds(polygon: readonly (readonly [number, number])[]) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const [x, y] of polygon) {
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+  }
+  return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY };
+}
+
+// View window in metres (Y north). Lake (left) → national park → stands; Oatlands along the top.
+const VIEW = { minX: -330, maxX: 1415.4 + 24, minY: 930, maxY: 1525 };
 const VIEW_BOX = `${VIEW.minX} ${screenY(VIEW.maxY)} ${VIEW.maxX - VIEW.minX} ${VIEW.maxY - VIEW.minY}`;
 const VIEW_W = VIEW.maxX - VIEW.minX;
 
@@ -117,6 +144,118 @@ export function KumvuraSiteMap({
             role="group"
             aria-label={MAP_TITLE}
           >
+            <defs>
+              <clipPath id="kumvura-lake-clip">
+                <polygon points={polygonPoints(MAP_ORIENTATION.lake_fill)} />
+              </clipPath>
+              <clipPath id="kumvura-park-clip">
+                <polygon points={polygonPoints(MAP_ORIENTATION.park_fill)} />
+              </clipPath>
+              {MAP_ORIENTATION.road_west_clip != null ? (
+                <clipPath id="kumvura-road-east-clip">
+                  <polygon
+                    points={polygonPoints([
+                      [MAP_ORIENTATION.road_west_clip, VIEW.minY],
+                      [VIEW.maxX + 40, VIEW.minY],
+                      [VIEW.maxX + 40, VIEW.maxY],
+                      [MAP_ORIENTATION.road_west_clip, VIEW.maxY],
+                    ])}
+                  />
+                </clipPath>
+              ) : null}
+            </defs>
+            <g transform={MAP_NORTH_UP} data-testid="map-orientation" aria-hidden="true">
+              {(() => {
+                const lake = fillBounds(MAP_ORIENTATION.lake_fill);
+                const park = fillBounds(MAP_ORIENTATION.park_fill);
+                return (
+                  <>
+                    {MAP_ORIENTATION.textures?.park ? (
+                      <image
+                        href={MAP_ORIENTATION.textures.park}
+                        x={park.minX}
+                        y={park.minY}
+                        width={park.w}
+                        height={park.h}
+                        preserveAspectRatio="xMidYMid slice"
+                        opacity={TEXTURE_OPACITY}
+                        clipPath="url(#kumvura-park-clip)"
+                      />
+                    ) : null}
+                    {MAP_ORIENTATION.textures?.lake ? (
+                      <image
+                        href={MAP_ORIENTATION.textures.lake}
+                        x={lake.minX}
+                        y={lake.minY}
+                        width={lake.w}
+                        height={lake.h}
+                        preserveAspectRatio="xMidYMid slice"
+                        opacity={TEXTURE_OPACITY}
+                        clipPath="url(#kumvura-lake-clip)"
+                      />
+                    ) : null}
+                  </>
+                );
+              })()}
+              <polygon points={polygonPoints(MAP_ORIENTATION.park_fill)} fill={PARK_FILL} stroke="none" />
+              <polygon points={polygonPoints(MAP_ORIENTATION.lake_fill)} fill={LAKE_FILL} stroke="none" />
+              {(MAP_ORIENTATION.terrain_contours ?? []).map((segment, index) => (
+                <line
+                  key={`contour-${index}`}
+                  x1={segment[0][0]}
+                  y1={segment[0][1]}
+                  x2={segment[1][0]}
+                  y2={segment[1][1]}
+                  stroke={CONTOUR_STROKE}
+                  strokeWidth={0.9}
+                  strokeDasharray="5 7"
+                />
+              ))}
+              {MAP_ORIENTATION.lake_shore.map((segment, index) => (
+                <line
+                  key={`lake-shore-${index}`}
+                  x1={segment[0][0]}
+                  y1={segment[0][1]}
+                  x2={segment[1][0]}
+                  y2={segment[1][1]}
+                  stroke={LAKE_EDGE}
+                  strokeWidth={1}
+                />
+              ))}
+              <g clipPath={MAP_ORIENTATION.road_west_clip != null ? "url(#kumvura-road-east-clip)" : undefined}>
+                {MAP_ORIENTATION.road_reserve_fill ? (
+                  <polygon
+                    data-testid="orientation-road-reserve"
+                    points={polygonPoints(MAP_ORIENTATION.road_reserve_fill)}
+                    fill={ROAD_RESERVE_FILL}
+                    stroke="none"
+                  />
+                ) : null}
+                {MAP_ORIENTATION.oatlands_road.map((chain, index) => (
+                  <path
+                    key={`oatlands-soft-${index}`}
+                    d={polylinePath(chain)}
+                    fill="none"
+                    stroke={ROAD_FILL}
+                    strokeWidth={10}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                ))}
+                {MAP_ORIENTATION.oatlands_road.map((chain, index) => (
+                  <path
+                    key={`oatlands-${index}`}
+                    data-testid={index === 0 ? "orientation-oatlands" : undefined}
+                    d={polylinePath(chain)}
+                    fill="none"
+                    stroke={ROAD_EDGE}
+                    strokeWidth={4}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                ))}
+              </g>
+            </g>
             <g transform={MAP_NORTH_UP}>
               {MAP_STANDS.map((stand) => {
                 const church = stand.status === "church";
@@ -176,6 +315,22 @@ export function KumvuraSiteMap({
                 </text>
               );
             })}
+            {orientationLabels().map((label) => (
+              <text
+                key={label.id}
+                data-testid={label.id}
+                x={label.x}
+                y={screenY(label.y)}
+                textAnchor={label.anchor}
+                fill={label.muted ? CONTEXT_LABEL_MUTED : CONTEXT_LABEL}
+                fontSize={label.muted ? 10 : 12}
+                fontStyle="italic"
+                fontFamily="Georgia, 'Playfair Display', serif"
+                pointerEvents="none"
+              >
+                {label.text}
+              </text>
+            ))}
             <g transform={`translate(${30} ${screenY(1000)})`} aria-hidden="true" data-testid="north-arrow">
               <line x1="0" y1="34" x2="0" y2="8" stroke={CREAM} strokeWidth="1.6" />
               <polygon points="0,0 -5.5,11 5.5,11" fill={CREAM} />
