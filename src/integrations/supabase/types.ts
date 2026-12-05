@@ -1254,6 +1254,7 @@ export type Database = {
           stand_number: string
           tenant_id: string
           updated_at: string
+          wizard_draft: Json | null
         }
         ComputedFields: never
         Insert: {
@@ -1274,6 +1275,7 @@ export type Database = {
           stand_number: string
           tenant_id: string
           updated_at?: string
+          wizard_draft?: Json | null
         }
         Update: {
           access_token_hash?: string
@@ -1293,6 +1295,7 @@ export type Database = {
           stand_number?: string
           tenant_id?: string
           updated_at?: string
+          wizard_draft?: Json | null
         }
         Relationships: [
           {
