@@ -92,7 +92,7 @@ export function KumvuraSiteMap({
       <div className="mt-4 h-0.5 w-24 bg-[var(--lc-gold)]" aria-hidden="true" />
       <div className="lc-glass lc-fade-up lc-stagger-1 mt-8 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h2 className="font-display text-xl sm:text-2xl">Pick an available stand</h2>
+          <h2 className="font-display text-xl sm:text-2xl">Select an available stand</h2>
           <ul className="flex flex-wrap gap-4 text-sm text-[var(--lc-soft)]" data-testid="map-key">
             {legend.map((item) => (
               <li key={item.status} className="flex items-center gap-2">
