@@ -3,30 +3,38 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { OfferStepForm } from "@/components/stand-sales/OfferStepForm";
+import { offerPayload, type OfferStepValue } from "@/lib/stand-sales/offer-payload";
 import { WizardFrame } from "@/components/stand-sales/WizardFrame";
+import { textFieldGuard } from "@/lib/stand-sales/field-guard";
+import { stripLocationMetadata } from "@/lib/stand-sales/id-file";
 import { standSalesApi, type StandCard } from "@/lib/stand-sales/api";
+import { sectionTitle } from "@/lib/stand-sales/kumvura-map";
 import { formatMoney } from "@/lib/stand-sales/money";
 import { readStandSession, saveStandSession } from "@/lib/stand-sales/session";
+import { DRAFT_DELAY_MS, emptyAddress, emptyPerson, readWizardDraft, writeWizardDraft, type WizardDraft } from "@/lib/stand-sales/wizard-draft";
+import { supabase } from "@/integrations/supabase/client";
 
 export default function StandDetailPage() {
   const { standNumber = "" } = useParams();
   const navigate = useNavigate();
+  const saved = readWizardDraft(standNumber);
   const [stand, setStand] = useState<StandCard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [step, setStep] = useState<"contact" | "offer">("contact");
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [idNumber, setIdNumber] = useState("");
-  const [address, setAddress] = useState("");
-  const [nextOfKin, setNextOfKin] = useState("");
-  const [signature, setSignature] = useState("");
-  const [accepted, setAccepted] = useState(false);
+  const [step, setStep] = useState<"contact" | "offer">(saved?.step ?? "contact");
+  const [fullName, setFullName] = useState(saved?.fullName ?? "");
+  const [email, setEmail] = useState(saved?.email ?? "");
+  const [phone, setPhone] = useState(saved?.phone ?? "");
+  const [peopleCount, setPeopleCount] = useState(saved?.peopleCount ?? 1);
+  const [people, setPeople] = useState(saved?.people?.length ? saved.people : [emptyPerson(saved?.fullName ?? "")]);
+  const [address, setAddress] = useState(saved?.address ?? emptyAddress());
+  const [signature, setSignature] = useState(saved?.signature ?? "");
+  const [accepted, setAccepted] = useState(saved?.accepted ?? false);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [savedHint, setSavedHint] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -40,18 +48,58 @@ export default function StandDetailPage() {
         setLoading(false);
       }
     });
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [standNumber]);
+
+  useEffect(() => {
+    const session = readStandSession();
+    if (!session || session.standNumber !== standNumber) return;
+    standSalesApi.get(session.applicationId, session.accessToken).then((res) => {
+      if (res.application.stage === "paid") return;
+      const server = res.application.draft as Partial<WizardDraft> | null;
+      if (!server?.savedAt) return;
+      const local = readWizardDraft(standNumber);
+      if (local && local.savedAt > server.savedAt) return;
+      if (server.fullName) setFullName(server.fullName);
+      if (server.email) setEmail(server.email);
+      if (server.phone) setPhone(server.phone);
+      if (server.peopleCount) setPeopleCount(server.peopleCount);
+      if (server.people?.length) setPeople(server.people);
+      if (server.address) setAddress(server.address);
+      if (server.signature) setSignature(server.signature);
+      if (typeof server.accepted === "boolean") setAccepted(server.accepted);
+      if (server.step) setStep(server.step);
+    }).catch(() => undefined);
+  }, [standNumber]);
+
+  useEffect(() => {
+    const handle = window.setTimeout(() => {
+      const draft: WizardDraft = {
+        fullName, email, phone, step, peopleCount, people, address, accepted, signature, savedAt: new Date().toISOString(),
+      };
+      writeWizardDraft(standNumber, draft);
+      setSavedHint(true);
+      const session = readStandSession();
+      if (session && session.standNumber === standNumber) {
+        standSalesApi.saveDraft(session.applicationId, session.accessToken, draft, { fullName, email, phone }).catch(() => undefined);
+      }
+    }, DRAFT_DELAY_MS);
+    return () => window.clearTimeout(handle);
+  }, [standNumber, fullName, email, phone, step, peopleCount, people, address, accepted, signature]);
+
+  const offerValue: OfferStepValue = { purchaserName: fullName, peopleCount, people, address, accepted, signature };
+  const section = sectionTitle(standNumber);
 
   async function saveContact(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     setFormError(null);
     try {
-      const started = await standSalesApi.start({ standNumber, fullName, email, phone });
-      saveStandSession(started);
+      const existing = readStandSession();
+      if (!existing || existing.standNumber !== standNumber) {
+        const started = await standSalesApi.start({ standNumber, fullName, email, phone });
+        saveStandSession(started);
+      }
       setStep("offer");
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Could not start your application.");
@@ -60,8 +108,39 @@ export default function StandDetailPage() {
     }
   }
 
-  async function saveOffer(event: React.FormEvent) {
-    event.preventDefault();
+  async function pickFile(index: number, file: File) {
+    const session = readStandSession();
+    if (!session) {
+      setFormError("Save your details first.");
+      return;
+    }
+    setBusy(true);
+    setFormError(null);
+    try {
+      const prepared = await standSalesApi.prepareIdUpload(session.applicationId, session.accessToken, {
+        personIndex: index + 1,
+        fileName: file.name,
+        contentType: file.type || "application/octet-stream",
+        byteSize: file.size,
+      });
+      const stripped = await stripLocationMetadata(file);
+      const uploaded = supabase.storage.from("stand-offer-documents").uploadToSignedUrl(prepared.path, prepared.token, stripped);
+      const result = await uploaded;
+      if (result.error) throw new Error(result.error.message);
+      const next = people.slice();
+      next[index] = {
+        ...next[index],
+        idDocument: { storagePath: prepared.path, fileName: file.name, contentType: stripped.type || file.type, byteSize: stripped.size },
+      };
+      setPeople(next);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Could not upload that photo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveOffer() {
     const session = readStandSession();
     if (!session || session.standNumber !== standNumber) {
       setFormError("Start with your contact details.");
@@ -71,7 +150,7 @@ export default function StandDetailPage() {
     setBusy(true);
     setFormError(null);
     try {
-      await standSalesApi.submitOffer(session.applicationId, session.accessToken, { idNumber, address, nextOfKin, signature, accepted });
+      await standSalesApi.submitOffer(session.applicationId, session.accessToken, offerPayload(offerValue));
       navigate(`/stands/${standNumber}/pay`);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Could not save the offer.");
@@ -91,7 +170,7 @@ export default function StandDetailPage() {
           <Card data-testid="stand-summary">
             <CardContent className="space-y-2 p-6">
               <h1 className="font-display text-3xl">Stand {stand.standNumber}</h1>
-              <p className="text-sm text-muted-foreground">{stand.sizeSqm} m² · Phase {stand.phase} · Range {stand.band}</p>
+              <p className="text-sm text-muted-foreground">{stand.sizeSqm} m²{section ? ` · ${section}` : ` · Phase ${stand.phase}${stand.band ? ` · Range ${stand.band}` : ""}`}</p>
               <p className="text-lg">{formatMoney(stand.priceCents)} incl. 15.5% VAT</p>
               <p>Down payment $1,750.00</p>
               <p>Legal fee $500.00</p>
@@ -100,30 +179,36 @@ export default function StandDetailPage() {
             </CardContent>
           </Card>
           {stand.available && step === "contact" && (
-            <form onSubmit={saveContact} className="space-y-4" data-testid="contact-form">
+            <form onSubmit={saveContact} className="space-y-4" data-testid="contact-form" autoComplete="off">
               <h2 className="font-display text-2xl">Your details</h2>
-              <Field id="fullName" label="Full name" value={fullName} onChange={setFullName} />
-              <Field id="email" label="Email" value={email} onChange={setEmail} type="email" />
-              <Field id="phone" label="Phone" value={phone} onChange={setPhone} type="tel" />
+              {savedHint && <p className="text-sm text-muted-foreground">Saved</p>}
+              <TextField id="contactFullName" label="Full name" value={fullName} onChange={setFullName} />
+              <TextField id="contactEmail" label="Email" value={email} onChange={setEmail} />
+              <TextField id="contactPhone" label="Phone" value={phone} onChange={setPhone} />
               {formError && <p className="text-sm text-destructive">{formError}</p>}
-              <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Continue to the offer"}</Button>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" asChild><Link to="/stands">Back</Link></Button>
+                <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Continue to the offer"}</Button>
+              </div>
             </form>
           )}
           {stand.available && step === "offer" && (
-            <form onSubmit={saveOffer} className="space-y-4" data-testid="offer-form">
-              <h2 className="font-display text-2xl">Digital offer</h2>
-              <p className="text-sm text-muted-foreground">Purchaser {fullName}. Email and phone stay as you entered them. Nothing is charged on this step.</p>
-              <Field id="idNumber" label="ID or passport number" value={idNumber} onChange={setIdNumber} />
-              <Field id="address" label="Address" value={address} onChange={setAddress} />
-              <Field id="nextOfKin" label="Next of kin" value={nextOfKin} onChange={setNextOfKin} />
-              <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
-                I accept the conditions of the offer, including the USD 2,250 due now.
-              </label>
-              <Field id="signature" label="Type your full name to sign" value={signature} onChange={setSignature} />
-              {formError && <p className="text-sm text-destructive">{formError}</p>}
-              <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Continue to payment"}</Button>
-            </form>
+            <OfferStepForm
+              value={offerValue}
+              saved={savedHint}
+              busy={busy}
+              formError={formError}
+              onChange={(next) => {
+                setPeopleCount(next.peopleCount);
+                setPeople(next.people);
+                setAddress(next.address);
+                setAccepted(next.accepted);
+                setSignature(next.signature);
+              }}
+              onBack={() => setStep("contact")}
+              onPickFile={(index, file) => void pickFile(index, file)}
+              onSubmit={() => void saveOffer()}
+            />
           )}
         </div>
       )}
@@ -131,11 +216,11 @@ export default function StandDetailPage() {
   );
 }
 
-function Field(props: { id: string; label: string; value: string; onChange: (value: string) => void; type?: string }) {
+function TextField(props: { id: string; label: string; value: string; onChange: (value: string) => void }) {
   return (
     <div className="space-y-2">
       <Label htmlFor={props.id}>{props.label}</Label>
-      <Input id={props.id} type={props.type ?? "text"} value={props.value} onChange={(event) => props.onChange(event.target.value)} required />
+      <input className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" {...textFieldGuard(props.id)} value={props.value} onChange={(event) => props.onChange(event.target.value)} required />
     </div>
   );
 }

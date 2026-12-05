@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { AlertCircle, CheckCircle2, CreditCard, ExternalLink, Loader2, RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -6,6 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { PaymentView } from "@/lib/stand-sales/api";
 import { formatMoney } from "@/lib/stand-sales/money";
+import { PROOF_OF_PAYMENT_EMAIL } from "@/lib/stand-sales/proof-of-payment";
+import { sectionTitle } from "@/lib/stand-sales/kumvura-map";
 import { paymentIsHeld } from "@/lib/stand-sales/payment-state";
 import {
   ZIKIMALL_REGION_NOTE,
@@ -31,6 +34,7 @@ export function PaymentPanel(props: {
 }) {
   const held = paymentIsHeld(props.result) || props.result?.result === "second_charge";
   const notApproved = props.result && props.result.result !== "approved";
+  const section = sectionTitle(props.standNumber);
 
   if (props.paid && props.result?.result !== "second_charge") {
     return (
@@ -49,6 +53,7 @@ export function PaymentPanel(props: {
     <div className="space-y-6" data-testid="payment-panel">
       <div>
         <h2 className="font-display text-2xl">Pay by card</h2>
+        {section && <p className="text-sm text-muted-foreground">{section}</p>}
         <p className="mt-1 text-sm text-muted-foreground">
           Pay the down payment and legal fee on CBZ's secure iVeri page. Card details are never entered on this site. Bank account numbers are shown as the last 4 digits only (····0018).
         </p>
@@ -107,6 +112,25 @@ export function PaymentPanel(props: {
   );
 }
 
+function CopyValue({ value, label }: { value: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      onClick={() => {
+        void navigator.clipboard.writeText(value).then(() => {
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 1500);
+        });
+      }}
+    >
+      {copied ? "Copied" : label}
+    </Button>
+  );
+}
+
 function emphasizeDoNotValidate(step: string) {
   const marker = "Do not validate.";
   const at = step.indexOf(marker);
@@ -121,7 +145,7 @@ function emphasizeDoNotValidate(step: string) {
 
 function ZikiMallOption({ standNumber, amountCents }: { standNumber: string; amountCents: number }) {
   const proof = zikimallProofNote(standNumber);
-  const proofEmail = "admin@lakecity.co.zw";
+  const proofEmail = PROOF_OF_PAYMENT_EMAIL;
   const proofLead = proof.split(proofEmail)[0];
   const proofTail = proof.split(proofEmail)[1] ?? "";
 
@@ -136,22 +160,27 @@ function ZikiMallOption({ standNumber, amountCents }: { standNumber: string; amo
         <div className="space-y-2">
           <Label htmlFor="zikimall-account">Your ZikiMall account number</Label>
           <Input id="zikimall-account" readOnly tabIndex={-1} value={standNumber} aria-readonly="true" />
+          <CopyValue value={standNumber} label="Copy stand number" />
           <p className="text-xs text-muted-foreground">Your stand number. Enter it exactly as shown.</p>
         </div>
         <div className="space-y-2">
           <Label htmlFor="zikimall-amount">Amount due now for stand {standNumber}</Label>
           <Input id="zikimall-amount" readOnly tabIndex={-1} value={formatMoney(amountCents)} aria-readonly="true" />
+          <CopyValue value={formatMoney(amountCents)} label="Copy amount" />
         </div>
       </div>
-      <div className="space-y-2">
-        <Button asChild size="lg" className="w-full sm:w-auto">
+      <div className="flex flex-wrap gap-2">
+        <Button asChild size="lg">
           <a href={ZIKIMALL_URL} target="_blank" rel="noopener noreferrer" data-testid="zikimall-link">
             Pay via ZikiMall
             <ExternalLink className="ml-2 h-4 w-4" />
           </a>
         </Button>
-        <p className="text-xs text-muted-foreground" data-testid="zikimall-settlement">{ZIKIMALL_SETTLEMENT_LINE}</p>
+        <Button asChild size="lg" variant="outline">
+          <Link to={`/stands/${standNumber}/pay/card`} data-testid="pay-via-stripe">Pay via Stripe</Link>
+        </Button>
       </div>
+      <p className="text-xs text-muted-foreground" data-testid="zikimall-settlement">{ZIKIMALL_SETTLEMENT_LINE}</p>
       <div className="rounded-xl border bg-card p-4 sm:p-5">
         <h3 className="font-semibold">How to pay</h3>
         <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm" data-testid="zikimall-steps">

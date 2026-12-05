@@ -42,6 +42,8 @@ describe("Kumvura site map", () => {
     expect(screen.getByTestId("offer-quote")).toHaveTextContent("$500.00");
     expect(screen.getByTestId("offer-quote")).toHaveTextContent("$2,250.00");
     expect(screen.getByTestId("offer-quote")).toHaveTextContent("48 months");
+    expect(screen.getByText("Section K1 · USD 45 per m², incl. 15.5% VAT")).toBeInTheDocument();
+    expect(screen.getByTestId("create-offer")).toHaveTextContent("See my offer");
     expect(screen.getByTestId("create-offer")).toHaveAttribute("href", "/stands/3033");
   });
 

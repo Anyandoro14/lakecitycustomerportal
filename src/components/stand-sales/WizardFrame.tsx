@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import logo from "@/assets/logo-wordmark-sea-green.svg";
+import { Progress } from "@/components/ui/progress";
 
 const STEPS = ["Stand", "Offer", "Pay", "Welcome", "Portal"];
 
@@ -23,6 +24,16 @@ export function WizardFrame({ step, children }: { step: number; children: ReactN
           </li>
         ))}
       </ol>
+      <div className="container pb-2">
+        <p className="mb-1 text-xs text-muted-foreground">Step {step + 1} of {STEPS.length}: {STEPS[step]}</p>
+        <Progress
+          value={((step + 1) / STEPS.length) * 100}
+          aria-valuenow={Math.round(((step + 1) / STEPS.length) * 100)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]}`}
+        />
+      </div>
       <main className="container pb-16">{children}</main>
     </div>
   );

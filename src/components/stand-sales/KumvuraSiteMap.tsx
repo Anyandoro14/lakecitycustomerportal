@@ -9,6 +9,7 @@ import {
   MAP_TITLE,
   canStartOffer,
   findInventory,
+  sectionTitle,
   keyLegend,
   legendPaint,
   mapViewBox,
@@ -189,7 +190,7 @@ function StandQuickLook({
       <DialogHeader>
         <DialogTitle className="font-display text-2xl">Stand {stand.stand}</DialogTitle>
         <DialogDescription>
-          {stand.display_section} · USD {PRICING.pricePerSqmUsd} per m², {VAT_NOTE}
+          {sectionTitle(stand.stand) ?? `Section ${stand.display_section}`} · USD {PRICING.pricePerSqmUsd} per m², {VAT_NOTE}
         </DialogDescription>
       </DialogHeader>
       {inventory === null && !inventoryError && <p data-testid="quote-pending">Checking this stand…</p>}
@@ -220,7 +221,7 @@ function StandQuickLook({
           </div>
           <Button asChild>
             <Link to={`/stands/${stand.stand}`} data-testid="create-offer">
-              Create the offer
+              See my offer
             </Link>
           </Button>
         </div>

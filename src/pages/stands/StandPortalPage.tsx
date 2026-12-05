@@ -1,19 +1,23 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PreviewBanner } from "@/components/stand-sales/PreviewBanner";
 import { WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { supabase } from "@/integrations/supabase/client";
 import { standSalesApi, type ApplicationView } from "@/lib/stand-sales/api";
 import { readStandSession } from "@/lib/stand-sales/session";
+import { wizardPreviewActive } from "@/lib/stand-sales/wizard-preview";
 
 type Phase = "create" | "login" | "code" | "ready";
 
 export default function StandPortalPage() {
   const { standNumber = "" } = useParams();
+  const [search] = useSearchParams();
+  const preview = wizardPreviewActive({ host: window.location.hostname, search: search.toString(), flag: import.meta.env.VITE_WIZARD_PREVIEW });
   const session = readStandSession();
   const [application, setApplication] = useState<ApplicationView | null>(null);
   const [phase, setPhase] = useState<Phase>("create");
@@ -28,13 +32,28 @@ export default function StandPortalPage() {
   const [info, setInfo] = useState<string | null>(null);
 
   useEffect(() => {
+    if (preview) return;
     const current = readStandSession();
     if (!current || current.standNumber !== standNumber) return;
     standSalesApi.get(current.applicationId, current.accessToken).then((res) => {
       setApplication(res.application);
       if (res.application.portalReady) setPhase("login");
     }).catch((err) => setError(err instanceof Error ? err.message : "Could not load your application."));
-  }, [standNumber]);
+  }, [standNumber, preview]);
+
+  if (preview) {
+    return (
+      <WizardFrame step={4}>
+        <PreviewBanner />
+        <div className="mx-auto max-w-lg space-y-4" data-testid="buyer-portal">
+          <p className="mb-2"><Link className="text-sm underline" to={`/stands/${standNumber}/welcome?preview=1`}>Back</Link></p>
+          <h1 className="font-display text-3xl">Your LakeCity portal</h1>
+          <p>Stand {standNumber} · Sample</p>
+          <p className="text-sm text-muted-foreground">This preview does not create a login.</p>
+        </div>
+      </WizardFrame>
+    );
+  }
 
   async function createLogin(event: React.FormEvent) {
     event.preventDefault();
@@ -109,6 +128,7 @@ export default function StandPortalPage() {
 
   return (
     <WizardFrame step={4}>
+      <p className="mb-4"><Link className="text-sm underline" to={`/stands/${standNumber}/welcome`}>Back</Link></p>
       <div className="mx-auto max-w-lg space-y-4" data-testid="buyer-portal">
         <p className="text-sm text-muted-foreground">Signed up · Paid · Portal. Sign in with your stand number, password, and a verification code.</p>
         <h1 className="font-display text-3xl">Your LakeCity portal</h1>

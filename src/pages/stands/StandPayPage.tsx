@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { PaymentPanel } from "@/components/stand-sales/PaymentPanel";
+import { PreviewBanner } from "@/components/stand-sales/PreviewBanner";
 import { WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { StandSalesApiError, standSalesApi, type ApplicationView, type PaymentView } from "@/lib/stand-sales/api";
 import { readStandSession } from "@/lib/stand-sales/session";
+import { clearWizardDraft } from "@/lib/stand-sales/wizard-draft";
+import { wizardPreviewActive } from "@/lib/stand-sales/wizard-preview";
 
 const DUE = 225000;
 
@@ -25,6 +28,8 @@ function postToGateway(action: string, fields: Record<string, string>) {
 
 export default function StandPayPage() {
   const { standNumber = "" } = useParams();
+  const [search] = useSearchParams();
+  const preview = wizardPreviewActive({ host: window.location.hostname, search: search.toString(), flag: import.meta.env.VITE_WIZARD_PREVIEW });
   const navigate = useNavigate();
   const session = readStandSession();
   const [application, setApplication] = useState<ApplicationView | null>(null);
@@ -33,16 +38,23 @@ export default function StandPayPage() {
   const [busy, setBusy] = useState(false);
   const [simulationAllowed, setSimulationAllowed] = useState(false);
   const [reference, setReference] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!preview);
 
   useEffect(() => {
+    if (preview) return;
     const current = readStandSession();
     if (!current || current.standNumber !== standNumber) {
       setLoading(false);
       return;
     }
-    standSalesApi.get(current.applicationId, current.accessToken).then((res) => setApplication(res.application)).catch((err) => setError(err instanceof Error ? err.message : "Could not load the application.")).finally(() => setLoading(false));
-  }, [standNumber]);
+    standSalesApi.get(current.applicationId, current.accessToken).then((res) => {
+      setApplication(res.application);
+      if (res.application.stage === "paid") {
+        clearWizardDraft(standNumber);
+        standSalesApi.saveDraft(current.applicationId, current.accessToken, {}).catch(() => undefined);
+      }
+    }).catch((err) => setError(err instanceof Error ? err.message : "Could not load the application.")).finally(() => setLoading(false));
+  }, [standNumber, preview]);
 
   function show(view: PaymentView) {
     setResult(view);
@@ -104,6 +116,15 @@ export default function StandPayPage() {
     }
   }
 
+  if (preview) {
+    return (
+      <WizardFrame step={2}>
+        <PreviewBanner />
+        <PaymentPanel standNumber={standNumber} amountCents={DUE} paid={false} result={null} error={null} busy={false} simulationAllowed={false} onPay={() => undefined} onCheck={() => undefined} onClear={() => undefined} />
+      </WizardFrame>
+    );
+  }
+
   if (!session || session.standNumber !== standNumber) {
     return (
       <WizardFrame step={2}>
@@ -115,6 +136,7 @@ export default function StandPayPage() {
 
   return (
     <WizardFrame step={2}>
+      {application?.stage !== "paid" && <p className="mb-4"><Link className="text-sm underline" to={`/stands/${standNumber}`}>Back</Link></p>}
       {loading ? <Loader2 className="h-6 w-6 animate-spin" aria-label="Loading payment" /> : (
         <PaymentPanel
           standNumber={standNumber}

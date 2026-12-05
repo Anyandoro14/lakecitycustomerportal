@@ -33,6 +33,11 @@ interface Db {
       createUser(input: Record<string, unknown>): Promise<{ data: { user: { id: string } | null }; error: { message?: string } | null }>;
     };
   };
+  storage: {
+    from(bucket: string): {
+      createSignedUploadUrl(path: string): Promise<{ data: { signedUrl: string; token: string; path: string } | null; error: { message?: string } | null }>;
+    };
+  };
 }
 
 function rowApp(row: Record<string, unknown>): SalesApplication {
@@ -45,6 +50,7 @@ function rowApp(row: Record<string, unknown>): SalesApplication {
     phone: String(row.phone),
     stage: row.stage as SalesApplication["stage"],
     offer: (row.offer as Record<string, unknown> | null) ?? null,
+    wizardDraft: (row.wizard_draft as Record<string, unknown> | null) ?? null,
     paidAt: row.paid_at ? String(row.paid_at) : null,
     paymentReference: row.payment_reference ? String(row.payment_reference) : null,
     paymentAmountCents: row.payment_amount_cents == null ? null : Number(row.payment_amount_cents),
@@ -149,6 +155,23 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
         await db.from("stand_sales_applications").update({ offer, offer_submitted_at: submittedAt, stage: "offer" }).eq("id", id),
         "save offer",
       );
+    },
+    async saveWizardDraft(id, draft, contact) {
+      const patch: Record<string, unknown> = { wizard_draft: draft };
+      if (contact) {
+        patch.full_name = contact.fullName;
+        patch.email = contact.email;
+        patch.phone = contact.phone;
+      }
+      await must(await db.from("stand_sales_applications").update(patch).eq("id", id), "save draft");
+    },
+    async clearWizardDraft(id) {
+      await must(await db.from("stand_sales_applications").update({ wizard_draft: null }).eq("id", id), "clear draft");
+    },
+    async createSignedIdUpload(path) {
+      const signed = await db.storage.from("stand-offer-documents").createSignedUploadUrl(path);
+      if (signed.error || !signed.data?.token) throw new Error(signed.error?.message || "Could not prepare the ID upload.");
+      return { signedUrl: signed.data.signedUrl, token: signed.data.token, path: signed.data.path || path };
     },
     async listAttempts(applicationId) {
       const rows = await must(

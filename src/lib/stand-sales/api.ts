@@ -37,6 +37,7 @@ export interface ApplicationView {
   phone: string;
   stage: "contact" | "offer" | "paid";
   offer: Record<string, unknown> | null;
+  draft?: Record<string, unknown> | null;
   paidAt: string | null;
   paymentReference: string | null;
   paymentAmountCents: number | null;
@@ -64,6 +65,10 @@ export const standSalesApi = {
     invoke<{ applicationId: string; accessToken: string; standNumber: string }>("stand-sales", { action: "start", ...input }),
   submitOffer: (applicationId: string, accessToken: string, offer: Record<string, unknown>) =>
     invoke<{ ok: boolean }>("stand-sales", { action: "submit-offer", applicationId, accessToken, offer }),
+  saveDraft: (applicationId: string, accessToken: string, draft: object, contact?: { fullName: string; email: string; phone: string }) =>
+    invoke<{ ok: boolean; cleared?: boolean }>("stand-sales", { action: "save-draft", applicationId, accessToken, draft, contact }),
+  prepareIdUpload: (applicationId: string, accessToken: string, file: { personIndex: number; fileName: string; contentType: string; byteSize: number }) =>
+    invoke<{ path: string; token: string; signedUrl: string }>("stand-sales", { action: "prepare-id-upload", applicationId, accessToken, ...file }),
   get: (applicationId: string, accessToken: string) =>
     invoke<{ application: ApplicationView }>("stand-sales", { action: "get", applicationId, accessToken }),
   createPortalLogin: (applicationId: string, accessToken: string, standNumber: string, password: string) =>
