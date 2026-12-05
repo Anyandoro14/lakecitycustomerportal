@@ -42,15 +42,19 @@ export default function StandWelcomePage() {
     return (
       <WizardFrame step={3} backdrop={WIZARD_BACKDROPS.welcome}>
         <PreviewBanner />
-        <section className="rounded-2xl bg-primary px-6 py-12 text-primary-foreground" data-testid="welcome">
-          <h1 className="font-display text-4xl">Welcome, Sample. Stand {standNumber} is reserved for you.</h1>
-          <p className="mt-4 max-w-xl text-primary-foreground/80">Thank you for your sample payment. A thank-you email is queued for preview and is not sent from this build.</p>
-          <dl className="mt-6 max-w-md space-y-2 text-sm">
-            <div className="flex justify-between gap-4"><dt>Stand</dt><dd>{standNumber}</dd></div>
-            {section && <div className="flex justify-between gap-4"><dt>Section</dt><dd>{section}</dd></div>}
-            <div className="flex justify-between gap-4"><dt>Reference</dt><dd>PREVIEW</dd></div>
-            <div className="flex justify-between gap-4"><dt>Paid on</dt><dd>{today}</dd></div>
+        <section className="lc-glass lc-fade-up mx-auto max-w-2xl px-6 py-12 text-center sm:px-12" data-testid="welcome">
+          <p className="lc-eyebrow">Stand reserved</p>
+          <h1 className="mt-3 font-display text-4xl leading-tight sm:text-5xl">Welcome, Sample. Stand {standNumber} is reserved for you.</h1>
+          <p className="mx-auto mt-4 max-w-xl text-[var(--lc-soft)]">Thank you for your sample payment. A thank-you email is queued for preview and is not sent from this build.</p>
+          <dl className="mx-auto mt-8 max-w-md text-left text-sm">
+            <div className="lc-row"><dt>Stand</dt><dd>{standNumber}</dd></div>
+            {section && <div className="lc-row"><dt>Section</dt><dd>{section}</dd></div>}
+            <div className="lc-row"><dt>Reference</dt><dd>PREVIEW</dd></div>
+            <div className="lc-row"><dt>Paid on</dt><dd>{today}</dd></div>
           </dl>
+          <Button asChild className="lc-btn-gold mt-8 h-12 px-8 text-base">
+            <Link to={`/stands/${standNumber}/portal?preview=1`}>Set up your portal login</Link>
+          </Button>
         </section>
       </WizardFrame>
     );
