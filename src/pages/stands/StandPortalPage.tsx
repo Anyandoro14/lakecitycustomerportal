@@ -41,22 +41,14 @@ export default function StandPortalPage() {
     }).catch((err) => setError(err instanceof Error ? err.message : "Could not load your application."));
   }, [standNumber, preview]);
 
-  if (preview) {
-    return (
-      <WizardFrame step={4} backdrop={WIZARD_BACKDROPS.portal}>
-        <PreviewBanner />
-        <div className="mx-auto max-w-lg space-y-4" data-testid="buyer-portal">
-          <p className="mb-2"><Link className="text-sm underline" to={`/stands/${standNumber}/welcome?preview=1`}>Back</Link></p>
-          <h1 className="font-display text-3xl">Your LakeCity portal</h1>
-          <p>Stand {standNumber} · Sample</p>
-          <p className="text-sm text-muted-foreground">This preview does not create a login.</p>
-        </div>
-      </WizardFrame>
-    );
-  }
-
   async function createLogin(event: React.FormEvent) {
     event.preventDefault();
+    if (preview) {
+      setLoginPassword(password);
+      setPhase("login");
+      setInfo("Preview only — no account was created.");
+      return;
+    }
     if (!session) return;
     setBusy(true);
     setError(null);
@@ -74,6 +66,11 @@ export default function StandPortalPage() {
 
   async function signIn(event: React.FormEvent) {
     event.preventDefault();
+    if (preview) {
+      setPhase("code");
+      setInfo("Preview only — no verification code was sent.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -105,6 +102,11 @@ export default function StandPortalPage() {
 
   async function verify(event: React.FormEvent) {
     event.preventDefault();
+    if (preview) {
+      setPhase("ready");
+      setInfo("Preview only — you have not signed in to a real account.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -128,15 +130,17 @@ export default function StandPortalPage() {
 
   return (
     <WizardFrame step={4} backdrop={WIZARD_BACKDROPS.portal}>
-      <p className="mb-4"><Link className="text-sm text-[var(--lc-soft)] underline" to={`/stands/${standNumber}/welcome`}>Back</Link></p>
+      {preview && <PreviewBanner />}
+      <p className="mb-4"><Link className="text-sm text-[var(--lc-soft)] underline" to={`/stands/${standNumber}/welcome${preview ? "?preview=1" : ""}`}>Back</Link></p>
       <div className="lc-fade-up mx-auto max-w-lg space-y-4" data-testid="buyer-portal">
         <p className="text-sm text-[var(--lc-soft)]">Signed up · Paid · Portal. Sign in with your stand number, password, and a verification code.</p>
         <h1 className="font-display text-4xl">Your LakeCity portal</h1>
+        {preview && <p>Stand {standNumber} · Sample</p>}
         {application?.stage === "paid" && <p>Stand {application.standNumber} · {application.fullName}</p>}
         {info && <p className="text-sm">{info}</p>}
         {error && <p className="text-sm text-[#f3a29d]">{error}</p>}
-        {!application && session?.standNumber === standNumber && <Loader2 className="h-6 w-6 animate-spin" aria-label="Loading portal" />}
-        {phase === "create" && application?.stage === "paid" && !application.portalReady && (
+        {!preview && !application && session?.standNumber === standNumber && <Loader2 className="h-6 w-6 animate-spin" aria-label="Loading portal" />}
+        {phase === "create" && (preview || (application?.stage === "paid" && !application.portalReady)) && (
           <Card className="lc-glass">
             <CardContent className="space-y-4 p-6">
               <form onSubmit={createLogin} className="space-y-4" data-testid="create-portal-login">
