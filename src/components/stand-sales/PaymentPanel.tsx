@@ -8,8 +8,9 @@ import { Label } from "@/components/ui/label";
 import type { PaymentView } from "@/lib/stand-sales/api";
 import { formatMoney } from "@/lib/stand-sales/money";
 import { paymentIsHeld } from "@/lib/stand-sales/payment-state";
+import { amountDigits } from "@/lib/stand-sales/card-checkout";
+import { PROOF_OF_PAYMENT_EMAIL } from "@/lib/stand-sales/proof-of-payment";
 import {
-  ZIKIMALL_PROOF_EMAIL,
   ZIKIMALL_REGION_NOTE,
   ZIKIMALL_SETTLEMENT_LINE,
   ZIKIMALL_URL,
@@ -157,11 +158,11 @@ function OrderSummary({ standNumber, amountCents }: { standNumber: string; amoun
   );
 }
 
-function CopyField({ id, label, value, hint }: { id: string; label: string; value: string; hint?: string }) {
+function CopyField({ id, label, value, copyValue, hint }: { id: string; label: string; value: string; copyValue?: string; hint?: string }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
     try {
-      await navigator.clipboard.writeText(value);
+      await navigator.clipboard.writeText(copyValue ?? value);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -198,7 +199,7 @@ function emphasizeDoNotValidate(step: string) {
 
 function ZikiMallOption({ standNumber, amountCents }: { standNumber: string; amountCents: number }) {
   const proof = zikimallProofNote(standNumber);
-  const proofEmail = ZIKIMALL_PROOF_EMAIL;
+  const proofEmail = PROOF_OF_PAYMENT_EMAIL;
   const proofLead = proof.split(proofEmail)[0];
   const proofTail = proof.split(proofEmail)[1] ?? "";
 
@@ -207,11 +208,11 @@ function ZikiMallOption({ standNumber, amountCents }: { standNumber: string; amo
       <p className="text-sm text-[var(--lc-soft)]" data-testid="zikimall-region-note">{ZIKIMALL_REGION_NOTE}</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <CopyField id="zikimall-account" label="Stand number" value={standNumber} hint="Your ZikiMall account number. Enter it exactly as shown." />
-        <CopyField id="zikimall-amount" label="Amount" value={formatMoney(amountCents)} />
+        <CopyField id="zikimall-amount" label="Amount" value={formatMoney(amountCents)} copyValue={amountDigits(amountCents)} />
       </div>
       <Button asChild size="lg" className="lc-btn-gold h-14 w-full text-base">
         <a href={ZIKIMALL_URL} target="_blank" rel="noopener noreferrer" data-testid="zikimall-link">
-          Pay {formatMoney(amountCents)} with ZikiMall
+          Pay via ZikiMall
           <ExternalLink className="ml-2 h-4 w-4" />
         </a>
       </Button>

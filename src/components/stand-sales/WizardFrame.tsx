@@ -93,6 +93,19 @@ export function WizardFrame({ step, children, backdrop }: { step: number; childr
         </div>
       </header>
       <Stepper step={step} />
+      <div className="container pt-4">
+        <p className="text-xs text-[var(--lc-soft)]">Step {step + 1} of {STEPS.length}: {STEPS[step]}</p>
+        <div
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(((step + 1) / STEPS.length) * 100)}
+          aria-label={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]}`}
+          className="mt-2 h-1 overflow-hidden rounded-full bg-[rgba(250,248,245,0.15)]"
+        >
+          <div className="h-full bg-[var(--lc-gold)]" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
+        </div>
+      </div>
       <main className="container pb-16 pt-8">{children}</main>
     </div>
   );

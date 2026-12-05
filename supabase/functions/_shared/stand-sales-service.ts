@@ -1,6 +1,7 @@
 // Stand-sales orchestration shared by the edge functions and the local tests.
 // No Deno imports. Customer emails are queued, never delivered from here.
 
+import { buildStoredOffer, documentOwnedBy, idFileError, validateOfferRecord } from "./offer-validation.ts";
 import { renderStandSalesEmail } from "./stand-sales-email.ts";
 import { DUE_NOW_CENTS, VAT_NOTE, bandOf, priceBands, standPriceCents } from "./stand-pricing.ts";
 import {
@@ -45,6 +46,7 @@ export interface SalesApplication {
   phone: string;
   stage: "contact" | "offer" | "paid";
   offer: Record<string, unknown> | null;
+  wizardDraft: Record<string, unknown> | null;
   paidAt: string | null;
   paymentReference: string | null;
   paymentAmountCents: number | null;
@@ -86,6 +88,9 @@ export interface SalesStore {
   }): Promise<SalesApplication>;
   getApplication(id: string): Promise<SalesApplication | null>;
   saveOffer(id: string, offer: Record<string, unknown>, submittedAt: string): Promise<void>;
+  saveWizardDraft(id: string, draft: Record<string, unknown>, contact?: { fullName: string; email: string; phone: string }): Promise<void>;
+  clearWizardDraft(id: string): Promise<void>;
+  createSignedIdUpload(path: string): Promise<{ signedUrl: string; token: string; path: string }>;
   listAttempts(applicationId: string): Promise<PaymentAttempt[]>;
   getAttempt(reference: string): Promise<PaymentAttempt | null>;
   holdReason(reference: string): Promise<string | null>;
@@ -281,17 +286,7 @@ export function validateContact(input: { fullName: string; email: string; phone:
 }
 
 export function validateOffer(input: Record<string, unknown>, fullName: string) {
-  const errors: Record<string, string> = {};
-  const idNumber = String(input.idNumber ?? "").trim();
-  const address = String(input.address ?? "").trim();
-  const nextOfKin = String(input.nextOfKin ?? "").trim();
-  const signature = String(input.signature ?? "").trim();
-  if (idNumber.length < 5) errors.idNumber = "Enter the ID or passport number.";
-  if (address.length < 5) errors.address = "Enter the purchaser address.";
-  if (nextOfKin.length < 3) errors.nextOfKin = "Enter a next of kin.";
-  if (input.accepted !== true) errors.accepted = "Please accept the conditions to continue.";
-  if (signature.toLowerCase() !== fullName.trim().toLowerCase()) errors.signature = "Type your full name as your signature.";
-  return errors;
+  return validateOfferRecord(input, fullName);
 }
 
 export async function createApplication(store: SalesStore, input: { standNumber: string; fullName: string; email: string; phone: string }) {
@@ -318,18 +313,46 @@ export async function submitOffer(store: SalesStore, input: { applicationId: str
   const errors = validateOffer(input.offer, app.fullName);
   if (Object.keys(errors).length) throw new SalesError(400, Object.values(errors)[0], "invalid_offer");
   const submittedAt = new Date().toISOString();
-  const offer = {
-    idNumber: String(input.offer.idNumber).trim(),
-    address: String(input.offer.address).trim(),
-    nextOfKin: String(input.offer.nextOfKin).trim(),
-    signature: String(input.offer.signature).trim(),
-    accepted: true,
-    submittedAt,
-  };
+  const offer = buildStoredOffer(input.offer, app.fullName, submittedAt);
+  const people = Array.isArray(offer.people) ? offer.people as Array<{ idDocument?: { storagePath?: string } | null }> : [];
+  people.forEach((person, index) => {
+    const path = person.idDocument?.storagePath ?? "";
+    if (!documentOwnedBy(app.id, index + 1, path)) {
+      throw new SalesError(400, `Add a photo of the ID or passport for person ${index + 1}.`, "invalid_offer");
+    }
+  });
   await store.saveOffer(app.id, offer, submittedAt);
   const email = renderStandSalesEmail({ template: "offer_completed", to: app.email, standNumber: app.standNumber, fullName: app.fullName });
   await store.queueEmail(app.id, email.template, email.to, email.subject, email.html);
   return { ok: true };
+}
+
+export async function saveWizardDraft(store: SalesStore, input: { applicationId: string; accessToken: string; draft: Record<string, unknown>; contact?: { fullName?: string; email?: string; phone?: string } }) {
+  const app = await requireBuyer(store, input.applicationId, input.accessToken);
+  if (app.stage === "paid") {
+    await store.clearWizardDraft(app.id);
+    return { ok: true, cleared: true };
+  }
+  const contact = input.contact;
+  const named = contact?.fullName && contact.email && contact.phone
+    ? { fullName: contact.fullName.trim(), email: contact.email.trim(), phone: contact.phone.trim() }
+    : undefined;
+  await store.saveWizardDraft(app.id, input.draft ?? {}, named && Object.keys(validateContact(named)).length === 0 ? named : undefined);
+  return { ok: true, cleared: false };
+}
+
+export async function prepareIdUpload(store: SalesStore, input: { applicationId: string; accessToken: string; personIndex: number; fileName: string; contentType: string; byteSize: number }) {
+  const app = await requireBuyer(store, input.applicationId, input.accessToken);
+  if (app.stage === "paid") throw new SalesError(409, "The offer can no longer be changed.", "already_paid");
+  const personIndex = Number(input.personIndex);
+  if (!Number.isInteger(personIndex) || personIndex < 1 || personIndex > 4) {
+    throw new SalesError(400, "An offer can include at most 4 people.", "invalid_offer");
+  }
+  const problem = idFileError(String(input.fileName ?? ""), String(input.contentType ?? ""), Number(input.byteSize));
+  if (problem) throw new SalesError(400, problem, "invalid_file");
+  const path = `${app.id}/person-${personIndex}/${crypto.randomUUID()}`;
+  const signed = await store.createSignedIdUpload(path);
+  return { path: signed.path || path, token: signed.token, signedUrl: signed.signedUrl };
 }
 
 export async function createPortalLogin(store: SalesStore, input: { applicationId: string; accessToken: string; standNumber: string; password: string }) {

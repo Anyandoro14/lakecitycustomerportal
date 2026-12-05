@@ -1,3 +1,5 @@
+import { PROOF_OF_PAYMENT_EMAIL } from "./proof-of-payment";
+
 // Buyer-facing ZikiMall copy for the stand-sales Pay step.
 // The portal only links out. It does not take card details and it has no ZikiMall confirmation webhook.
 // Bank accounts: last 4 digits only. No phone numbers.
@@ -29,8 +31,6 @@ export function zikimallSteps(standNumber: string): string[] {
   ];
 }
 
-export const ZIKIMALL_PROOF_EMAIL = "accounts@lakecity.co.zw";
-
 export function zikimallProofNote(standNumber: string): string {
-  return `After paying, email your proof of payment to ${ZIKIMALL_PROOF_EMAIL} with the stand number ${standNumber}.`;
+  return `After paying, email your proof of payment to ${PROOF_OF_PAYMENT_EMAIL} with the stand number ${standNumber}.`;
 }

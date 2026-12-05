@@ -31,7 +31,7 @@ describe("zikimall pay copy", () => {
     expect(steps).toContain(standNumber);
     expect(steps).toContain("Do not validate");
     expect(zikimallProofNote(standNumber)).toBe(
-      "After paying, email your proof of payment to accounts@lakecity.co.zw with the stand number 3076.",
+      "After paying, email your proof of payment to admin@lakecity.co.zw with the stand number 3076.",
     );
   });
 

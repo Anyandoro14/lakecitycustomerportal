@@ -1,4 +1,4 @@
-// Locked Kumvura estate site map (LC-MKT-REF-002, 4 December 2026).
+// Locked Kumvura estate site map (4 December 2026).
 // Polygon coordinates stay in the Lovable land-for-sale metre system.
 // Y increases north. Values are not subtracted from a height.
 // SVG draws Y downward, so the map group uses scale(1, -1) and label
@@ -149,6 +149,13 @@ export function canStartOffer(stand: MapStand, row: InventoryStand | null): bool
   if (stand.status !== "available" || !stand.selectable) return false;
   if (!row?.available) return false;
   return promotionQuote(row.sizeSqm) !== null;
+}
+
+/** Customer-facing section name. K1, Q and M stay as recorded on the map. */
+export function sectionTitle(standNumber: string | number): string | null {
+  const stand = MAP_STANDS.find((item) => String(item.stand) === String(standNumber) && item.status !== "church");
+  if (!stand) return null;
+  return `Section ${stand.display_section}`;
 }
 
 export function findInventory(stand: MapStand, rows: readonly InventoryStand[] | null): InventoryStand | null {

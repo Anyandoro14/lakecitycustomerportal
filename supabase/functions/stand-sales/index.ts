@@ -3,7 +3,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { iveriConfigFromEnv } from "../_shared/iveri.ts";
-import { SalesError, createApplication, createPortalLogin, dismissForStaff, queueForStaff, recheckAttempt, sha256Hex, submitOffer } from "../_shared/stand-sales-service.ts";
+import { SalesError, createApplication, createPortalLogin, dismissForStaff, prepareIdUpload, queueForStaff, recheckAttempt, saveWizardDraft, sha256Hex, submitOffer } from "../_shared/stand-sales-service.ts";
 import { corsHeaders, envGet, json } from "../_shared/stand-sales-http.ts";
 import { createSupabaseStore, lakecityTenantId } from "../_shared/stand-sales-store.ts";
 
@@ -31,6 +31,7 @@ serve(async (req) => {
             phone: app.phone,
             stage: app.stage,
             offer: app.offer,
+            draft: app.wizardDraft,
             paidAt: app.paidAt,
             paymentReference: app.paymentReference,
             paymentAmountCents: app.paymentAmountCents,
@@ -42,6 +43,10 @@ serve(async (req) => {
         return json(await createApplication(store, body));
       case "submit-offer":
         return json(await submitOffer(store, { applicationId: body.applicationId, accessToken: body.accessToken, offer: body.offer ?? {} }));
+      case "save-draft":
+        return json(await saveWizardDraft(store, { applicationId: body.applicationId, accessToken: body.accessToken, draft: body.draft ?? {}, contact: body.contact }));
+      case "prepare-id-upload":
+        return json(await prepareIdUpload(store, body));
       case "create-portal-login":
         return json(await createPortalLogin(store, body));
       case "staff-queue":

@@ -10,6 +10,8 @@ export const PRICING = {
 export const VAT_NOTE = "incl. 15.5% VAT";
 export const DUE_AT_START_USD = PRICING.downPaymentUsd + PRICING.legalFeeUsd;
 export const DUE_NOW_CENTS = DUE_AT_START_USD * 100;
+/** Source for buyer-facing campaign prices. */
+export const SALE_PRICE_CITATION = "LC-SAL-POL-002, 4 December 2026";
 export const TERM_MONTHS = 48;
 
 export function standPriceCents(sizeSqm: number): number {

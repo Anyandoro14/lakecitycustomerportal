@@ -273,7 +273,7 @@ function StandQuickLook({
               ? "This block is not for sale."
               : unavailable
                 ? `Stand ${stand.stand} is not part of this promotion. An offer cannot be started.`
-                : `${stand.display_section} · USD ${PRICING.pricePerSqmUsd} per m², ${VAT_NOTE}`}
+                : `${section} · USD ${PRICING.pricePerSqmUsd} per m², ${VAT_NOTE}`}
           </DialogDescription>
         </DialogHeader>
       </div>
