@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { PaymentView } from "@/lib/stand-sales/api";
 import { formatMoney } from "@/lib/stand-sales/money";
-import { amountDigits, cardCheckoutHandoff } from "@/lib/stand-sales/card-checkout";
+import { amountDigits } from "@/lib/stand-sales/card-checkout";
 import { PROOF_OF_PAYMENT_EMAIL } from "@/lib/stand-sales/proof-of-payment";
 import { sectionTitle } from "@/lib/stand-sales/kumvura-map";
 import { paymentIsHeld } from "@/lib/stand-sales/payment-state";
@@ -177,11 +177,6 @@ function ZikiMallOption({ standNumber, amountCents }: { standNumber: string; amo
             <ExternalLink className="ml-2 h-4 w-4" />
           </a>
         </Button>
-        {cardCheckoutHandoff(import.meta.env.VITE_STAND_CARD_CHECKOUT_URL, { reference: standNumber, amountCents }).ok && (
-          <Button asChild size="lg" variant="outline">
-            <Link to={`/stands/${standNumber}/pay/card`} data-testid="pay-via-stripe">Pay via Stripe</Link>
-          </Button>
-        )}
       </div>
       <p className="text-xs text-muted-foreground" data-testid="zikimall-settlement">{ZIKIMALL_SETTLEMENT_LINE}</p>
       <div className="rounded-xl border bg-card p-4 sm:p-5">

@@ -137,6 +137,9 @@ export default function StandPayPage() {
   return (
     <WizardFrame step={2}>
       {application?.stage !== "paid" && <p className="mb-4"><Link className="text-sm underline" to={`/stands/${standNumber}`}>Back</Link></p>}
+      <p className="mb-4 text-sm text-muted-foreground" data-testid="stand-sale-refund">
+        Payments made towards a stand (deposit, legal fee, instalments) are not refundable, unless the agreement of sale is cancelled, in which case the terms of the cancelled agreement apply. Warwickshire PVT Ltd.
+      </p>
       {loading ? <Loader2 className="h-6 w-6 animate-spin" aria-label="Loading payment" /> : (
         <PaymentPanel
           standNumber={standNumber}

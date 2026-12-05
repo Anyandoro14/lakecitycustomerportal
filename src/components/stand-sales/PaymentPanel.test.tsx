@@ -75,9 +75,10 @@ describe("ZikiMall option", () => {
     expect(screen.getByTestId("zikimall-steps")).toHaveTextContent("Warwickshire");
     expect(screen.getByTestId("zikimall-steps")).toHaveTextContent("Do not validate");
     expect(screen.getByTestId("zikimall-proof")).toHaveTextContent(
-      "After paying, email your proof of payment to accounts@lakecity.co.zw with the stand number 3076.",
+      "After paying, email your proof of payment to admin@lakecity.co.zw with the stand number 3076.",
     );
-    expect(screen.getByRole("link", { name: "accounts@lakecity.co.zw" })).toHaveAttribute("href", "mailto:accounts@lakecity.co.zw");
+    expect(screen.getByRole("link", { name: "admin@lakecity.co.zw" })).toHaveAttribute("href", "mailto:admin@lakecity.co.zw");
+    expect(screen.queryByTestId("pay-via-stripe")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy stand number" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy amount" })).toBeInTheDocument();
     expect(screen.getByTestId("zikimall-settlement")).toHaveTextContent("ending 0018");

@@ -13,7 +13,6 @@ export default function StandCardCheckoutPage({ checkoutUrl = import.meta.env.VI
       <div className="mx-auto max-w-lg space-y-4" data-testid="stripe-placeholder">
         <p><Link className="text-sm underline" to={`/stands/${standNumber}/pay`}>Back</Link></p>
         <h1 className="font-display text-3xl">Pay by card</h1>
-        <p className="text-sm">The card payment is processed by MichaelT on behalf of Lake City (Warwickshire (Private) Limited).</p>
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between gap-4"><dt>Stand</dt><dd data-testid="card-reference">{standNumber}</dd></div>
           <div className="flex justify-between gap-4">

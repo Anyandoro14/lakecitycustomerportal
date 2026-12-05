@@ -1,5 +1,4 @@
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { PaymentPanel } from "@/components/stand-sales/PaymentPanel";
@@ -8,57 +7,51 @@ import StandCardReturnPage from "./StandCardReturnPage";
 
 vi.mock("@/lib/stand-sales/api", () => ({ standSalesApi: {} }));
 
-const panel = (
-  <PaymentPanel
-    standNumber="3033"
-    amountCents={225000}
-    paid={false}
-    result={null}
-    error={null}
-    busy={false}
-    simulationAllowed={false}
-    onPay={() => undefined}
-    onCheck={() => undefined}
-    onClear={() => undefined}
-  />
-);
+function panel() {
+  return (
+    <PaymentPanel
+      standNumber="3033"
+      amountCents={225000}
+      paid={false}
+      result={null}
+      error={null}
+      busy={false}
+      simulationAllowed={false}
+      onPay={() => undefined}
+      onCheck={() => undefined}
+      onClear={() => undefined}
+    />
+  );
+}
 
 describe("Pay via Stripe placeholder", () => {
-  it("shows Pay via Stripe beside ZikiMall only when checkout is configured, and opens the placeholder", async () => {
-    vi.stubEnv("VITE_STAND_CARD_CHECKOUT_URL", "");
-    const hidden = render(
-      <MemoryRouter>
-        {panel}
-      </MemoryRouter>,
-    );
-    expect(screen.getByTestId("zikimall-link")).toHaveAttribute("href", "https://zikimall.com");
-    expect(screen.getByTestId("zikimall-link")).toHaveTextContent("Pay via ZikiMall");
-    expect(screen.queryByTestId("pay-via-stripe")).not.toBeInTheDocument();
-    hidden.unmount();
-
+  it("does not show Pay via Stripe on the pay panel while that panel still describes iVeri", () => {
     vi.stubEnv("VITE_STAND_CARD_CHECKOUT_URL", "https://checkout.example.test/pay");
-    const user = userEvent.setup();
-    render(
-      <MemoryRouter initialEntries={["/stands/3033/pay"]}>
+    render(<MemoryRouter>{panel()}</MemoryRouter>);
+    expect(screen.getByTestId("zikimall-link")).toHaveTextContent("Pay via ZikiMall");
+    expect(screen.getByTestId("zikimall-link")).toHaveAttribute("href", "https://zikimall.com");
+    expect(screen.getByText(/iVeri/)).toBeInTheDocument();
+    expect(screen.queryByTestId("pay-via-stripe")).not.toBeInTheDocument();
+    expect(screen.queryByText("Pay via Stripe")).not.toBeInTheDocument();
+  });
+
+  it("hands off with the stand number when a checkout URL is set, and offers no link when it is not", () => {
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/stands/3033/pay/card"]}>
         <Routes>
-          <Route path="/stands/:standNumber/pay" element={panel} />
-          <Route path="/stands/:standNumber/pay/card" element={<StandCardCheckoutPage />} />
+          <Route path="/stands/:standNumber/pay/card" element={<StandCardCheckoutPage checkoutUrl="https://checkout.example.test/pay" />} />
         </Routes>
       </MemoryRouter>,
     );
-    expect(screen.getByTestId("pay-via-stripe")).toHaveTextContent("Pay via Stripe");
-    await user.click(screen.getByTestId("pay-via-stripe"));
-    expect(screen.getByTestId("stripe-placeholder")).toBeInTheDocument();
+    expect(screen.queryByText(/MichaelT/)).not.toBeInTheDocument();
     expect(screen.getByTestId("card-reference")).toHaveTextContent("3033");
-    expect(screen.getByTestId("card-amount")).toHaveTextContent("LC-SAL-POL-002, 4 December 2026");
-    expect(screen.queryByText(/Card checkout not configured yet/)).not.toBeInTheDocument();
     const checkout = screen.getByTestId("continue-secure-checkout");
     const url = new URL(checkout.getAttribute("href") ?? "");
+    expect(url.origin + url.pathname).toBe("https://checkout.example.test/pay");
     expect(url.searchParams.get("client_reference_id")).toBe("3033");
     expect(url.searchParams.get("amount")).toBe("2250.00");
-  });
+    unmount();
 
-  it("does not offer a checkout link when the URL is unset", () => {
     render(
       <MemoryRouter initialEntries={["/stands/3033/pay/card"]}>
         <Routes>
@@ -67,10 +60,9 @@ describe("Pay via Stripe placeholder", () => {
       </MemoryRouter>,
     );
     expect(screen.queryByTestId("continue-secure-checkout")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Card checkout not configured yet/)).not.toBeInTheDocument();
   });
 
-  it("shows a waiting note and the proof line, and does not say the payment was received", () => {
+  it("shows a waiting note and the locked proof line", () => {
     render(
       <MemoryRouter initialEntries={["/stands/3033/pay/card-return"]}>
         <Routes>
@@ -81,7 +73,7 @@ describe("Pay via Stripe placeholder", () => {
     const page = screen.getByTestId("card-return");
     expect(page).toHaveTextContent("waiting for the LakeCity accounts team to confirm");
     expect(page).toHaveTextContent("After paying, email your proof of payment to");
-    expect(screen.getByRole("link", { name: "accounts@lakecity.co.zw" })).toHaveAttribute("href", "mailto:accounts@lakecity.co.zw");
+    expect(screen.getByRole("link", { name: "admin@lakecity.co.zw" })).toHaveAttribute("href", "mailto:admin@lakecity.co.zw");
     expect(page.textContent).not.toMatch(/Payment received/i);
     expect(page.textContent).not.toMatch(/does not mark the stand paid/i);
   });
