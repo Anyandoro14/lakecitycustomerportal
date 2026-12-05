@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PreviewBanner } from "@/components/stand-sales/PreviewBanner";
 import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { supabase } from "@/integrations/supabase/client";
 import { standSalesApi, type ApplicationView } from "@/lib/stand-sales/api";
@@ -130,7 +129,6 @@ export default function StandPortalPage() {
 
   return (
     <WizardFrame step={4} backdrop={WIZARD_BACKDROPS.portal}>
-      {preview && <PreviewBanner />}
       <p className="mb-4"><Link className="text-sm text-[var(--lc-soft)] underline" to={`/stands/${standNumber}/welcome${preview ? "?preview=1" : ""}`}>Back</Link></p>
       <div className="lc-fade-up mx-auto max-w-lg space-y-4" data-testid="buyer-portal">
         <p className="font-display text-lg leading-[1.8] text-[var(--lc-soft)]">Access your property account securely with your stand number, password and verification code.</p>
