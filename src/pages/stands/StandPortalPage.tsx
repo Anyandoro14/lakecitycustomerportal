@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -129,7 +129,14 @@ export default function StandPortalPage() {
 
   return (
     <WizardFrame step={4} backdrop={WIZARD_BACKDROPS.portal}>
-      <p className="mb-4"><Link className="text-sm text-[var(--lc-soft)] underline" to={`/stands/${standNumber}/welcome${preview ? "?preview=1" : ""}`}>Back</Link></p>
+      <div className="mb-6">
+        <Button asChild variant="ghost" className="group h-11 gap-3 border border-primary/30 bg-background/60 px-4 font-body text-primary backdrop-blur-sm hover:border-primary hover:bg-secondary hover:text-primary">
+          <Link to={`/stands/${standNumber}/welcome${preview ? "?preview=1" : ""}`}>
+            <ArrowLeft aria-hidden="true" className="transition-transform motion-safe:group-hover:-translate-x-1 motion-reduce:transition-none" />
+            Back
+          </Link>
+        </Button>
+      </div>
       <div className="lc-fade-up mx-auto max-w-lg space-y-4" data-testid="buyer-portal">
         <p className="font-display text-lg leading-[1.8] text-[var(--lc-soft)]">Access your property account securely with your stand number, password and verification code.</p>
         <h1 className="font-display text-4xl">Your LakeCity portal</h1>
