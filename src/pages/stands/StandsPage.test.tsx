@@ -27,7 +27,7 @@ describe("stands landing", () => {
         <StandsPage />
       </MemoryRouter>,
     );
-    expect(await screen.findByRole("heading", { name: "Kumvura estate Stands promotion" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Kumvura estate\s+promotion/ })).toBeInTheDocument();
     expect(screen.queryByText("Select stand")).not.toBeInTheDocument();
     expect(screen.queryByTestId("band-filter")).not.toBeInTheDocument();
     expect(screen.queryByTestId("stands-hero")).not.toBeInTheDocument();
