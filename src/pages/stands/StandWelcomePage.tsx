@@ -9,7 +9,7 @@ import { standSalesApi, type ApplicationView, type PaymentView } from "@/lib/sta
 import { formatMoney } from "@/lib/stand-sales/money";
 import { readStandSession } from "@/lib/stand-sales/session";
 import { clearWizardDraft } from "@/lib/stand-sales/wizard-draft";
-import { wizardPreviewActive } from "@/lib/stand-sales/wizard-preview";
+import { wizardPreviewActive, wizardPreviewHostAllowed } from "@/lib/stand-sales/wizard-preview";
 import { sectionTitle } from "@/lib/stand-sales/kumvura-map";
 
 export default function StandWelcomePage() {
@@ -59,13 +59,13 @@ export default function StandWelcomePage() {
   return (
     <WizardFrame step={3} backdrop={WIZARD_BACKDROPS.welcome}>
       {!session || session.standNumber !== standNumber ? (
-        <p>Open this page from the payment step on this browser.</p>
+        <p>Open this page from the payment step on this browser.{wizardPreviewHostAllowed(window.location.hostname, import.meta.env.VITE_WIZARD_PREVIEW) && (<> <Link className="text-[var(--lc-cream)] underline decoration-[var(--lc-gold)] underline-offset-4" to={`/stands/${standNumber}/welcome?preview=1`}>See a sample welcome page</Link>.</>)}</p>
       ) : !application && !error ? (
         <Loader2 className="mx-auto h-6 w-6 animate-spin text-[var(--lc-gold-top)]" aria-label="Loading welcome" />
       ) : error ? (
         <p>{error}</p>
       ) : application?.stage !== "paid" ? (
-        <p>Your payment is not confirmed yet. <Link className="text-[var(--lc-cream)] underline decoration-[var(--lc-gold)] underline-offset-4" to={`/stands/${standNumber}/pay`}>Check payment status</Link>.</p>
+        <p>Your payment is not confirmed yet. <Link className="text-[var(--lc-cream)] underline decoration-[var(--lc-gold)] underline-offset-4" to={`/stands/${standNumber}/pay`}>Check payment status</Link>.{wizardPreviewHostAllowed(window.location.hostname, import.meta.env.VITE_WIZARD_PREVIEW) && (<> <Link className="text-[var(--lc-cream)] underline decoration-[var(--lc-gold)] underline-offset-4" to={`/stands/${standNumber}/welcome?preview=1`}>See a sample welcome page</Link>.</>)}</p>
       ) : (
         <section className="lc-glass lc-fade-up mx-auto max-w-2xl px-6 py-12 text-center sm:px-12" data-testid="welcome">
           <p className="lc-eyebrow">Stand reserved</p>
