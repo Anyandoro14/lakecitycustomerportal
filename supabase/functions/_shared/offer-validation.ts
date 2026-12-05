@@ -358,14 +358,25 @@ export function documentOwnedBy(applicationId: string, personIndex: number, stor
   return storagePath.startsWith(prefix) && !storagePath.includes("..");
 }
 
-export const ID_FILE_MAX_BYTES = 10 * 1024 * 1024;
+export const ID_FILE_MAX_BYTES = 250 * 1024 * 1024;
 
 const ID_FILE_TYPES = new Set(["image/jpeg", "image/png", "image/heic", "image/heif", "application/pdf"]);
 const ID_FILE_EXTENSIONS = new Set(["jpg", "jpeg", "png", "heic", "heif", "pdf"]);
 
+/** Types and size the offer already enforces. Kept next to the check so the form cannot drift. */
+export function idFileHelperText(): string {
+  const megabytes = ID_FILE_MAX_BYTES / (1024 * 1024);
+  return `JPEG, PNG, HEIC, HEIF or PDF, under ${megabytes} MB.`;
+}
+
+export const ID_FILE_ACCEPT = "image/jpeg,image/png,image/heic,image/heif,application/pdf,.jpg,.jpeg,.png,.heic,.heif,.pdf";
+
 export function idFileError(fileName: string, contentType: string, byteSize: number): string | null {
   if (!Number.isFinite(byteSize) || byteSize <= 0) return "Choose a photo or PDF of the ID or passport.";
-  if (byteSize > ID_FILE_MAX_BYTES) return "That file is too large. Use a photo or PDF under 10 MB.";
+  if (byteSize > ID_FILE_MAX_BYTES) {
+    const megabytes = ID_FILE_MAX_BYTES / (1024 * 1024);
+    return `That file is too large. Use a photo or PDF under ${megabytes} MB.`;
+  }
   const type = contentType.toLowerCase();
   const extension = fileName.toLowerCase().split(".").pop() ?? "";
   if (ID_FILE_TYPES.has(type) || ID_FILE_EXTENSIONS.has(extension)) return null;

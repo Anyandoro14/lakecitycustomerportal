@@ -18,7 +18,8 @@ begin
       'stand-offer-documents',
       'stand-offer-documents',
       false,
-      10485760,
+      -- 250 MiB. Same cap as ID_FILE_MAX_BYTES in offer-validation.ts.
+      262144000,
       array['image/jpeg', 'image/png', 'image/heic', 'image/heif', 'application/pdf']
     )
     on conflict (id) do update
