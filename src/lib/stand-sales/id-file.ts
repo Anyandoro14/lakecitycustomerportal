@@ -1,6 +1,6 @@
-import { idFileError } from "../../../supabase/functions/_shared/offer-validation.ts";
+import { idFileError, idFileHelperText, ID_FILE_ACCEPT, ID_FILE_MAX_BYTES } from "../../../supabase/functions/_shared/offer-validation.ts";
 
-export { idFileError };
+export { idFileError, idFileHelperText, ID_FILE_ACCEPT, ID_FILE_MAX_BYTES };
 
 /** Drop JPEG EXIF (including location) by removing APP1 segments. Other types pass through. */
 export async function stripLocationMetadata(file: File): Promise<File> {

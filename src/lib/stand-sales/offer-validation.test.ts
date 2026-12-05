@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { offerDraftSchema } from "./offer-schema";
+import { idDocumentSchema, offerDraftSchema } from "./offer-schema";
 import {
+  ID_FILE_MAX_BYTES,
   buildStoredOffer,
+  idFileError,
+  idFileHelperText,
   identityError,
   luhnValid,
   offerFieldErrors,
@@ -54,6 +57,19 @@ describe("offer people cap", () => {
       purchaserName: "Tariro Moyo",
     });
     expect(present.person1IdDocument).toBeUndefined();
+  });
+});
+
+describe("id photo file limit", () => {
+  it("allows a photo up to 250 MB and names that limit in the error and helper", () => {
+    expect(idFileError("passport.jpg", "image/jpeg", 11 * 1024 * 1024)).toBeNull();
+    expect(idFileError("passport.jpg", "image/jpeg", ID_FILE_MAX_BYTES)).toBeNull();
+    expect(idFileError("AN PASSPORT.jpg", "image/jpeg", ID_FILE_MAX_BYTES + 1)).toBe(
+      "That file is too large. Use a photo or PDF under 250 MB.",
+    );
+    expect(idFileHelperText()).toBe("JPEG, PNG, HEIC, HEIF or PDF, under 250 MB.");
+    expect(idDocumentSchema.safeParse({ ...photo, byteSize: ID_FILE_MAX_BYTES }).success).toBe(true);
+    expect(idDocumentSchema.safeParse({ ...photo, byteSize: ID_FILE_MAX_BYTES + 1 }).success).toBe(false);
   });
 });
 

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { OfferStepForm } from "./OfferStepForm";
 import type { OfferStepValue } from "@/lib/stand-sales/offer-payload";
+import { ID_FILE_MAX_BYTES } from "@/lib/stand-sales/id-file";
 import { emptyAddress, emptyPerson } from "@/lib/stand-sales/wizard-draft";
 
 function Harness(props: { onSubmit: (payload: unknown) => void }) {
@@ -53,4 +54,29 @@ describe("offer step people", () => {
     expect(document.body.innerHTML).not.toMatch(/type="password"/);
     expect(document.body.innerHTML).not.toMatch(/id="[^"]*pass/i);
   }, 20000);
+
+  it("shows the styled upload, then one file error, then the chosen file", async () => {
+    const user = userEvent.setup();
+    render(<Harness onSubmit={vi.fn()} />);
+    const input = screen.getByTestId("person-id-file-1");
+    expect(input).toHaveClass("lc-file-native");
+    expect(screen.getByText("Upload a photo of the ID or passport")).toBeInTheDocument();
+    expect(screen.getByText("JPEG, PNG, HEIC, HEIF or PDF, under 250 MB.")).toBeInTheDocument();
+    expect(screen.getByText("Add a photo of the ID or passport for person 1.")).toBeInTheDocument();
+
+    const tooBig = new File(["x"], "AN PASSPORT.jpg", { type: "image/jpeg" });
+    Object.defineProperty(tooBig, "size", { value: ID_FILE_MAX_BYTES + 1 });
+    await user.upload(input, tooBig);
+    expect(screen.getByRole("alert")).toHaveTextContent("That file is too large. Use a photo or PDF under 250 MB.");
+    expect(screen.queryByText("Add a photo of the ID or passport for person 1.")).not.toBeInTheDocument();
+
+    const photo = new File(["id"], "AN PASSPORT.jpg", { type: "image/jpeg" });
+    await user.upload(input, photo);
+    expect(screen.getByText("AN PASSPORT.jpg")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Replace" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    expect(screen.queryByText("AN PASSPORT.jpg")).not.toBeInTheDocument();
+    expect(screen.getByText("Add a photo of the ID or passport for person 1.")).toBeInTheDocument();
+  });
 });

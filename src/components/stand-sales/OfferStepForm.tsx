@@ -1,6 +1,6 @@
 import { useState } from "react";
+import { IdDocumentField } from "@/components/stand-sales/IdDocumentField";
 import { passwordManagerIgnore, textFieldGuard } from "@/lib/stand-sales/field-guard";
-import { idFileError } from "@/lib/stand-sales/id-file";
 import type { OfferPersonInput, StructuredAddress } from "../../../supabase/functions/_shared/offer-validation.ts";
 import {
   MAX_OFFER_PEOPLE,
@@ -41,7 +41,7 @@ export function OfferStepForm(props: {
   saved?: boolean;
   formError?: string | null;
 }) {
-  const [fileError, setFileError] = useState<string | null>(null);
+  const [fileErrors, setFileErrors] = useState<Record<number, string>>({});
   const visible = slicePeople(props.value.people, props.value.peopleCount);
   const errors = offerFieldErrors({
     peopleCount: props.value.peopleCount,
@@ -68,7 +68,7 @@ export function OfferStepForm(props: {
 
   return (
     <form
-      className="lc-glass lc-fade-up lc-stagger-1 space-y-4 p-6 sm:p-8"
+      className="lc-glass lc-fade-up lc-stagger-1 min-w-0 space-y-4 p-6 sm:p-8"
       data-testid="offer-form"
       autoComplete="off"
       {...passwordManagerIgnore}
@@ -99,7 +99,7 @@ export function OfferStepForm(props: {
         </div>
       </fieldset>
       {visible.map((person, index) => (
-        <fieldset key={index} className="space-y-3 rounded-md border p-3" data-testid={`person-${index + 1}`}>
+        <fieldset key={index} className="min-w-0 space-y-3 rounded-md border p-3" data-testid={`person-${index + 1}`}>
           <legend className="text-sm font-medium">Person {index + 1}</legend>
           <Field id={`personFullName_${index + 1}`} label="Full name" value={index === 0 ? props.value.purchaserName : person.fullName} readOnly={index === 0} onChange={(fullName) => setPerson(index, { fullName })} />
           <div className="space-y-2">
@@ -118,36 +118,34 @@ export function OfferStepForm(props: {
           <Field id={`personIdNumber_${index + 1}`} label="ID or passport number" value={person.idNumber} onChange={(idNumber) => setPerson(index, { idNumber })} />
           {errors[`person${index + 1}IdNumber`] && <p className="text-sm text-destructive">{errors[`person${index + 1}IdNumber`]}</p>}
           <Field id={`personNextOfKin_${index + 1}`} label="Next of kin" value={person.nextOfKin} onChange={(nextOfKin) => setPerson(index, { nextOfKin })} />
-          <div className="space-y-2">
-            <Label htmlFor={`personIdFile_${index + 1}`}>Photo of ID or passport</Label>
-            <input
-              id={`personIdFile_${index + 1}`}
-              data-testid={`person-id-file-${index + 1}`}
-              name={`personIdFile_${index + 1}`}
-              type="file"
-              accept="image/jpeg,image/png,image/heic,image/heif,application/pdf,.jpg,.jpeg,.png,.heic,.heif,.pdf"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (!file) return;
-                const problem = idFileError(file.name, file.type, file.size);
-                if (problem) {
-                  setFileError(problem);
-                  return;
-                }
-                setFileError(null);
-                props.onPickFile(index, file);
-              }}
-            />
-            <input data-testid={`person-id-camera-${index + 1}`} type="file" accept="image/*" capture="environment" className="sr-only" aria-label={`Take a photo for person ${index + 1}`} onChange={(event) => { const file = event.target.files?.[0]; if (file) props.onPickFile(index, file); }} />
-            {person.idDocument && (
-              <p className="text-sm" data-testid={`person-id-file-name-${index + 1}`}>
-                {person.idDocument.fileName}
-                <button type="button" className="ml-3 underline" onClick={() => setPerson(index, { idDocument: null })}>Remove</button>
-              </p>
-            )}
-            {fileError && <p className="text-sm text-destructive">{fileError}</p>}
-            {errors[`person${index + 1}IdDocument`] && <p className="text-sm text-destructive">{errors[`person${index + 1}IdDocument`]}</p>}
-          </div>
+          <IdDocumentField
+            id={`personIdFile_${index + 1}`}
+            testId={`person-id-file-${index + 1}`}
+            cameraTestId={`person-id-camera-${index + 1}`}
+            label="Photo of ID or passport"
+            personNumber={index + 1}
+            fileName={person.idDocument?.fileName ?? null}
+            error={fileErrors[index] ?? errors[`person${index + 1}IdDocument`] ?? null}
+            onReject={(message) => setFileErrors((current) => ({ ...current, [index]: message }))}
+            onAccept={(file) => {
+              setFileErrors((current) => {
+                if (!(index in current)) return current;
+                const next = { ...current };
+                delete next[index];
+                return next;
+              });
+              props.onPickFile(index, file);
+            }}
+            onRemove={() => {
+              setFileErrors((current) => {
+                if (!(index in current)) return current;
+                const next = { ...current };
+                delete next[index];
+                return next;
+              });
+              setPerson(index, { idDocument: null });
+            }}
+          />
         </fieldset>
       ))}
       <AddressFields address={props.value.address} onChange={(address) => props.onChange({ ...props.value, address })} errors={errors} />
