@@ -133,7 +133,7 @@ export default function StandPortalPage() {
       {preview && <PreviewBanner />}
       <p className="mb-4"><Link className="text-sm text-[var(--lc-soft)] underline" to={`/stands/${standNumber}/welcome${preview ? "?preview=1" : ""}`}>Back</Link></p>
       <div className="lc-fade-up mx-auto max-w-lg space-y-4" data-testid="buyer-portal">
-        <p className="text-sm text-[var(--lc-soft)]">Signed up · Paid · Portal. Sign in with your stand number, password, and a verification code.</p>
+        <p className="font-display text-lg leading-[1.8] text-[var(--lc-soft)]">Access your property account securely with your stand number, password and verification code.</p>
         <h1 className="font-display text-4xl">Your LakeCity portal</h1>
         {preview && <p>Stand {standNumber} · Sample</p>}
         {application?.stage === "paid" && <p>Stand {application.standNumber} · {application.fullName}</p>}
