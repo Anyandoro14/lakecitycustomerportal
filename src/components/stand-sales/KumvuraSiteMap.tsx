@@ -39,8 +39,8 @@ const ROAD_FILL = "rgba(160, 145, 120, 0.2)";
 const ROAD_EDGE = "rgba(196, 178, 148, 0.55)";
 const CONTEXT_LABEL = "rgba(220, 210, 195, 0.72)";
 
-// View window in metres (Y north). Includes subtle lake / park / Oatlands context from the approved layout KMZ.
-const VIEW = { minX: -210, maxX: 1415.4 + 24, minY: 715, maxY: 1525 };
+// View window in metres (Y north). Lake (left) → national park → stands; Oatlands along the top.
+const VIEW = { minX: -330, maxX: 1415.4 + 24, minY: 930, maxY: 1525 };
 const VIEW_BOX = `${VIEW.minX} ${screenY(VIEW.maxY)} ${VIEW.maxX - VIEW.minX} ${VIEW.maxY - VIEW.minY}`;
 const VIEW_W = VIEW.maxX - VIEW.minX;
 
