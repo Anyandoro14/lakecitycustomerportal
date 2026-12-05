@@ -6,12 +6,15 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { formatMoney } from "@/lib/stand-sales/money";
 import {
   MAP_NORTH_UP,
+  MAP_ORIENTATION,
   MAP_STANDS,
   MAP_TITLE,
   canStartOffer,
   findInventory,
   legendPaint,
+  orientationLabels,
   polygonPoints,
+  polylinePath,
   promotionQuote,
   screenY,
   visibleLabel,
@@ -29,9 +32,15 @@ const SELECTED = { fill: "#dda23c", edge: "#faf8f5" };
 const CREAM = "#faf8f5";
 const HALO = "#07261c";
 const MIN_RENDERED_PX = 9;
+const LAKE_FILL = "rgba(72, 132, 175, 0.16)";
+const LAKE_EDGE = "rgba(120, 168, 205, 0.38)";
+const PARK_FILL = "rgba(72, 118, 82, 0.14)";
+const ROAD_FILL = "rgba(160, 145, 120, 0.2)";
+const ROAD_EDGE = "rgba(196, 178, 148, 0.55)";
+const CONTEXT_LABEL = "rgba(220, 210, 195, 0.72)";
 
-// View window in metres (Y north). Leaves room for the church label, captions and a right-edge margin.
-const VIEW = { minX: -44, maxX: 1415.4 + 24, minY: 940, maxY: 1478 };
+// View window in metres (Y north). Includes subtle lake / park / Oatlands context from the approved layout KMZ.
+const VIEW = { minX: -210, maxX: 1415.4 + 24, minY: 715, maxY: 1525 };
 const VIEW_BOX = `${VIEW.minX} ${screenY(VIEW.maxY)} ${VIEW.maxX - VIEW.minX} ${VIEW.maxY - VIEW.minY}`;
 const VIEW_W = VIEW.maxX - VIEW.minX;
 
@@ -117,6 +126,44 @@ export function KumvuraSiteMap({
             role="group"
             aria-label={MAP_TITLE}
           >
+            <g transform={MAP_NORTH_UP} data-testid="map-orientation" aria-hidden="true">
+              <polygon points={polygonPoints(MAP_ORIENTATION.park_fill)} fill={PARK_FILL} stroke="none" />
+              <polygon points={polygonPoints(MAP_ORIENTATION.lake_fill)} fill={LAKE_FILL} stroke="none" />
+              {MAP_ORIENTATION.lake_shore.map((segment, index) => (
+                <line
+                  key={`lake-shore-${index}`}
+                  x1={segment[0][0]}
+                  y1={segment[0][1]}
+                  x2={segment[1][0]}
+                  y2={segment[1][1]}
+                  stroke={LAKE_EDGE}
+                  strokeWidth={1.1}
+                />
+              ))}
+              {MAP_ORIENTATION.oatlands_road.map((chain, index) => (
+                <path
+                  key={`oatlands-soft-${index}`}
+                  d={polylinePath(chain)}
+                  fill="none"
+                  stroke={ROAD_FILL}
+                  strokeWidth={14}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              ))}
+              {MAP_ORIENTATION.oatlands_road.map((chain, index) => (
+                <path
+                  key={`oatlands-${index}`}
+                  data-testid={index === 0 ? "orientation-oatlands" : undefined}
+                  d={polylinePath(chain)}
+                  fill="none"
+                  stroke={ROAD_EDGE}
+                  strokeWidth={7}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              ))}
+            </g>
             <g transform={MAP_NORTH_UP}>
               {MAP_STANDS.map((stand) => {
                 const church = stand.status === "church";
@@ -176,6 +223,22 @@ export function KumvuraSiteMap({
                 </text>
               );
             })}
+            {orientationLabels().map((label) => (
+              <text
+                key={label.id}
+                data-testid={label.id}
+                x={label.x}
+                y={screenY(label.y)}
+                textAnchor={label.anchor}
+                fill={CONTEXT_LABEL}
+                fontSize={12}
+                fontStyle="italic"
+                fontFamily="Georgia, 'Playfair Display', serif"
+                pointerEvents="none"
+              >
+                {label.text}
+              </text>
+            ))}
             <g transform={`translate(${30} ${screenY(1000)})`} aria-hidden="true" data-testid="north-arrow">
               <line x1="0" y1="34" x2="0" y2="8" stroke={CREAM} strokeWidth="1.6" />
               <polygon points="0,0 -5.5,11 5.5,11" fill={CREAM} />

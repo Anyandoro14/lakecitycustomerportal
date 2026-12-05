@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { quoteBalance } from "../../../supabase/functions/_shared/stand-pricing.ts";
 import {
+  MAP_ORIENTATION,
   MAP_STANDS,
   PROMOTION_STANDS,
   canStartOffer,
   keyLegend,
   legendPaint,
+  orientationLabels,
   polygonPoints,
+  polylinePath,
   promotionQuote,
   visibleLabel,
 } from "./kumvura-map";
@@ -26,6 +29,15 @@ describe("locked Kumvura promotion map", () => {
     for (const stand of MAP_STANDS) {
       expect(stand.selectable).toBe(stand.status === "available");
     }
+  });
+
+  it("loads orientation linework aligned to the Warwick layout KMZ", () => {
+    expect(MAP_ORIENTATION.oatlands_road.length).toBeGreaterThan(0);
+    expect(MAP_ORIENTATION.lake_fill.length).toBeGreaterThan(2);
+    expect(orientationLabels().some((label) => label.text === "Oatlands Road")).toBe(true);
+    const path = polylinePath(MAP_ORIENTATION.oatlands_road[0]);
+    expect(path.startsWith("M ")).toBe(true);
+    expect(path).toContain("L ");
   });
 
   it("keeps polygon Y in the metre system", () => {

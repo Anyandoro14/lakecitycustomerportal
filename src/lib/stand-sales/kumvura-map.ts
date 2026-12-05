@@ -5,6 +5,7 @@
 // anchors use screenY(). The stored coordinates themselves are unchanged.
 
 import mapJson from "./kumvura-promotion-map.json";
+import orientationJson from "./kumvura-orientation-layers.json";
 import { quoteBalance } from "../../../supabase/functions/_shared/stand-pricing.ts";
 
 export type MapStatus = "available" | "not_available" | "church";
@@ -34,7 +35,24 @@ interface MapFile {
   stands: MapStand[];
 }
 
+export interface OrientationLabel {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  anchor: "start" | "middle" | "end";
+}
+
+interface OrientationFile {
+  oatlands_road: [number, number][][];
+  lake_shore: [number, number][][];
+  lake_fill: [number, number][];
+  park_fill: [number, number][];
+  labels: OrientationLabel[];
+}
+
 const mapFile = mapJson as unknown as MapFile;
+export const MAP_ORIENTATION = orientationJson as unknown as OrientationFile;
 
 export const MAP_TITLE = mapFile.title;
 export const MAP_LEGEND = mapFile.legend;
@@ -50,6 +68,16 @@ export function screenY(metreY: number): number {
 
 export function polygonPoints(polygon: readonly (readonly [number, number])[]): string {
   return polygon.map(([x, y]) => `${x},${y}`).join(" ");
+}
+
+export function polylinePath(points: readonly (readonly [number, number])[]): string {
+  if (points.length === 0) return "";
+  const [first, ...rest] = points;
+  return `M ${first[0]} ${first[1]} ${rest.map(([x, y]) => `L ${x} ${y}`).join(" ")}`;
+}
+
+export function orientationLabels(): OrientationLabel[] {
+  return MAP_ORIENTATION.labels;
 }
 
 export function visibleLabel(stand: MapStand): string {
