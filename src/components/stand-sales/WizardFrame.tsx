@@ -11,7 +11,7 @@ export type WizardBackdrop =
   | { kind: "image"; name: string; scrim: number; blur?: boolean };
 
 export const WIZARD_BACKDROPS = {
-  stands: { kind: "video", name: "step1-hero-lake-runway", scrim: "hero" },
+  stands: { kind: "video", name: "step1-hero-alex", scrim: "hero" },
   offer: { kind: "image", name: "step2-offer-roads-runway-poster.jpg", scrim: 0.9, blur: true },
   pay: { kind: "image", name: "step3-pay-ambient-dark.jpg", scrim: 0.55 },
   welcome: { kind: "video", name: "step4-welcome-lake-view", scrim: 0.7 },
