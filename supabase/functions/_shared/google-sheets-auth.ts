@@ -1,3 +1,4 @@
+declare const Deno: { env: { get(name: string): string | undefined } };
 // Service-account JWT for Google Sheets API (read/write).
 
 export async function getGoogleSheetsAccessToken(scope = "https://www.googleapis.com/auth/spreadsheets"): Promise<string> {

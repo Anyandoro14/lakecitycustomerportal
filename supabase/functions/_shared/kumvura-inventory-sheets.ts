@@ -1,3 +1,4 @@
+declare const Deno: { env: { get(name: string): string | undefined } };
 // Kumvura stand availability: Google Sheet column K (Status) on the source workbook is authoritative.
 // The mirror workbook is updated from the source only — never the other way around.
 
