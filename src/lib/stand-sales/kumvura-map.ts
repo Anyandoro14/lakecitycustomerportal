@@ -172,3 +172,31 @@ export function findInventory(stand: MapStand, rows: readonly InventoryStand[] |
   if (!rows || stand.status === "church") return null;
   return rows.find((row) => row.standNumber === String(stand.stand)) ?? null;
 }
+
+/** Plot colour once inventory is known; locked JSON colours apply while loading. */
+export function standVisualStatus(stand: MapStand, inventory: readonly InventoryStand[] | null): MapStatus {
+  if (stand.status === "church") return "church";
+  if (!stand.selectable) return stand.status;
+  if (inventory === null) return stand.status;
+  const row = findInventory(stand, inventory);
+  return canStartOffer(stand, row) ? "available" : "not_available";
+}
+
+export function offerBlockMessage(
+  stand: MapStand,
+  inventory: readonly InventoryStand[] | null,
+  inventoryError?: string | null,
+): string | null {
+  const row = findInventory(stand, inventory);
+  if (canStartOffer(stand, row)) return null;
+  if (inventoryError) return "The promotion list did not load, so an offer cannot be started from the map.";
+  if (inventory === null) return null;
+  if (stand.selectable && row == null) {
+    return "This stand is not in the live promotion inventory. Refresh the page; if it still appears, contact Lake City.";
+  }
+  if (row && !row.available) return "This stand is no longer open for an offer.";
+  if (row && promotionQuote(row.sizeSqm) === null) {
+    return "We do not have a stand size on file for this plot, so an offer cannot be started.";
+  }
+  return "This stand is not open for an offer.";
+}

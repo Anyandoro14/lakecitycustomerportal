@@ -3,7 +3,8 @@ import { KumvuraSiteMap } from "@/components/stand-sales/KumvuraSiteMap";
 import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { standSalesApi, type StandCard } from "@/lib/stand-sales/api";
 
-const INVENTORY_POLL_MS = 30_000;
+/** Matches Google Sheet override propagation via stand-sales list-stands sync. */
+const INVENTORY_POLL_MS = 20_000;
 
 export default function StandsPage() {
   const [stands, setStands] = useState<StandCard[] | null>(null);

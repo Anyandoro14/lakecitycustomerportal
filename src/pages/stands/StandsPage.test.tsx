@@ -37,14 +37,14 @@ describe("stands landing", () => {
     expect(screen.queryByTestId("stands-hero")).not.toBeInTheDocument();
   });
 
-  it("polls stand inventory without clearing the map between refreshes", async () => {
+  it("polls inventory for Google Sheet-driven availability and updates the badge", async () => {
     vi.useFakeTimers();
     listStands
       .mockResolvedValueOnce({
         stands: [{ standNumber: "3033", phase: null, landUse: null, sizeSqm: 200, priceCents: 900000, band: "A", available: true }],
       })
       .mockResolvedValueOnce({
-        stands: [],
+        stands: [{ standNumber: "3033", phase: null, landUse: null, sizeSqm: 200, priceCents: 900000, band: "A", available: false }],
       });
 
     render(
@@ -60,7 +60,7 @@ describe("stands landing", () => {
     expect(listStands).toHaveBeenCalledTimes(1);
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(30_000);
+      await vi.advanceTimersByTimeAsync(20_000);
       await Promise.resolve();
     });
 

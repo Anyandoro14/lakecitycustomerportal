@@ -7,6 +7,8 @@ import {
   canStartOffer,
   countInventoryAvailable,
   keyLegend,
+  offerBlockMessage,
+  standVisualStatus,
   legendPaint,
   orientationLabels,
   polygonPoints,
@@ -81,6 +83,16 @@ describe("locked Kumvura promotion map", () => {
         { standNumber: "3034", available: false, sizeSqm: 200 },
       ]),
     ).toBe(1);
+  });
+
+  it("dims a promotion plot when inventory omits the stand", () => {
+    const stand = MAP_STANDS.find((item) => item.stand === 3087)!;
+    expect(stand.selectable).toBe(true);
+    expect(standVisualStatus(stand, null)).toBe("available");
+    expect(standVisualStatus(stand, [])).toBe("not_available");
+    expect(offerBlockMessage(stand, [], null)).toMatch(/not in the live promotion inventory/i);
+    expect(canStartOffer(stand, { standNumber: "3087", available: true, sizeSqm: 2514 })).toBe(true);
+    expect(standVisualStatus(stand, [{ standNumber: "3087", available: true, sizeSqm: 2514 }])).toBe("available");
   });
 
   it("prices a promotion stand with the wizard campaign quote", () => {
