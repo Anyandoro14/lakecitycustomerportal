@@ -30,6 +30,7 @@ const AccountManagement = lazy(() => import("./pages/AccountManagement"));
 const Guide = lazy(() => import("./pages/Guide"));
 const SupportRequest = lazy(() => import("./pages/SupportRequest"));
 const StandLedgerLanding = lazy(() => import("./pages/StandLedgerLanding"));
+const LandDeveloperTools = lazy(() => import("./pages/LandDeveloperTools"));
 const InternalPortal = lazy(() => import("./pages/InternalPortal"));
 const InternalLogin = lazy(() => import("./pages/InternalLogin"));
 const InternalSignUp = lazy(() => import("./pages/InternalSignUp"));
@@ -105,6 +106,8 @@ const App = () => (
                 <Routes>
                   <Route path="/" element={<Login />} />
                   <Route path="/landing" element={<StandLedgerLanding />} />
+                  <Route path="/landdevelopertools" element={<LandDeveloperTools />} />
+                  <Route path="/land-developer-tools" element={<LandDeveloperTools />} />
                   <Route path="/index" element={<Index />} />
                   <Route path="/login" element={<Login />} />
                   <Route path="/signup" element={<SignUp />} />
