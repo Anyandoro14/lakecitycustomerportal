@@ -10,14 +10,28 @@
 
 **Interactive map:** [lakecity.standledger.io/stands](https://lakecity.standledger.io/stands/) reads availability via `stand-sales` → `list-stands`, which syncs from the primary sheet on every request (the page also polls every 20s).
 
+## Column layout (tab `Inventory`)
+
+| Column | Field |
+|--------|--------|
+| A | Stand Number |
+| B | First Name |
+| C | Surname |
+| D | ID Number |
+| E | Phone Number |
+| F | Email Address |
+| G | Address |
+| K | Status (`Available` / `Sold`) |
+
 ## Automated flows
 
-| Event | Primary K | Mirror K | Map |
-|--------|-----------|----------|-----|
-| Successful stand-sales card payment | `Sold` | `Sold` | Next `list-stands` |
-| Staff changes primary K to `Available` or `Sold` | (edited) | Synced on next `list-stands` or sync job | Next `list-stands` |
+| Event | Primary sheet | Mirror sheet | Map |
+|--------|---------------|--------------|-----|
+| Wizard **offer submitted** | **B–G** from offer + contact | — | — |
+| **Payment confirmed** | **B–G** (refreshed) + **K** `Sold` | **B–G** + **K** `Sold` | Next `list-stands` |
+| Staff edits primary **K** only | (edited) | K synced on next `list-stands` / sync job | Next `list-stands` |
 
-Payment marking runs in `apply_stand_sales_payment` → `markKumvuraStandSoldInSheets`.
+Purchaser mapping uses person 1 on the offer (ID, name) plus application email and phone. Payment runs after `apply_stand_sales_payment` returns `applied`.
 
 ## Supabase
 

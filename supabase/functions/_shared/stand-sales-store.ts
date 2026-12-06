@@ -1,12 +1,14 @@
 // Supabase adapter for the stand-sales store. Service role only.
 
 import {
+  applyKumvuraPaidCustomerToSheets,
   isKumvuraSheetAvailable,
   markKumvuraStandSoldInSheets,
   normalizeKumvuraSheetStatus,
   syncKumvuraInventorySheets,
   type KumvuraSheetRow,
 } from "./kumvura-inventory-sheets.ts";
+import { kumvuraCustomerFromWizardApplication } from "./kumvura-sheet-customer.ts";
 import { decorateStands, staffRowFromAttempt, type PaymentAttempt, type SalesApplication, type SalesStore } from "./stand-sales-service.ts";
 import type { ApplyPaymentInput, ApplyStatus } from "./iveri.ts";
 
@@ -284,10 +286,16 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
       const outcome = String(data) as ApplyStatus;
       if (outcome === "applied") {
         try {
-          await markKumvuraStandSoldInSheets(input.standNumber);
+          const app = await this.getApplication(input.applicationId);
+          const customer = app ? kumvuraCustomerFromWizardApplication(app) : null;
+          if (customer) {
+            await applyKumvuraPaidCustomerToSheets(input.standNumber, customer);
+          } else {
+            await markKumvuraStandSoldInSheets(input.standNumber);
+          }
         } catch (sheetError) {
           console.error(
-            "[stand-sales] Kumvura sheet Sold update failed after payment",
+            "[stand-sales] Kumvura sheet update failed after payment",
             sheetError instanceof Error ? sheetError.message : "unknown",
           );
         }

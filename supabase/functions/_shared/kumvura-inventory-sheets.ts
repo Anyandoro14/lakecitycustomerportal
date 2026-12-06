@@ -2,8 +2,14 @@
 // The mirror workbook is updated from the source only — never the other way around.
 
 import { getGoogleSheetsAccessToken } from "./google-sheets-auth.ts";
+import {
+  kumvuraCustomerRowValues,
+  type KumvuraSheetCustomerFields,
+} from "./kumvura-sheet-customer.ts";
 
 export const KUMVURA_STATUS_COLUMN = "K";
+const CUSTOMER_COLUMN_START = "B";
+const CUSTOMER_COLUMN_END = "G";
 const STAND_COL_INDEX = 0;
 const AREA_COL_INDEX = 9;
 const STATUS_COL_INDEX = 10;
@@ -117,6 +123,51 @@ async function writeStatusCell(
   }
 }
 
+async function writeCustomerCells(
+  accessToken: string,
+  spreadsheetId: string,
+  sheetTitle: string,
+  row1Based: number,
+  customer: KumvuraSheetCustomerFields,
+): Promise<void> {
+  const range = encodeURIComponent(
+    `${sheetTitle}!${CUSTOMER_COLUMN_START}${row1Based}:${CUSTOMER_COLUMN_END}${row1Based}`,
+  );
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${range}?valueInputOption=USER_ENTERED`;
+  const response = await fetch(url, {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ values: [kumvuraCustomerRowValues(customer)] }),
+  });
+  if (!response.ok) {
+    throw new Error(`Sheets customer write failed (${spreadsheetId} ${range}): ${await response.text()}`);
+  }
+}
+
+async function lookupStandRow(
+  accessToken: string,
+  config: KumvuraInventorySheetConfig,
+  standNumber: string,
+  which: "source" | "mirror",
+): Promise<KumvuraSheetRow | null> {
+  const spreadsheetId = which === "source" ? config.sourceSpreadsheetId : config.mirrorSpreadsheetId;
+  const sheetTitle = which === "source" ? config.sourceSheetTitle : config.mirrorSheetTitle;
+  const values = await fetchSheetValues(accessToken, spreadsheetId, sheetTitle);
+  return parseKumvuraInventoryRows(values).get(String(standNumber).trim()) ?? null;
+}
+
+/** After offer submit: write purchaser columns B–G on the primary inventory sheet only. */
+export async function writeKumvuraOfferToPrimarySheet(
+  standNumber: string,
+  customer: KumvuraSheetCustomerFields,
+  config: KumvuraInventorySheetConfig = resolveKumvuraInventorySheetConfig(),
+): Promise<void> {
+  const accessToken = await getGoogleSheetsAccessToken();
+  const sourceRow = await lookupStandRow(accessToken, config, standNumber, "source");
+  if (!sourceRow) throw new Error(`Stand ${standNumber} not found on Kumvura source inventory sheet`);
+  await writeCustomerCells(accessToken, config.sourceSpreadsheetId, config.sourceSheetTitle, sourceRow.row1Based, customer);
+}
+
 async function batchWriteStatusCells(
   accessToken: string,
   spreadsheetId: string,
@@ -173,27 +224,39 @@ export async function syncKumvuraInventorySheets(
   return { sourceByStand, mirrorUpdates: mirrorUpdates.length };
 }
 
-/** After a successful card payment: mark Sold on the source sheet, then mirror. */
+/** After payment: B–G purchaser data, Sold on primary K, then mirror B–G and K. */
+export async function applyKumvuraPaidCustomerToSheets(
+  standNumber: string,
+  customer: KumvuraSheetCustomerFields,
+  config: KumvuraInventorySheetConfig = resolveKumvuraInventorySheetConfig(),
+): Promise<void> {
+  const accessToken = await getGoogleSheetsAccessToken();
+  const sourceRow = await lookupStandRow(accessToken, config, standNumber, "source");
+  if (!sourceRow) throw new Error(`Stand ${standNumber} not found on Kumvura source inventory sheet`);
+
+  await writeCustomerCells(accessToken, config.sourceSpreadsheetId, config.sourceSheetTitle, sourceRow.row1Based, customer);
+  await writeStatusCell(accessToken, config.sourceSpreadsheetId, config.sourceSheetTitle, sourceRow.row1Based, "Sold");
+
+  const mirrorRow = await lookupStandRow(accessToken, config, standNumber, "mirror");
+  if (!mirrorRow) {
+    console.warn(`[kumvura-inventory-sheets] stand ${standNumber} missing on mirror sheet; source updated only`);
+    return;
+  }
+  await writeCustomerCells(accessToken, config.mirrorSpreadsheetId, config.mirrorSheetTitle, mirrorRow.row1Based, customer);
+  await writeStatusCell(accessToken, config.mirrorSpreadsheetId, config.mirrorSheetTitle, mirrorRow.row1Based, "Sold");
+}
+
+/** @deprecated Use applyKumvuraPaidCustomerToSheets when customer fields are known. */
 export async function markKumvuraStandSoldInSheets(
   standNumber: string,
   config: KumvuraInventorySheetConfig = resolveKumvuraInventorySheetConfig(),
 ): Promise<void> {
   const accessToken = await getGoogleSheetsAccessToken();
-  const sourceValues = await fetchSheetValues(accessToken, config.sourceSpreadsheetId, config.sourceSheetTitle);
-  const sourceByStand = parseKumvuraInventoryRows(sourceValues);
-  const sourceRow = sourceByStand.get(String(standNumber).trim());
-  if (!sourceRow) {
-    throw new Error(`Stand ${standNumber} not found on Kumvura source inventory sheet`);
-  }
-
+  const sourceRow = await lookupStandRow(accessToken, config, standNumber, "source");
+  if (!sourceRow) throw new Error(`Stand ${standNumber} not found on Kumvura source inventory sheet`);
   await writeStatusCell(accessToken, config.sourceSpreadsheetId, config.sourceSheetTitle, sourceRow.row1Based, "Sold");
-
-  const mirrorValues = await fetchSheetValues(accessToken, config.mirrorSpreadsheetId, config.mirrorSheetTitle);
-  const mirrorByStand = parseKumvuraInventoryRows(mirrorValues);
-  const mirrorRow = mirrorByStand.get(String(standNumber).trim());
+  const mirrorRow = await lookupStandRow(accessToken, config, standNumber, "mirror");
   if (mirrorRow) {
     await writeStatusCell(accessToken, config.mirrorSpreadsheetId, config.mirrorSheetTitle, mirrorRow.row1Based, "Sold");
-  } else {
-    console.warn(`[kumvura-inventory-sheets] stand ${standNumber} missing on mirror sheet; source marked Sold only`);
   }
 }
