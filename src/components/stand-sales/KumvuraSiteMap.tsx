@@ -98,7 +98,7 @@ export function KumvuraSiteMap({
   return (
     <section className="lc-fade-up" data-testid="kumvura-site-map">
       <span className="inline-flex rounded-full border border-[rgba(221,162,60,0.55)] bg-[rgba(7,38,28,0.4)] px-3 py-1 text-xs text-[var(--lc-gold-top)]">
-        Kumvura estate · {MAP_STANDS.filter((stand) => stand.status === "available" && stand.selectable).length} stands in promotion
+        Kumvura estate · {MAP_STANDS.filter((stand) => stand.status === "available" && stand.selectable).length} stands available
       </span>
       <h1 className="mt-4 max-w-3xl font-display text-4xl leading-[1.08] text-[var(--lc-cream)] sm:text-6xl">
         {titleLead}
