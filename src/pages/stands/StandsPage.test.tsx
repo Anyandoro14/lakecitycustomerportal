@@ -14,15 +14,15 @@ vi.mock("@/lib/stand-sales/api", () => ({
 }));
 
 describe("stands landing", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   beforeEach(() => {
     listStands.mockReset();
     listStands.mockResolvedValue({
       stands: [{ standNumber: "3033", phase: null, landUse: null, sizeSqm: 200, priceCents: 900000, band: "A", available: true }],
     });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("replaces the stand card grid with the site map", async () => {
@@ -37,7 +37,7 @@ describe("stands landing", () => {
     expect(screen.queryByTestId("stands-hero")).not.toBeInTheDocument();
   });
 
-  it("polls inventory for Google Sheet-driven availability", async () => {
+  it("polls inventory for Google Sheet-driven availability and updates the badge", async () => {
     vi.useFakeTimers();
     listStands
       .mockResolvedValueOnce({
@@ -56,12 +56,15 @@ describe("stands landing", () => {
     await act(async () => {
       await Promise.resolve();
     });
+    expect(screen.getByTestId("kumvura-available-badge")).toHaveTextContent("1 stand available");
     expect(listStands).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(20_000);
       await Promise.resolve();
     });
+
     expect(listStands).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId("kumvura-available-badge")).toHaveTextContent("0 stands available");
   });
 });

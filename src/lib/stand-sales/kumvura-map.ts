@@ -86,6 +86,12 @@ export function orientationLabels(): OrientationLabel[] {
   return MAP_ORIENTATION.labels;
 }
 
+/** Campaign rows still open in stand-sales inventory (not paid / not blocked). */
+export function countInventoryAvailable(inventory: readonly InventoryStand[] | null | undefined): number | null {
+  if (inventory == null) return null;
+  return inventory.filter((row) => row.available).length;
+}
+
 export function visibleLabel(stand: MapStand): string {
   if (stand.status === "church") return "Church";
   return stand.label;
