@@ -60,7 +60,7 @@ describe("stands landing", () => {
     expect(listStands).toHaveBeenCalledTimes(1);
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(20_000);
+      await vi.advanceTimersByTimeAsync(5_000);
       await Promise.resolve();
     });
 
