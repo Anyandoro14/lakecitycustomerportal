@@ -12,6 +12,7 @@ import { TenantProvider } from "@/contexts/TenantContext";
 import MaintenanceGate, { MaintenanceRibbon } from "@/components/MaintenanceGate";
 import PortalShell from "@/components/PortalShell";
 import SupabaseConfigMissing from "@/components/SupabaseConfigMissing";
+import { KumvuraPromoSeo } from "@/components/stand-sales/KumvuraPromoSeo";
 import { isSupabaseConfigured } from "@/integrations/supabase/client";
 
 // Critical path - loaded immediately
@@ -96,6 +97,7 @@ const App = () => (
           <Toaster />
           <Sonner />
           <BrowserRouter>
+            <KumvuraPromoSeo />
             <MaintenanceRibbon />
             <MaintenanceGate>
               <PortalShell>
