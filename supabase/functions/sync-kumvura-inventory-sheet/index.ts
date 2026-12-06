@@ -20,9 +20,14 @@ serve(async (req) => {
     return new Response(JSON.stringify({ error: "Method not allowed" }), { status: 405, headers: corsHeaders });
   }
 
-  const auth = (req.headers.get("Authorization") || "").replace("Bearer ", "").trim();
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-  if (!auth || auth !== serviceKey) {
+  const bearer = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  const webhookSecret = (Deno.env.get("KUMVURA_SHEET_SYNC_SECRET") || "").trim();
+  const webhookHeader = (req.headers.get("X-Kumvura-Sync-Secret") || "").trim();
+  const authorized =
+    (serviceKey.length > 0 && bearer === serviceKey) ||
+    (webhookSecret.length > 0 && webhookHeader === webhookSecret);
+  if (!authorized) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: corsHeaders });
   }
 
