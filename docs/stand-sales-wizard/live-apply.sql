@@ -19,4 +19,9 @@ insert into supabase_migrations.schema_migrations (version)
 values ('20261125183200')
 on conflict (version) do nothing;
 
+\i supabase/migrations/20261205220000_kumvura_campaign_inventory_expand.sql
+insert into supabase_migrations.schema_migrations (version)
+values ('20261205220000')
+on conflict (version) do nothing;
+
 commit;

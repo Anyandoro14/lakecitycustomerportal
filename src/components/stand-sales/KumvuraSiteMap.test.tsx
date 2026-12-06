@@ -37,6 +37,13 @@ describe("Kumvura site map", () => {
     expect(screen.queryByText(/^Section [KMQ]$/)).toBeNull();
   });
 
+  it("starts an offer for stand 3087 when inventory lists it available", () => {
+    renderMap([{ standNumber: "3087", available: true, sizeSqm: 2514 }]);
+    fireEvent.click(screen.getByTestId("plot-3087"));
+    expect(screen.queryByTestId("offer-blocked")).not.toBeInTheDocument();
+    expect(screen.getByTestId("create-offer")).toHaveAttribute("href", "/stands/3087");
+  });
+
   it("shows the campaign amounts and a path into the existing offer", () => {
     renderMap([openStand]);
     fireEvent.click(screen.getByTestId("plot-3033"));

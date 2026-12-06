@@ -12,8 +12,10 @@ import {
   canStartOffer,
   findInventory,
   legendPaint,
+  offerBlockMessage,
   orientationLabels,
   polygonPoints,
+  standVisualStatus,
   polylinePath,
   promotionQuote,
   screenY,
@@ -259,7 +261,8 @@ export function KumvuraSiteMap({
             <g transform={MAP_NORTH_UP}>
               {MAP_STANDS.map((stand) => {
                 const church = stand.status === "church";
-                const paint = MAP_PAINT[stand.status];
+                const visualStatus = standVisualStatus(stand, inventory);
+                const paint = MAP_PAINT[visualStatus];
                 const selected = !church && picked?.stand === stand.stand;
                 return (
                   <polygon
@@ -274,7 +277,7 @@ export function KumvuraSiteMap({
                     className={stand.selectable ? "cursor-pointer outline-none focus-visible:[stroke:#e8b556] focus-visible:[stroke-width:3]" : "cursor-default outline-none"}
                     role="button"
                     tabIndex={stand.selectable || church ? 0 : -1}
-                    aria-label={church ? "Church" : `Stand ${stand.stand}, ${legendPaint(stand.status).label}`}
+                    aria-label={church ? "Church" : `Stand ${stand.stand}, ${legendPaint(visualStatus).label}`}
                     onMouseEnter={() => setHovered(stand.stand)}
                     onMouseLeave={() => setHovered((h) => (h === stand.stand ? null : h))}
                     onFocus={() => setHovered(stand.stand)}
@@ -376,6 +379,7 @@ function StandQuickLook({
   const church = stand.status === "church";
   const unavailable = !church && (stand.status !== "available" || !stand.selectable);
   const section = church ? null : `Section ${stand.display_section}`;
+  const blockedMessage = offerBlockMessage(stand, inventory, inventoryError);
   return (
     <>
       <div className="bg-[var(--lc-brand)] px-6 pb-5 pt-5 sm:pt-6">
@@ -403,8 +407,10 @@ function StandQuickLook({
           <>
             {inventory === null && !inventoryError && <p className="text-[var(--lc-soft)]" data-testid="quote-pending">Checking this stand…</p>}
             {inventoryError && <p className="text-[var(--lc-soft)]">The promotion list did not load, so an offer cannot be started from the map.</p>}
-            {inventory !== null && !offerReady && (
-              <p className="text-[var(--lc-soft)]" data-testid="offer-blocked">This stand is not open for an offer.</p>
+            {inventory !== null && !offerReady && blockedMessage && (
+              <p className="text-[var(--lc-soft)]" data-testid="offer-blocked">
+                {blockedMessage}
+              </p>
             )}
             {quote && offerReady && (
               <div className="space-y-4 text-sm" data-testid="offer-quote">
