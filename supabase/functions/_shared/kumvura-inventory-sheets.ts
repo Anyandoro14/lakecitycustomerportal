@@ -1,6 +1,6 @@
 declare const Deno: { env: { get(name: string): string | undefined } };
-// Kumvura stand availability: Google Sheet column K (Status) on the source workbook is authoritative.
-// The mirror workbook is updated from the source only — never the other way around.
+// Kumvura inventory: primary workbook columns B–G (purchaser) and K (Status) are authoritative.
+// The mirror workbook is updated from the primary only — never the other way around.
 
 import { getGoogleSheetsAccessToken } from "./google-sheets-auth.ts";
 import {
@@ -12,8 +12,23 @@ export const KUMVURA_STATUS_COLUMN = "K";
 const CUSTOMER_COLUMN_START = "B";
 const CUSTOMER_COLUMN_END = "G";
 const STAND_COL_INDEX = 0;
+const CUSTOMER_COL_START_INDEX = 1;
+const CUSTOMER_COL_COUNT = 6;
 const AREA_COL_INDEX = 9;
 const STATUS_COL_INDEX = 10;
+
+export function customerCellsFromSheetLine(line: string[]): string[] {
+  const cells: string[] = [];
+  for (let i = 0; i < CUSTOMER_COL_COUNT; i++) {
+    cells.push(String(line[CUSTOMER_COL_START_INDEX + i] ?? "").trim());
+  }
+  return cells;
+}
+
+export function customerCellsEqual(left: string[], right: string[]): boolean {
+  if (left.length !== CUSTOMER_COL_COUNT || right.length !== CUSTOMER_COL_COUNT) return false;
+  return left.every((value, index) => value === right[index]);
+}
 
 export type KumvuraSheetListingStatus = "Available" | "Sold";
 
@@ -22,6 +37,8 @@ export interface KumvuraSheetRow {
   row1Based: number;
   statusRaw: string;
   areaSqm: number | null;
+  /** Columns B–G on the sheet row. */
+  customerCells: string[];
 }
 
 export interface KumvuraInventorySheetConfig {
@@ -85,6 +102,7 @@ export function parseKumvuraInventoryRows(values: string[][]): Map<string, Kumvu
       row1Based: i + 2,
       statusRaw: String(line[STATUS_COL_INDEX] ?? "").trim(),
       areaSqm: areaSqm != null && Number.isFinite(areaSqm) ? areaSqm : null,
+      customerCells: customerCellsFromSheetLine(line),
     });
   }
   return rows;
@@ -169,24 +187,32 @@ export async function writeKumvuraOfferToPrimarySheet(
   await writeCustomerCells(accessToken, config.sourceSpreadsheetId, config.sourceSheetTitle, sourceRow.row1Based, customer);
 }
 
-async function batchWriteStatusCells(
+async function batchWriteMirrorCells(
   accessToken: string,
   spreadsheetId: string,
   sheetTitle: string,
-  updates: Array<{ row1Based: number; status: KumvuraSheetListingStatus }>,
+  statusUpdates: Array<{ row1Based: number; status: KumvuraSheetListingStatus }>,
+  customerUpdates: Array<{ row1Based: number; customerCells: string[] }>,
 ): Promise<void> {
-  if (updates.length === 0) return;
+  const data: Array<{ range: string; values: string[][] }> = [];
+  for (const item of customerUpdates) {
+    data.push({
+      range: `${sheetTitle}!${CUSTOMER_COLUMN_START}${item.row1Based}:${CUSTOMER_COLUMN_END}${item.row1Based}`,
+      values: [item.customerCells],
+    });
+  }
+  for (const item of statusUpdates) {
+    data.push({
+      range: `${sheetTitle}!${KUMVURA_STATUS_COLUMN}${item.row1Based}`,
+      values: [[item.status]],
+    });
+  }
+  if (data.length === 0) return;
   const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values:batchUpdate`;
   const response = await fetch(url, {
     method: "POST",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      valueInputOption: "USER_ENTERED",
-      data: updates.map((item) => ({
-        range: `${sheetTitle}!${KUMVURA_STATUS_COLUMN}${item.row1Based}`,
-        values: [[item.status]],
-      })),
-    }),
+    body: JSON.stringify({ valueInputOption: "USER_ENTERED", data }),
   });
   if (!response.ok) {
     throw new Error(`Sheets batch write failed (${spreadsheetId}): ${await response.text()}`);
@@ -195,10 +221,15 @@ async function batchWriteStatusCells(
 
 export interface KumvuraSheetSyncResult {
   sourceByStand: Map<string, KumvuraSheetRow>;
+  /** Rows where mirror column K was updated from primary. */
+  mirrorStatusUpdates: number;
+  /** Rows where mirror columns B–G were updated from primary. */
+  mirrorCustomerUpdates: number;
+  /** @deprecated Use mirrorStatusUpdates + mirrorCustomerUpdates. */
   mirrorUpdates: number;
 }
 
-/** Read source inventory; push any column-K drift on the mirror back to match the source. */
+/** Read primary inventory; push B–G and column-K drift on the mirror to match primary. */
 export async function syncKumvuraInventorySheets(
   config: KumvuraInventorySheetConfig = resolveKumvuraInventorySheetConfig(),
 ): Promise<KumvuraSheetSyncResult> {
@@ -210,19 +241,36 @@ export async function syncKumvuraInventorySheets(
   const sourceByStand = parseKumvuraInventoryRows(sourceValues);
   const mirrorByStand = parseKumvuraInventoryRows(mirrorValues);
 
-  const mirrorUpdates: Array<{ row1Based: number; status: KumvuraSheetListingStatus }> = [];
+  const mirrorStatusUpdates: Array<{ row1Based: number; status: KumvuraSheetListingStatus }> = [];
+  const mirrorCustomerUpdates: Array<{ row1Based: number; customerCells: string[] }> = [];
   for (const [stand, sourceRow] of sourceByStand) {
-    const normalized = normalizeKumvuraSheetStatus(sourceRow.statusRaw);
-    if (!normalized) continue;
     const mirrorRow = mirrorByStand.get(stand);
     if (!mirrorRow) continue;
+
+    if (!customerCellsEqual(sourceRow.customerCells, mirrorRow.customerCells)) {
+      mirrorCustomerUpdates.push({ row1Based: mirrorRow.row1Based, customerCells: [...sourceRow.customerCells] });
+    }
+
+    const normalized = normalizeKumvuraSheetStatus(sourceRow.statusRaw);
+    if (!normalized) continue;
     if (normalizeKumvuraSheetStatus(mirrorRow.statusRaw) !== normalized) {
-      mirrorUpdates.push({ row1Based: mirrorRow.row1Based, status: normalized });
+      mirrorStatusUpdates.push({ row1Based: mirrorRow.row1Based, status: normalized });
     }
   }
 
-  await batchWriteStatusCells(accessToken, config.mirrorSpreadsheetId, config.mirrorSheetTitle, mirrorUpdates);
-  return { sourceByStand, mirrorUpdates: mirrorUpdates.length };
+  await batchWriteMirrorCells(
+    accessToken,
+    config.mirrorSpreadsheetId,
+    config.mirrorSheetTitle,
+    mirrorStatusUpdates,
+    mirrorCustomerUpdates,
+  );
+  return {
+    sourceByStand,
+    mirrorStatusUpdates: mirrorStatusUpdates.length,
+    mirrorCustomerUpdates: mirrorCustomerUpdates.length,
+    mirrorUpdates: mirrorStatusUpdates.length + mirrorCustomerUpdates.length,
+  };
 }
 
 /** After payment: B–G purchaser data, Sold on primary K, then mirror B–G and K. */

@@ -1,4 +1,4 @@
-// Pull Kumvura source inventory (column K) and mirror to the public sheet + stand_inventory.
+// Pull Kumvura primary inventory (B–G, K) and mirror to the public sheet + stand_inventory.
 // Invoke on a schedule or from a Google Apps Script onEdit on the source workbook.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
@@ -60,6 +60,8 @@ serve(async (req) => {
       JSON.stringify({
         ok: true,
         mirrorUpdates: sync.mirrorUpdates,
+        mirrorStatusUpdates: sync.mirrorStatusUpdates,
+        mirrorCustomerUpdates: sync.mirrorCustomerUpdates,
         standsOnSheet: sync.sourceByStand.size,
         campaignAvailable,
         dbUpdates,

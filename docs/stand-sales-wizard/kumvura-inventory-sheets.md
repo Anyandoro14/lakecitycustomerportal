@@ -3,7 +3,7 @@
 ## Source of truth
 
 **Primary workbook (manual overrides only here):**  
-[Inventory spreadsheet](https://docs.google.com/spreadsheets/d/1b_ZLUR1WXjQfyhnNBc7oYSspiEJOOd9aKwuhzYR42u0/edit) — tab `Inventory`, column **K** (`Status`): `Available` or `Sold`.
+[Inventory spreadsheet](https://docs.google.com/spreadsheets/d/1b_ZLUR1WXjQfyhnNBc7oYSspiEJOOd9aKwuhzYR42u0/edit) — tab `Inventory`, columns **B–G** (purchaser) and **K** (`Status`: `Available` or `Sold`).
 
 **Mirror workbook (system-maintained):**  
 [Public mirror](https://docs.google.com/spreadsheets/d/1toYZvqU9OSP5GZpHBFnnqaPdruH2mL3wxhwC9XW6FeM/edit) — tab `Sheet1`, column **K** — updated automatically from the primary sheet. Do not edit availability on the mirror.
@@ -29,7 +29,7 @@
 |--------|---------------|--------------|-----|
 | Wizard **offer submitted** | **B–G** from offer + contact | — | — |
 | **Payment confirmed** | **B–G** (refreshed) + **K** `Sold` | **B–G** + **K** `Sold` | Next `list-stands` |
-| Staff edits primary **K** only | (edited) | K synced via **Apps Script webhook** (seconds) or next `list-stands` | Next poll / `list-stands` |
+| Staff edits primary **B–G** or **K** | (edited) | B–G + K synced via **Apps Script webhook** (seconds) or next `list-stands` | Next poll / `list-stands` |
 
 Purchaser mapping uses person 1 on the offer (ID, name) plus application email and phone. Payment runs after `apply_stand_sales_payment` returns `applied`.
 
@@ -51,6 +51,6 @@ Purchaser mapping uses person 1 on the offer (ID, name) plus application email a
 
 1. Set `KUMVURA_SHEET_SYNC_SECRET` in Lovable Cloud secrets (and redeploy `sync-kumvura-inventory-sheet`).
 2. On the **primary** spreadsheet only: Extensions → Apps Script → paste [`kumvura-inventory-on-edit.gs`](./kumvura-inventory-on-edit.gs) and set script properties `KUMVURA_SYNC_URL` + `KUMVURA_SYNC_SECRET`.
-3. Edit **Status** in column **K** on tab **Inventory** — webhook runs within a second; mirror **K** and DB update; open `/stands` picks it up on the next **5s** poll.
+3. Edit **B–G** or **Status (K)** on tab **Inventory** — webhook runs within a second; mirror **B–G** and **K** and DB update; open `/stands` picks up **K** on the next **5s** poll.
 
 Cron (every 1–5 minutes) is optional backup if Apps Script is unavailable.

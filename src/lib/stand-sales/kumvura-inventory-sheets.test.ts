@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  customerCellsEqual,
+  customerCellsFromSheetLine,
   isKumvuraSheetAvailable,
   normalizeKumvuraSheetStatus,
   parseKumvuraInventoryRows,
@@ -17,6 +19,15 @@ describe("Kumvura inventory Google Sheet parsing", () => {
     expect(isKumvuraSheetAvailable(rows.get("3087")?.statusRaw)).toBe(true);
     expect(normalizeKumvuraSheetStatus(rows.get("3099")?.statusRaw)).toBe("Sold");
     expect(rows.get("3087")?.row1Based).toBe(3);
+  });
+
+  it("parses purchaser columns B–G for mirror sync", () => {
+    const line = ["3567", "Smoke", "BG Test", "AB123456", "263771234567", "a@b.test", "1 Lane", "M", "Residential", "1200", "Available"];
+    expect(customerCellsFromSheetLine(line)).toEqual(["Smoke", "BG Test", "AB123456", "263771234567", "a@b.test", "1 Lane"]);
+    const rows = parseKumvuraInventoryRows([line]);
+    expect(rows.get("3567")?.customerCells[0]).toBe("Smoke");
+    expect(customerCellsEqual(rows.get("3567")!.customerCells, customerCellsFromSheetLine(line))).toBe(true);
+    expect(customerCellsEqual(customerCellsFromSheetLine(line), ["", "", "", "", "", ""])).toBe(false);
   });
 
   it("uses sheet availability when decorateStands receives sheetAvailable", () => {
