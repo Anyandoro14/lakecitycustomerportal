@@ -1,5 +1,12 @@
 // Supabase adapter for the stand-sales store. Service role only.
 
+import {
+  isKumvuraSheetAvailable,
+  markKumvuraStandSoldInSheets,
+  normalizeKumvuraSheetStatus,
+  syncKumvuraInventorySheets,
+  type KumvuraSheetRow,
+} from "./kumvura-inventory-sheets.ts";
 import { decorateStands, staffRowFromAttempt, type PaymentAttempt, type SalesApplication, type SalesStore } from "./stand-sales-service.ts";
 import type { ApplyPaymentInput, ApplyStatus } from "./iveri.ts";
 
@@ -89,9 +96,47 @@ async function must(result: { data: unknown; error: { message?: string } | null 
   return result.data;
 }
 
+async function mirrorSheetRowsToInventory(
+  db: Db,
+  tenantId: string,
+  sourceByStand: Map<string, KumvuraSheetRow>,
+): Promise<void> {
+  for (const row of sourceByStand.values()) {
+    const normalized = normalizeKumvuraSheetStatus(row.statusRaw);
+    if (!normalized) continue;
+    const patch: Record<string, unknown> = {
+      status: normalized === "Available" ? "available" : "sold",
+      wizard_sale_status: normalized === "Available" ? "available" : "paid",
+      updated_at: new Date().toISOString(),
+    };
+    if (row.areaSqm != null && row.areaSqm > 0) patch.area_sqm = row.areaSqm;
+    await must(
+      await db
+        .from("stand_inventory")
+        .update(patch)
+        .eq("tenant_id", tenantId)
+        .eq("stand_number", row.standNumber)
+        .eq("campaign_stand", true),
+      `sheet inventory ${row.standNumber}`,
+    );
+  }
+}
+
 export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
   return {
     async listStands() {
+      let sourceByStand: Map<string, KumvuraSheetRow> | null = null;
+      try {
+        const sync = await syncKumvuraInventorySheets();
+        sourceByStand = sync.sourceByStand;
+        await mirrorSheetRowsToInventory(db, tenantId, sourceByStand);
+      } catch (error) {
+        console.error(
+          "[stand-sales] Kumvura inventory sheet sync failed",
+          error instanceof Error ? error.message : "unknown",
+        );
+      }
+
       const stands = await must(
         await db.from("stand_inventory").select("id, stand_number, phase, land_use, area_sqm, status, wizard_sale_status").eq("tenant_id", tenantId).eq("campaign_stand", true),
         "list stands",
@@ -102,15 +147,24 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
       );
       const paidSet = new Set(asRows(paid).map((row) => String(row.stand_number)));
       return decorateStands(
-        asRows(stands).map((row) => ({
-          standNumber: String(row.stand_number),
-          phase: row.phase ? String(row.phase) : null,
-          landUse: row.land_use ? String(row.land_use) : null,
-          sizeSqm: row.area_sqm == null ? null : Number(row.area_sqm),
-          status: row.status ? String(row.status) : null,
-          wizardSaleStatus: row.wizard_sale_status ? String(row.wizard_sale_status) : null,
-          paid: paidSet.has(String(row.stand_number)),
-        })),
+        asRows(stands).map((row) => {
+          const standNumber = String(row.stand_number);
+          const sheetRow = sourceByStand?.get(standNumber) ?? null;
+          return {
+            standNumber,
+            phase: row.phase ? String(row.phase) : null,
+            landUse: row.land_use ? String(row.land_use) : null,
+            sizeSqm: row.area_sqm == null ? null : Number(row.area_sqm),
+            status: row.status ? String(row.status) : null,
+            wizardSaleStatus: row.wizard_sale_status ? String(row.wizard_sale_status) : null,
+            paid: paidSet.has(standNumber),
+            sheetAvailable: sourceByStand
+              ? sheetRow
+                ? isKumvuraSheetAvailable(sheetRow.statusRaw)
+                : false
+              : null,
+          };
+        }),
       );
     },
     async standByNumber(standNumber) {
@@ -227,7 +281,18 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
         console.error("[stand-sales] apply failed", error.message ?? "unknown");
         throw new Error("Something went wrong. Please try again.");
       }
-      return String(data) as ApplyStatus;
+      const outcome = String(data) as ApplyStatus;
+      if (outcome === "applied") {
+        try {
+          await markKumvuraStandSoldInSheets(input.standNumber);
+        } catch (sheetError) {
+          console.error(
+            "[stand-sales] Kumvura sheet Sold update failed after payment",
+            sheetError instanceof Error ? sheetError.message : "unknown",
+          );
+        }
+      }
+      return outcome;
     },
     async queueEmail(applicationId, template, to, subject, html) {
       await must(

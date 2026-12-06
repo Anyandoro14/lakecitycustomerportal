@@ -413,7 +413,19 @@ export async function queueForStaff(store: SalesStore, staffUserId: string) {
   return store.listStaffQueue(Date.now());
 }
 
-export function decorateStands(rows: Array<{ standNumber: string; phase: string | null; landUse: string | null; sizeSqm: number | null; status: string | null; wizardSaleStatus: string | null; paid: boolean }>): StandListing[] {
+export function decorateStands(
+  rows: Array<{
+    standNumber: string;
+    phase: string | null;
+    landUse: string | null;
+    sizeSqm: number | null;
+    status: string | null;
+    wizardSaleStatus: string | null;
+    paid: boolean;
+    /** When set, Kumvura Google Sheet column K (source workbook) is authoritative for availability. */
+    sheetAvailable?: boolean | null;
+  }>,
+): StandListing[] {
   const prices = rows.filter((r) => r.sizeSqm && r.sizeSqm > 0).map((r) => standPriceCents(r.sizeSqm!));
   const bands = priceBands(prices);
   return rows.map((row) => {
@@ -421,6 +433,7 @@ export function decorateStands(rows: Array<{ standNumber: string; phase: string 
     const official = (row.status ?? "").trim().toLowerCase();
     const marketable = official === "available";
     const wizardFree = !row.wizardSaleStatus || row.wizardSaleStatus === "available";
+    const sheetDriven = row.sheetAvailable === true || row.sheetAvailable === false;
     return {
       standNumber: row.standNumber,
       phase: row.phase,
@@ -428,7 +441,7 @@ export function decorateStands(rows: Array<{ standNumber: string; phase: string 
       sizeSqm: row.sizeSqm,
       priceCents,
       band: priceCents !== null && bands ? bandOf(priceCents, bands) : null,
-      available: marketable && wizardFree && !row.paid,
+      available: sheetDriven ? row.sheetAvailable === true : marketable && wizardFree && !row.paid,
       status: row.status,
     };
   });
