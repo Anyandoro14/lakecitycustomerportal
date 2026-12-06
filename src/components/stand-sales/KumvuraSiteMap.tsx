@@ -1,3 +1,4 @@
+import { KumvuraHowToVideo } from "./KumvuraHowToVideo";
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -112,6 +113,7 @@ export function KumvuraSiteMap({
         {titleTail && <> <span className="text-[var(--lc-gold-top)]">{titleTail}</span></>}
       </h1>
       <div className="mt-4 h-0.5 w-24 bg-[var(--lc-gold)]" aria-hidden="true" />
+      <KumvuraHowToVideo />
       <div className="lc-glass lc-fade-up lc-stagger-1 mt-8 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="font-display text-xl sm:text-2xl">Select an available stand</h2>
