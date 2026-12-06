@@ -112,6 +112,40 @@ export function KumvuraSiteMap({
         {titleTail && <> <span className="text-[var(--lc-gold-top)]">{titleTail}</span></>}
       </h1>
       <div className="mt-4 h-0.5 w-24 bg-[var(--lc-gold)]" aria-hidden="true" />
+      <section
+        className="lc-glass lc-fade-up lc-stagger-1 mt-8 p-4 sm:p-6"
+        aria-labelledby="kumvura-how-to-heading"
+        data-testid="kumvura-how-to-video"
+      >
+        <h2 id="kumvura-how-to-heading" className="font-display text-xl sm:text-2xl text-[var(--lc-cream)]">
+          How to purchase a stand
+        </h2>
+        <p className="mt-2 max-w-3xl text-sm text-[var(--lc-soft)]">
+          Training video — map, quote, your details, digital offer, pay on LakeCity, and paying through Zikimall.
+        </p>
+        <video
+          className="mt-4 w-full max-w-4xl rounded-xl border border-[rgba(221,162,60,0.35)] bg-black/40"
+          controls
+          playsInline
+          preload="metadata"
+          poster="/og-kumvura-estate-promo.jpg"
+        >
+          <source src="/videos/kumvura-estate-stand-purchase-how-to.mp4" type="video/mp4" />
+          <track kind="captions" />
+        </video>
+        <ol className="mt-4 list-decimal space-y-1 pl-5 text-sm text-[var(--lc-soft)]">
+          <li>Open {` `}
+            <a className="text-[var(--lc-gold-top)] underline underline-offset-2" href="https://lakecity.standledger.io/stands/">
+              lakecity.standledger.io/stands
+            </a>
+            {` `}and select a green stand
+          </li>
+          <li>Review the quote and start your offer</li>
+          <li>Enter your contact details</li>
+          <li>Complete the digital offer and ID upload</li>
+          <li>Pay on LakeCity, or use Zikimall (All Payments → Warwickshire)</li>
+        </ol>
+      </section>
       <div className="lc-glass lc-fade-up lc-stagger-1 mt-8 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="font-display text-xl sm:text-2xl">Select an available stand</h2>
