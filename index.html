@@ -49,6 +49,43 @@
     <!-- Microsoft Tiles -->
     <meta name="msapplication-TileColor" content="#0d3d32" />
     <meta name="msapplication-TileImage" content="/icons/icon-144x144.png" />
+
+    <!-- Kumvura promo sharing tags for the map and four-digit stand pages only. -->
+    <script>
+      (function () {
+        var path = location.pathname.replace(/\/+$/, "") || "/";
+        var isMap = path === "/stands";
+        var stand = /^\/stands\/(\d{4})$/.exec(path);
+        if (!isMap && !stand) return;
+
+        var origin = "https://lakecity.standledger.io";
+        var canonical = isMap ? "/stands/" : "/stands/" + stand[1];
+        var title = "Kumvura Estate Promo – Select Your Stand | LakeCity";
+        var description = "Kumvura Estate Promo by LakeCity. Browse available stands, pick yours and reserve it online.";
+        var image = origin + "/og-kumvura-estate-promo.jpg";
+        var url = origin + canonical;
+
+        function set(selector, content, attribute) {
+          var element = document.head.querySelector(selector);
+          if (element) element.setAttribute(attribute || "content", content);
+        }
+
+        document.title = title;
+        set('meta[name="title"]', title);
+        set('meta[name="description"]', description);
+        set('link[rel="canonical"]', url, "href");
+        set('meta[property="og:url"]', url);
+        set('meta[property="og:title"]', title);
+        set('meta[property="og:description"]', description);
+        set('meta[property="og:site_name"]', "LakeCity");
+        set('meta[property="og:image"]', image);
+        set('meta[property="og:image:type"]', "image/jpeg");
+        set('meta[name="twitter:url"]', url);
+        set('meta[name="twitter:title"]', title);
+        set('meta[name="twitter:description"]', description);
+        set('meta[name="twitter:image"]', image);
+      })();
+    </script>
   </head>
 
   <body>
