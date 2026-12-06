@@ -1,4 +1,5 @@
 # Current tasks
-- [x] Replace Paynow customer payment controls on /pay with ZikiMall and supplied payment methods.
-- [x] Update the published ZikiMall and email login codes article.
-- [x] Verify the portal and request publication of the changes.
+- [x] Build the public StandLedger Land Developer Tools funnel and both route aliases.
+- [x] Add the supplied estate and product imagery with responsive, accessible presentation.
+- [x] Verify SEO, WhatsApp demo links, no-pricing copy, and mobile/desktop rendering.
+- [ ] Confirm `/landdevelopertools` in the preview and publish production.

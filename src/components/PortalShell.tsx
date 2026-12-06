@@ -1,12 +1,17 @@
 import type { ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import PortalFooter from "@/components/PortalFooter";
 
 /** App chrome: page content + global footer (login, OTP, and signed-in). */
 export function PortalShell({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  const normalizedPath = pathname.replace(/\/+$/, "") || "/";
+  const isStandaloneMarketingPage = normalizedPath === "/landdevelopertools" || normalizedPath === "/land-developer-tools";
+
   return (
     <div className="flex min-h-screen flex-col">
       <div className="flex-1">{children}</div>
-      <PortalFooter />
+      {!isStandaloneMarketingPage ? <PortalFooter /> : null}
     </div>
   );
 }
