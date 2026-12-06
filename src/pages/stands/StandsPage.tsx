@@ -1,25 +1,49 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { KumvuraSiteMap } from "@/components/stand-sales/KumvuraSiteMap";
 import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { standSalesApi, type StandCard } from "@/lib/stand-sales/api";
+
+const INVENTORY_POLL_MS = 30_000;
 
 export default function StandsPage() {
   const [stands, setStands] = useState<StandCard[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  function load() {
-    setError(null);
-    setStands(null);
+  const load = useCallback((options?: { silent?: boolean }) => {
+    const silent = options?.silent === true;
+    if (!silent) {
+      setError(null);
+      setStands(null);
+    }
     standSalesApi
       .listStands()
-      .then((res) => setStands(res.stands))
-      .catch((err) => setError(err instanceof Error ? err.message : "Could not load the stands."));
-  }
-  useEffect(load, []);
+      .then((res) => {
+        setStands(res.stands);
+        setError(null);
+      })
+      .catch((err) => {
+        if (!silent) {
+          setError(err instanceof Error ? err.message : "Could not load the stands.");
+        }
+      });
+  }, []);
+
+  useEffect(() => {
+    load();
+    const timer = window.setInterval(() => load({ silent: true }), INVENTORY_POLL_MS);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") load({ silent: true });
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [load]);
 
   return (
     <WizardFrame step={0} backdrop={WIZARD_BACKDROPS.stands}>
-      <KumvuraSiteMap inventory={stands} inventoryError={error} onRetry={load} />
+      <KumvuraSiteMap inventory={stands} inventoryError={error} onRetry={() => load()} />
     </WizardFrame>
   );
 }

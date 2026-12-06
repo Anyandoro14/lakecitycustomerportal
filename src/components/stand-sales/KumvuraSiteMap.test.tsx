@@ -37,6 +37,20 @@ describe("Kumvura site map", () => {
     expect(screen.queryByText(/^Section [KMQ]$/)).toBeNull();
   });
 
+  it("shows the available count from inventory, not the static map total", () => {
+    renderMap([
+      { standNumber: "3033", available: true, sizeSqm: 200 },
+      { standNumber: "3034", available: false, sizeSqm: 200 },
+    ]);
+    expect(screen.getByTestId("kumvura-available-badge")).toHaveTextContent("1 stand available");
+    expect(screen.getByTestId("kumvura-available-badge")).not.toHaveTextContent("41");
+  });
+
+  it("shows an ellipsis on the badge while inventory is loading", () => {
+    renderMap(null);
+    expect(screen.getByTestId("kumvura-available-badge")).toHaveTextContent("… stands available");
+  });
+
   it("shows the campaign amounts and a path into the existing offer", () => {
     renderMap([openStand]);
     fireEvent.click(screen.getByTestId("plot-3033"));
