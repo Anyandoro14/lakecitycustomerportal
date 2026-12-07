@@ -94,6 +94,14 @@ export function KumvuraSiteMap({
   }, []);
   const pxPerUnit = renderedWidth / VIEW_W;
   const availableCount = countInventoryAvailable(inventory);
+  const availabilityText = availableCount === null
+    ? "Checking availability"
+    : availableCount === 0
+      ? "Fully allocated"
+      : availableCount === 1
+        ? "Final stand"
+        : "stands remaining";
+  const availabilityAccessibleText = `Kumvura estate · ${availableCount !== null && availableCount >= 2 ? `${availableCount} ` : ""}${availabilityText}`;
   const legend = [
     { status: "available", label: "Available", ...MAP_PAINT.available },
     { status: "not_available", label: "Not available", ...MAP_PAINT.not_available },
@@ -103,10 +111,21 @@ export function KumvuraSiteMap({
   return (
     <section className="lc-fade-up" data-testid="kumvura-site-map">
       <span
-        className="inline-flex rounded-full border border-[rgba(221,162,60,0.55)] bg-[rgba(7,38,28,0.4)] px-3 py-1 text-xs text-[var(--lc-gold-top)]"
+        className="lc-availability-label"
         data-testid="kumvura-available-badge"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        aria-label={availabilityAccessibleText}
       >
-        Kumvura estate · {availableCount ?? "…"} {availableCount === 1 ? "stand" : "stands"} available
+        <span className="lc-availability-label__estate">Kumvura estate</span>
+        <span className="lc-availability-label__separator" aria-hidden="true">·</span>
+        <span className="lc-availability-label__status">
+          {availableCount !== null && availableCount >= 2 && (
+            <span className="lc-availability-label__count">{availableCount}</span>
+          )}
+          <span>{availabilityText}</span>
+        </span>
       </span>
       <h1 className="mt-4 max-w-3xl font-display text-4xl leading-[1.08] text-[var(--lc-cream)] sm:text-6xl">
         {titleLead}

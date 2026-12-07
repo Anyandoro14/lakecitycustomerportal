@@ -56,7 +56,7 @@ describe("stands landing", () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(screen.getByTestId("kumvura-available-badge")).toHaveTextContent("1 stand available");
+    expect(screen.getByTestId("kumvura-available-badge")).toHaveTextContent(/Kumvura estate\s*·\s*Final stand/i);
     expect(listStands).toHaveBeenCalledTimes(1);
 
     await act(async () => {
@@ -65,6 +65,6 @@ describe("stands landing", () => {
     });
 
     expect(listStands).toHaveBeenCalledTimes(2);
-    expect(screen.getByTestId("kumvura-available-badge")).toHaveTextContent("0 stands available");
+    expect(screen.getByTestId("kumvura-available-badge")).toHaveTextContent(/Kumvura estate\s*·\s*Fully allocated/i);
   });
 });

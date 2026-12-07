@@ -42,13 +42,25 @@ describe("Kumvura site map", () => {
       { standNumber: "3033", available: true, sizeSqm: 200 },
       { standNumber: "3034", available: false, sizeSqm: 200 },
     ]);
-    expect(screen.getByTestId("kumvura-available-badge")).toHaveTextContent("1 stand available");
+    expect(screen.getByTestId("kumvura-available-badge")).toHaveTextContent(/Kumvura estate\s*·\s*Final stand/i);
     expect(screen.getByTestId("kumvura-available-badge")).not.toHaveTextContent("41");
   });
 
-  it("shows an ellipsis on the badge while inventory is loading", () => {
+  it("checks availability while inventory is loading", () => {
     renderMap(null);
-    expect(screen.getByTestId("kumvura-available-badge")).toHaveTextContent("… stands available");
+    expect(screen.getByTestId("kumvura-available-badge")).toHaveTextContent(/Kumvura estate\s*·\s*Checking availability/i);
+  });
+
+  it("shows the live count and stands remaining for multiple available stands", () => {
+    renderMap([
+      openStand,
+      { standNumber: "3034", available: true, sizeSqm: 200 },
+      { standNumber: "3087", available: true, sizeSqm: 2514 },
+    ]);
+    const badge = screen.getByTestId("kumvura-available-badge");
+    expect(badge).toHaveTextContent(/Kumvura estate\s*·\s*3\s*stands remaining/i);
+    expect(badge).toHaveAttribute("aria-live", "polite");
+    expect(badge).toHaveAttribute("aria-atomic", "true");
   });
 
   it("starts an offer for stand 3087 when inventory lists it available", () => {
