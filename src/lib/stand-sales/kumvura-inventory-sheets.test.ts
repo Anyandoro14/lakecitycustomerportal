@@ -45,4 +45,31 @@ describe("Kumvura inventory Google Sheet parsing", () => {
     ]);
     expect(listed[0]?.available).toBe(false);
   });
+
+  it("keeps a stand available after an unpaid offer — only sheet Sold (or paid) holds inventory", () => {
+    const listed = decorateStands([
+      {
+        standNumber: "3033",
+        phase: "A",
+        landUse: "Residential",
+        sizeSqm: 200,
+        status: "available",
+        wizardSaleStatus: "available",
+        paid: false,
+        sheetAvailable: true,
+      },
+      {
+        standNumber: "3034",
+        phase: "A",
+        landUse: "Residential",
+        sizeSqm: 200,
+        status: "sold",
+        wizardSaleStatus: "paid",
+        paid: true,
+        sheetAvailable: false,
+      },
+    ]);
+    expect(listed[0]?.available).toBe(true);
+    expect(listed[1]?.available).toBe(false);
+  });
 });

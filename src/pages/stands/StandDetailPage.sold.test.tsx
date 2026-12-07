@@ -34,7 +34,7 @@ describe("Sold wizard resume", () => {
     expect(api.resumeSold).toHaveBeenCalledWith({ standNumber: "3033", firstName: "Tariro", surname: "Moyo", idNumber: "TEST-ID", address: "1 Lake Road", email: "tariro@example.test", phone: "+263771234567" });
     await new Promise((resolve) => setTimeout(resolve, 1000));
     for (const action of [api.start, api.get, api.saveDraft, api.submitOffer, api.startPayment, api.createPortalLogin]) expect(action).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Print" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Print & sign agreement/i })).toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Type your full name to sign")).not.toBeInTheDocument();
   });

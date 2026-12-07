@@ -15,6 +15,10 @@ export const ZIKIMALL_SETTLEMENT_LAST4 = "0018";
 export const ZIKIMALL_SETTLEMENT_LINE =
   "Powered by CBZ. Funds settle to the Warwickshire Pvt Ltd account ending 0018.";
 
+/** Inventory stays open until Accounts marks Sold after confirmed payment (often 1–2 days). */
+export const ZIKIMALL_CONFIRMATION_NOTE =
+  "Confirmation can take a day or two. This stand stays available to other buyers until LakeCity marks it Sold on inventory after your payment is confirmed.";
+
 /**
  * Biller steps adapted from the pre-iVeri wizard and the signed-in Make Payment page.
  * The stand number is the ZikiMall account number.

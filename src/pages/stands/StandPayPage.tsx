@@ -5,7 +5,7 @@ import { PaymentPanel } from "@/components/stand-sales/PaymentPanel";
 import { PreviewBanner } from "@/components/stand-sales/PreviewBanner";
 import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { StandSalesApiError, standSalesApi, type ApplicationView, type PaymentView } from "@/lib/stand-sales/api";
-import { readStandSession } from "@/lib/stand-sales/session";
+import { adoptStandSessionFromSearch, readStandSession } from "@/lib/stand-sales/session";
 import { clearWizardDraft } from "@/lib/stand-sales/wizard-draft";
 import { wizardPreviewActive } from "@/lib/stand-sales/wizard-preview";
 
@@ -31,7 +31,7 @@ export default function StandPayPage() {
   const [search] = useSearchParams();
   const preview = wizardPreviewActive({ host: window.location.hostname, search: search.toString(), flag: import.meta.env.VITE_WIZARD_PREVIEW });
   const navigate = useNavigate();
-  const session = readStandSession();
+  const [session, setSession] = useState(() => readStandSession());
   const [application, setApplication] = useState<ApplicationView | null>(null);
   const [result, setResult] = useState<PaymentView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -39,22 +39,38 @@ export default function StandPayPage() {
   const [simulationAllowed, setSimulationAllowed] = useState(false);
   const [reference, setReference] = useState<string | null>(null);
   const [loading, setLoading] = useState(!preview);
+  const [purchase, setPurchase] = useState<"open" | "sold">("open");
 
   useEffect(() => {
     if (preview) return;
-    const current = readStandSession();
+    const adopted = adoptStandSessionFromSearch(standNumber, search.toString());
+    const current = adopted ?? readStandSession();
+    setSession(current);
     if (!current || current.standNumber !== standNumber) {
       setLoading(false);
       return;
     }
-    standSalesApi.get(current.applicationId, current.accessToken).then((res) => {
+    let cancelled = false;
+    Promise.all([
+      standSalesApi.get(current.applicationId, current.accessToken),
+      standSalesApi.listStands().catch(() => null),
+    ]).then(([res, listed]) => {
+      if (cancelled) return;
       setApplication(res.application);
+      const row = listed?.stands.find((item) => item.standNumber === standNumber);
+      const sold = row?.status?.trim().toLowerCase() === "sold" || row?.available === false;
+      if (sold && res.application.stage !== "paid") setPurchase("sold");
       if (res.application.stage === "paid") {
         clearWizardDraft(standNumber);
         standSalesApi.saveDraft(current.applicationId, current.accessToken, {}).catch(() => undefined);
       }
-    }).catch((err) => setError(err instanceof Error ? err.message : "Could not load the application.")).finally(() => setLoading(false));
-  }, [standNumber, preview]);
+    }).catch((err) => {
+      if (!cancelled) setError(err instanceof Error ? err.message : "Could not load the application.");
+    }).finally(() => {
+      if (!cancelled) setLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [standNumber, preview, search]);
 
   function show(view: PaymentView) {
     setResult(view);
@@ -78,6 +94,7 @@ export default function StandPayPage() {
       if (started.action && started.fields) postToGateway(started.action, started.fields);
     } catch (err) {
       const apiError = err as StandSalesApiError;
+      if (apiError.code === "stand_unavailable") setPurchase("sold");
       if (apiError.outcome) setResult(apiError.outcome);
       setError(err instanceof Error ? err.message : "We couldn't start the payment.");
     } finally {
@@ -128,7 +145,7 @@ export default function StandPayPage() {
   if (!session || session.standNumber !== standNumber) {
     return (
       <WizardFrame step={2} backdrop={WIZARD_BACKDROPS.pay}>
-        <p className="text-[var(--lc-soft)]">Start from the stand page so we can match this payment to your offer.</p>
+        <p className="text-[var(--lc-soft)]">Start from the stand page so we can match this payment to your offer. You can return later from the same browser — your offer is saved for multi-day payment confirmation.</p>
         <ButtonLink standNumber={standNumber} />
       </WizardFrame>
     );
@@ -136,15 +153,18 @@ export default function StandPayPage() {
 
   return (
     <WizardFrame step={2} backdrop={WIZARD_BACKDROPS.pay}>
-      {application?.stage !== "paid" && <p className="mb-4"><Link className="text-sm text-[var(--lc-soft)] underline" to={`/stands/${standNumber}`}>Back</Link></p>}
-      <p className="mb-4 text-sm text-[var(--lc-soft)]" data-testid="stand-sale-refund">
-        Payments made towards a stand (deposit, legal fee, instalments) are not refundable, unless the agreement of sale is cancelled, in which case the terms of the cancelled agreement apply. Warwickshire PVT Ltd.
-      </p>
+      {application?.stage !== "paid" && purchase !== "sold" && <p className="mb-4"><Link className="text-sm text-[var(--lc-soft)] underline" to={`/stands/${standNumber}`}>Back</Link></p>}
+      {application?.stage !== "paid" && purchase !== "sold" && (
+        <p className="mb-4 text-sm text-[var(--lc-soft)]" data-testid="stand-sale-refund">
+          Payments made towards a stand (deposit, legal fee, instalments) are not refundable, unless the agreement of sale is cancelled, in which case the terms of the cancelled agreement apply. Warwickshire PVT Ltd.
+        </p>
+      )}
       {loading ? <Loader2 className="h-6 w-6 animate-spin text-[var(--lc-gold-top)]" aria-label="Loading payment" /> : (
         <PaymentPanel
           standNumber={standNumber}
           amountCents={DUE}
           paid={application?.stage === "paid"}
+          purchase={purchase}
           paymentReference={application?.paymentReference}
           result={result}
           error={error}

@@ -7,7 +7,7 @@ import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFr
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { standSalesApi, type ApplicationView, type PaymentView } from "@/lib/stand-sales/api";
 import { formatMoney } from "@/lib/stand-sales/money";
-import { readStandSession } from "@/lib/stand-sales/session";
+import { adoptStandSessionFromSearch, readStandSession } from "@/lib/stand-sales/session";
 import { clearWizardDraft } from "@/lib/stand-sales/wizard-draft";
 import { wizardPreviewActive, wizardPreviewHostAllowed } from "@/lib/stand-sales/wizard-preview";
 import { sectionTitle } from "@/lib/stand-sales/kumvura-map";
@@ -16,14 +16,16 @@ export default function StandWelcomePage() {
   const { standNumber = "" } = useParams();
   const [search] = useSearchParams();
   const preview = wizardPreviewActive({ host: window.location.hostname, search: search.toString(), flag: import.meta.env.VITE_WIZARD_PREVIEW });
-  const session = readStandSession();
+  const [session, setSession] = useState(() => readStandSession());
   const [application, setApplication] = useState<ApplicationView | null>(null);
   const [secondCharge, setSecondCharge] = useState<PaymentView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (preview) return;
-    const current = readStandSession();
+    const adopted = adoptStandSessionFromSearch(standNumber, search.toString());
+    const current = adopted ?? readStandSession();
+    setSession(current);
     if (!current || current.standNumber !== standNumber) return;
     standSalesApi.get(current.applicationId, current.accessToken).then(async (res) => {
       setApplication(res.application);
@@ -34,7 +36,7 @@ export default function StandWelcomePage() {
         if (checked?.result === "second_charge") setSecondCharge(checked);
       }
     }).catch((err) => setError(err instanceof Error ? err.message : "Could not load your payment."));
-  }, [standNumber, preview]);
+  }, [standNumber, preview, search]);
 
   const section = sectionTitle(standNumber);
   if (preview) {
@@ -43,8 +45,8 @@ export default function StandWelcomePage() {
       <WizardFrame step={3} backdrop={WIZARD_BACKDROPS.welcome}>
         <PreviewBanner />
         <section className="lc-glass lc-fade-up mx-auto max-w-2xl px-6 py-12 text-center sm:px-12" data-testid="welcome">
-          <p className="lc-eyebrow">Stand reserved</p>
-          <h1 className="mt-3 font-display text-4xl leading-tight sm:text-5xl">Welcome, Sample. Stand {standNumber} is reserved for you.</h1>
+          <p className="lc-eyebrow">Stand sold</p>
+          <h1 className="mt-3 font-display text-4xl leading-tight sm:text-5xl">Welcome, Sample. Stand {standNumber} is yours.</h1>
           <p className="mx-auto mt-4 max-w-xl text-[var(--lc-soft)]">Thank you for your sample payment. A thank-you email is queued for preview and is not sent from this build.</p>
           <dl className="mx-auto mt-8 max-w-md text-left text-sm">
             <div className="lc-row"><dt>Stand</dt><dd>{standNumber}</dd></div>
@@ -72,8 +74,8 @@ export default function StandWelcomePage() {
         <p>Your payment is not confirmed yet. <Link className="text-[var(--lc-cream)] underline decoration-[var(--lc-gold)] underline-offset-4" to={`/stands/${standNumber}/pay`}>Check payment status</Link>.{wizardPreviewHostAllowed(window.location.hostname, import.meta.env.VITE_WIZARD_PREVIEW) && (<> <Link className="text-[var(--lc-cream)] underline decoration-[var(--lc-gold)] underline-offset-4" to={`/stands/${standNumber}/welcome?preview=1`}>See a sample welcome page</Link>.</>)}</p>
       ) : (
         <section className="lc-glass lc-fade-up mx-auto max-w-2xl px-6 py-12 text-center sm:px-12" data-testid="welcome">
-          <p className="lc-eyebrow">Stand reserved</p>
-          <h1 className="mt-3 font-display text-4xl leading-tight sm:text-5xl">Welcome, {application.fullName.split(" ")[0]}. Stand {application.standNumber} is reserved for you.</h1>
+          <p className="lc-eyebrow">Stand sold</p>
+          <h1 className="mt-3 font-display text-4xl leading-tight sm:text-5xl">Welcome, {application.fullName.split(" ")[0]}. Stand {application.standNumber} is yours.</h1>
           <p className="mx-auto mt-4 max-w-xl text-[var(--lc-soft)]">Thank you for your payment of {formatMoney(application.paymentAmountCents)}. A thank-you email is queued for preview and is not sent from this build.</p>
           <dl className="mx-auto mt-8 max-w-md text-left text-sm">
             <div className="lc-row"><dt>Stand</dt><dd>{application.standNumber}</dd></div>

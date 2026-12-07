@@ -44,17 +44,24 @@ export function renderStandSalesEmail(input: {
   fullName: string;
   amountCents?: number;
   reference?: string;
+  /** Absolute URL back to the Pay step (survives multi-day ZikiMall confirmation). */
+  resumeUrl?: string;
 }): StandEmail {
   const stand = input.standNumber;
   const due = formatUsd(DUE_AT_START_USD * 100);
   if (input.template === "offer_completed") {
+    const resume = input.resumeUrl
+      ? `<p><a href="${escapeHtml(input.resumeUrl)}" style="color:${GREEN};">Return to your payment instructions</a> any time. Confirmation can take a day or two.</p>`
+      : `<p>Return to your payment page from the same browser any time. Confirmation can take a day or two.</p>`;
     return {
       template: input.template,
       to: input.to,
       subject: `Your LakeCity offer for stand ${stand}`,
       html: shell(
         "Offer received",
-        `<p>Hello ${escapeHtml(input.fullName)}, we have your offer for stand ${escapeHtml(stand)}. The stand price is ${VAT_NOTE}. ${due} is due now (down payment and legal fee) by card.</p>`,
+        `<p>Hello ${escapeHtml(input.fullName)}, we have your offer for stand ${escapeHtml(stand)}. The stand price is ${VAT_NOTE}. ${due} is due now (down payment and legal fee) via ZikiMall.</p>
+<p>The stand stays available to other buyers until LakeCity marks it <strong>Sold</strong> on inventory after your payment is confirmed.</p>
+${resume}`,
       ),
     };
   }
@@ -65,13 +72,13 @@ export function renderStandSalesEmail(input: {
       subject: `Payment received for stand ${stand}`,
       html: shell(
         "Thank you for your payment",
-        `<p>Hello ${escapeHtml(input.fullName)}, stand ${escapeHtml(stand)} is reserved for you.</p>
+        `<p>Hello ${escapeHtml(input.fullName)}, stand ${escapeHtml(stand)} is yours.</p>
 <table role="presentation" cellpadding="8" cellspacing="0" style="border:1px solid ${GOLD};border-collapse:collapse;">
 <tr style="background:${GREEN};color:#fff;"><th align="left">Item</th><th align="left">Detail</th></tr>
 <tr><td>Amount</td><td>${escapeHtml(formatUsd(input.amountCents ?? DUE_AT_START_USD * 100))}</td></tr>
 <tr><td>Reference</td><td>${escapeHtml(input.reference ?? "")}</td></tr>
 </table>
-<p>Your card payment was confirmed by the bank. LakeCity Accounts will not ask you to pay this amount again.</p>`,
+<p>Your payment was confirmed. LakeCity Accounts will not ask you to pay this amount again.</p>`,
       ),
     };
   }

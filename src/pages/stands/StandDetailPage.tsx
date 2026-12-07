@@ -42,6 +42,7 @@ export default function StandDetailPage() {
   const [resumeId, setResumeId] = useState("");
   const [resumeAddress, setResumeAddress] = useState("");
   const [agreementPurchaser, setAgreementPurchaser] = useState<AgreementPurchaser | null>(null);
+  const [offerReady, setOfferReady] = useState(false);
   const sold = stand?.status?.trim().toLowerCase() === "sold";
 
   useEffect(() => {
@@ -64,7 +65,14 @@ export default function StandDetailPage() {
     const session = readStandSession();
     if (!session || session.standNumber !== standNumber) return;
     standSalesApi.get(session.applicationId, session.accessToken).then((res) => {
-      if (res.application.stage === "paid") return;
+      if (res.application.stage === "paid") {
+        setOfferReady(false);
+        return;
+      }
+      if (res.application.stage === "offer" && res.application.offer) {
+        setOfferReady(true);
+        setStep("offer");
+      }
       const server = res.application.draft as Partial<WizardDraft> | null;
       if (!server?.savedAt) return;
       const local = readWizardDraft(standNumber);
@@ -214,13 +222,18 @@ export default function StandDetailPage() {
               <p className="lc-row !mt-0"><span>Legal fee</span><span className="font-semibold text-[var(--lc-cream)]">$500.00</span></p>
               <p className="lc-row !mt-0 items-baseline"><span className="text-[var(--lc-cream)]">Due now</span><span className="font-display text-2xl text-[var(--lc-gold-top)]">$2,250.00</span></p>
               </>}
-              {!stand.available && !sold && <p className="!text-[var(--lc-gold-top)]">This stand is reserved.</p>}
+              {!stand.available && !sold && (
+                <p className="!text-[var(--lc-gold-top)]" data-testid="stand-unavailable">This stand is not available.</p>
+              )}
+              {sold && (
+                <p className="!text-[var(--lc-gold-top)]" data-testid="stand-sold">This stand is sold. Enter the purchaser details recorded on inventory to open your Agreement of Sale.</p>
+              )}
             </CardContent>
           </Card>
           {(sold || (stand.available && step === "contact")) && (
             <form onSubmit={saveContact} className="lc-glass lc-fade-up lc-stagger-1 space-y-4 p-6 sm:p-8" data-testid="contact-form" autoComplete="off">
               <h2 className="font-display text-3xl">Your details</h2>
-              {savedHint && <p className="text-sm text-[var(--lc-soft)]">Saved</p>}
+              {savedHint && !sold && <p className="text-sm text-[var(--lc-soft)]">Saved — you can close this page and return later. The stand stays open until payment is confirmed as Sold.</p>}
               {sold ? <>
                 <TextField id="purchaserFirstName" label="First name" value={firstName} onChange={setFirstName} />
                 <TextField id="purchaserSurname" label="Surname" value={surname} onChange={setSurname} />
@@ -237,22 +250,32 @@ export default function StandDetailPage() {
             </form>
           )}
           {!sold && stand.available && step === "offer" && (
-            <OfferStepForm
-              value={offerValue}
-              saved={savedHint}
-              busy={busy}
-              formError={formError}
-              onChange={(next) => {
-                setPeopleCount(next.peopleCount);
-                setPeople(next.people);
-                setAddress(next.address);
-                setAccepted(next.accepted);
-                setSignature(next.signature);
-              }}
-              onBack={() => setStep("contact")}
-              onPickFile={(index, file) => void pickFile(index, file)}
-              onSubmit={() => void saveOffer()}
-            />
+            <>
+              {offerReady && (
+                <div className="lc-glass lc-fade-up space-y-3 p-6 sm:p-8" data-testid="continue-to-pay">
+                  <p className="text-sm text-[var(--lc-soft)]">Your offer is already saved. Payment confirmation can take a day or two — the stand stays available until it is marked Sold.</p>
+                  <Button asChild className="lc-btn-gold h-12 px-8">
+                    <Link to={`/stands/${standNumber}/pay`}>Continue to payment</Link>
+                  </Button>
+                </div>
+              )}
+              <OfferStepForm
+                value={offerValue}
+                saved={savedHint}
+                busy={busy}
+                formError={formError}
+                onChange={(next) => {
+                  setPeopleCount(next.peopleCount);
+                  setPeople(next.people);
+                  setAddress(next.address);
+                  setAccepted(next.accepted);
+                  setSignature(next.signature);
+                }}
+                onBack={() => setStep("contact")}
+                onPickFile={(index, file) => void pickFile(index, file)}
+                onSubmit={() => void saveOffer()}
+              />
+            </>
           )}
         </div>
       )}

@@ -436,7 +436,7 @@ export async function processIveriReturn(
     applied,
     reason: applied,
     ...needsCheckResult(
-      "Your payment was approved, but this stand could not be reserved for you (it may already be sold). LakeCity Accounts will contact you about a refund or another stand; please don't pay again.",
+      "Your payment was approved, but this stand was already marked Sold for another buyer. LakeCity Accounts will contact you about a refund or another stand; please don't pay again.",
     ),
   };
 }
