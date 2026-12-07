@@ -423,7 +423,7 @@ var get_my_payment_behaviour_default = defineTool5({
 });
 
 // src/lib/mcp/index.ts
-var projectRef = "gumkxjeahojrcaqnosyz";
+var projectRef = "";
 var mcp_default = defineMcp({
   name: "standledger-mcp",
   title: "StandLedger Customer Portal",
