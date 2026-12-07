@@ -17,7 +17,7 @@ function renderMap(inventory: readonly InventoryStand[] | null, error: string | 
 describe("Kumvura site map", () => {
   it("matches the locked header, key, and church label", () => {
     renderMap([openStand]);
-    expect(screen.getByRole("heading", { name: "Kumvura estate promotion" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Kumvura estate release" })).toBeInTheDocument();
     expect(screen.getByTestId("map-key")).toHaveTextContent("Available");
     expect(screen.getByTestId("map-key")).toHaveTextContent("Not available");
     expect(screen.getByTestId("map-key")).not.toHaveTextContent(/open market|under mandate/i);
@@ -119,7 +119,7 @@ describe("Kumvura site map", () => {
   it("does not start an offer from a red stand, the church, or a held promotion stand", () => {
     const { rerender } = renderMap([openStand, { standNumber: "3501", available: true, sizeSqm: 200 }]);
     fireEvent.click(screen.getByTestId("plot-3501"));
-    expect(screen.getByText(/not part of this promotion/i)).toBeInTheDocument();
+    expect(screen.getByText(/not part of this release/i)).toBeInTheDocument();
     expect(screen.queryByTestId("create-offer")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId("plot-church"));

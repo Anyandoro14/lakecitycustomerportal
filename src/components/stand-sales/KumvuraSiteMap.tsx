@@ -431,7 +431,7 @@ function StandQuickLook({
             {church
               ? "This block is not for sale."
               : unavailable
-                ? `Stand ${stand.stand} is not part of this promotion. An offer cannot be started.`
+                ? `Stand ${stand.stand} is not part of this release. An offer cannot be started.`
                 : `${section} · USD ${PRICING.pricePerSqmUsd} per m², ${VAT_NOTE}`}
           </DialogDescription>
         </DialogHeader>
@@ -443,7 +443,7 @@ function StandQuickLook({
         {!church && !unavailable && (
           <>
             {inventory === null && !inventoryError && <p className="text-[var(--lc-soft)]" data-testid="quote-pending">Checking this stand…</p>}
-            {inventoryError && <p className="text-[var(--lc-soft)]">The promotion list did not load, so an offer cannot be started from the map.</p>}
+            {inventoryError && <p className="text-[var(--lc-soft)]">The release list did not load, so an offer cannot be started from the map.</p>}
             {inventory !== null && !offerReady && blockedMessage && (
               <p className="text-[var(--lc-soft)]" data-testid="offer-blocked">
                 {blockedMessage}

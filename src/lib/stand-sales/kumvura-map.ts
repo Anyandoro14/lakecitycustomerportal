@@ -189,10 +189,10 @@ export function offerBlockMessage(
 ): string | null {
   const row = findInventory(stand, inventory);
   if (canStartOffer(stand, row)) return null;
-  if (inventoryError) return "The promotion list did not load, so an offer cannot be started from the map.";
+  if (inventoryError) return "The release list did not load, so an offer cannot be started from the map.";
   if (inventory === null) return null;
   if (stand.selectable && row == null) {
-    return "This stand is not in the live promotion inventory. Refresh the page; if it still appears, contact Lake City.";
+    return "This stand is not in the live release inventory. Refresh the page; if it still appears, contact Lake City.";
   }
   if (row && !row.available) return "This stand is no longer open for an offer.";
   if (row && promotionQuote(row.sizeSqm) === null) {

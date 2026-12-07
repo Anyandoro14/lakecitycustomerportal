@@ -90,7 +90,7 @@ describe("locked Kumvura promotion map", () => {
     expect(stand.selectable).toBe(true);
     expect(standVisualStatus(stand, null)).toBe("available");
     expect(standVisualStatus(stand, [])).toBe("not_available");
-    expect(offerBlockMessage(stand, [], null)).toMatch(/not in the live promotion inventory/i);
+    expect(offerBlockMessage(stand, [], null)).toMatch(/not in the live release inventory/i);
     expect(canStartOffer(stand, { standNumber: "3087", available: true, sizeSqm: 2514 })).toBe(true);
     expect(standVisualStatus(stand, [{ standNumber: "3087", available: true, sizeSqm: 2514 }])).toBe("available");
   });
