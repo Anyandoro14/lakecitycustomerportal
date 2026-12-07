@@ -5,13 +5,15 @@ import { AgreementStep } from "@/components/stand-sales/AgreementStep";
 import { WizardFrame, WIZARD_BACKDROPS } from "@/components/stand-sales/WizardFrame";
 import { standSalesApi, type AgreementPurchaser } from "@/lib/stand-sales/api";
 import { readStandSession } from "@/lib/stand-sales/session";
-import { wizardPreviewActive } from "@/lib/stand-sales/wizard-preview";
+import { wizardPreviewActive, wizardPreviewHostAllowed } from "@/lib/stand-sales/wizard-preview";
+import { Button } from "@/components/ui/button";
 import { agreementFromReservation } from "../../../supabase/functions/_shared/sale-agreement-record";
 import type { SaleAgreementInput } from "../../../supabase/functions/_shared/sale-agreement";
 
 export default function StandAgreementPage() {
   const { standNumber = "" } = useParams();
   const location = useLocation();
+  const sample = standNumber === "0000" && wizardPreviewActive({ host: window.location.hostname, search: location.search, flag: import.meta.env.VITE_WIZARD_PREVIEW });
   const [agreement, setAgreement] = useState<SaleAgreementInput | null>(null);
   const [purchaser, setPurchaser] = useState<AgreementPurchaser | undefined>();
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +42,7 @@ export default function StandAgreementPage() {
     return () => { cancelled = true; };
   }, [standNumber, location.search, location.state]);
   return <WizardFrame step={0} agreement backdrop={WIZARD_BACKDROPS.offer}>
-    {loading ? <Loader2 className="mx-auto h-6 w-6 animate-spin" aria-label="Loading agreement" /> : error ? <div className="mx-auto max-w-3xl space-y-4"><p role="alert">{error}</p><Link className="underline" to={`/stands/${standNumber}`}>Return to purchaser details</Link></div> : <AgreementStep key={standNumber} agreement={agreement ?? undefined} purchaser={purchaser} />}
+    {sample && <p className="mx-auto mb-6 max-w-4xl border-l-2 border-border pl-4 text-sm">Sample agreement · Stand 0000 · Test Client · No customer records are used.</p>}
+    {loading ? <Loader2 className="mx-auto h-6 w-6 animate-spin" aria-label="Loading agreement" /> : error ? <div className="mx-auto max-w-3xl space-y-4"><p role="alert">{error}</p><Link className="underline" to={`/stands/${standNumber}`}>Return to purchaser details</Link>{wizardPreviewHostAllowed(window.location.hostname, import.meta.env.VITE_WIZARD_PREVIEW) && <div><Button asChild variant="outline" className="lc-btn-outline"><Link to="/stands/0000/agreement?preview=1">View sample agreement</Link></Button></div>}</div> : <AgreementStep key={standNumber} agreement={agreement ?? undefined} purchaser={purchaser} />}
   </WizardFrame>;
 }
