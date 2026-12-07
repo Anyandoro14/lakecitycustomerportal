@@ -20,6 +20,8 @@ export interface SaleAgreementInput {
   sizeSqm: number | null;
   witnesses: string[];
   quote: StandQuote | null;
+  /** Offer submission time. Falls back to quote.quotedAt. */
+  offerSubmittedAt?: string | null;
 }
 
 function blank(value: string | null | undefined, missing: string): string {
@@ -36,11 +38,52 @@ function sizeText(sizeSqm: number | null): string {
   return String(sizeSqm);
 }
 
-function instalmentClause(quote: StandQuote | null): string {
-  if (!quote) {
-    return `Balance of USD ____________ to be paid in installments of USD ____________ each over FORTY EIGHT (${SALE_AGREEMENT_MONTHS}) months, due on the 5th of each month, with effect from ${SALE_AGREEMENT_YEAR}.`;
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+function calendarParts(iso: string | null | undefined): { year: number; month: number; day: number } | null {
+  const day = String(iso ?? "").slice(0, 10);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const date = Number(match[3]);
+  if (month < 1 || month > 12 || date < 1 || date > 31) return null;
+  return { year, month, day: date };
+}
+
+export function formatOfferDate(iso: string | null | undefined): string | null {
+  const parts = calendarParts(iso);
+  if (!parts) return null;
+  return `${parts.day} ${MONTHS[parts.month - 1]} ${parts.year}`;
+}
+
+/** The first 5th on or after the offer date. An offer after the 5th starts the following month. */
+export function firstInstalmentDate(iso: string | null | undefined): string | null {
+  const parts = calendarParts(iso);
+  if (!parts) return null;
+  let { year, month, day } = parts;
+  if (day > 5) {
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
   }
-  return `Balance of ${formatUsd(quote.balanceCents)} to be paid in installments of ${formatUsd(quote.monthlyCents)} each over FORTY EIGHT (${SALE_AGREEMENT_MONTHS}) months, due on the 5th of each month, with effect from ${SALE_AGREEMENT_YEAR}. The last instalment is ${formatUsd(quote.lastInstalmentCents)}.`;
+  return `5 ${MONTHS[month - 1]} ${year}`;
+}
+
+function instalmentClause(quote: StandQuote | null, offerSubmittedAt: string | null | undefined): string {
+  const start = firstInstalmentDate(offerSubmittedAt ?? quote?.quotedAt) ?? String(SALE_AGREEMENT_YEAR);
+  if (!quote) {
+    return `Balance of USD ____________ to be paid in installments of USD ____________ each over FORTY EIGHT (${SALE_AGREEMENT_MONTHS}) months, due on the 5th of each month, with effect from ${start}.`;
+  }
+  return `Balance of ${formatUsd(quote.balanceCents)} to be paid in installments of ${formatUsd(quote.monthlyCents)} each over FORTY EIGHT (${SALE_AGREEMENT_MONTHS}) months, due on the 5th of each month, with effect from ${start}. The last instalment is ${formatUsd(quote.lastInstalmentCents)}.`;
+}
+
+function dateOfSale(offerSubmittedAt: string | null | undefined, quote: StandQuote | null): string {
+  const label = formatOfferDate(offerSubmittedAt ?? quote?.quotedAt);
+  if (!label) return "The date of sale shall be the date of signing this Agreement.";
+  return `The date of sale is ${label}, the date the purchaser submitted the offer for this stand.`;
 }
 
 export function renderSaleAgreement(input: SaleAgreementInput): string {
@@ -103,12 +146,12 @@ export function renderSaleAgreement(input: SaleAgreementInput): string {
     `The Seller hereby sells to the Purchaser who hereby purchase Stand ${stand} measuring ${size} Square Meters being a VACANT STAND.`,
     "",
     "DATE OF SALE",
-    "The date of sale shall be the date of signing this Agreement.",
+    dateOfSale(input.offerSubmittedAt, input.quote),
     "",
     "PRICE AND TERMS OF PAYMENT",
     `The purchase price of the property is ${price} EXCLUSIVE OF VAT and ENDOWMENT FEES to be paid in CASH to the Seller as follows:`,
     `Deposit of ${deposit} paid on signing of this agreement`,
-    instalmentClause(input.quote),
+    instalmentClause(input.quote, input.offerSubmittedAt),
     "",
     "OCCUPATION AND POSSESSION",
     "The date of occupation shall be on payment of full Purchase Price.",
@@ -178,7 +221,7 @@ export function renderSaleAgreement(input: SaleAgreementInput): string {
     witnessLines[0],
     witnessLines[1],
     "",
-    `THUS DONE AND SIGNED AT Harare THIS _____ DAY OF ____________ ${SALE_AGREEMENT_YEAR}.`,
+    `THUS DONE AND SIGNED AT ____________________ THIS _____ DAY OF ____________ ${SALE_AGREEMENT_YEAR}.`,
     "",
     `${name}`,
     "For and On Behalf of the PURCHASER",

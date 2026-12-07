@@ -12,7 +12,7 @@ import {
   TERM_MONTHS,
   VAT_RATE_BPS,
 } from "../../../supabase/functions/_shared/stand-pricing.ts";
-import { renderSaleAgreement, SALE_AGREEMENT_YEAR } from "../../../supabase/functions/_shared/sale-agreement.ts";
+import { renderSaleAgreement } from "../../../supabase/functions/_shared/sale-agreement.ts";
 import { OUTBOX_STATUS, renderStandSalesEmail } from "../../../supabase/functions/_shared/stand-sales-email.ts";
 
 describe("quoteStand", () => {
@@ -79,14 +79,29 @@ describe("quoteStand", () => {
     expect(document).toContain("STAND 0000");
     expect(document).toContain("500 Square Meters");
     expect(document).toContain("FORTY EIGHT (48)");
-    expect(document).toContain(`due on the 5th of each month, with effect from ${SALE_AGREEMENT_YEAR}`);
+    expect(document).toContain("The date of sale is 2 December 2026, the date the purchaser submitted the offer for this stand.");
+    expect(document).toContain("with effect from 5 December 2026");
     expect(document).toContain("$22,500.00");
     expect(document).toContain("$1,750.00");
     expect(document).toContain("$432.29");
     expect(document).toContain("$432.37");
     expect(document).toContain("1. Witness Example");
     expect(document).toContain("2. Second Witness");
-    expect(document).toContain("OF ____________ 2026");
+    expect(document).toContain("THUS DONE AND SIGNED AT Harare THIS _____ DAY OF ____________ 2026.");
+    expect(document).toContain("THUS DONE AND SIGNED AT ____________________ THIS _____ DAY OF ____________ 2026.");
+    expect(document.match(/SIGNED AT Harare/g)).toHaveLength(1);
+    const afterFifth = renderSaleAgreement({
+      standNumber: "0000",
+      purchaserName: "Test Client",
+      purchaserPhone: "+10000000000",
+      purchaserEmail: "test.client@example.com",
+      purchaserAddress: "1 Example Street, Test City",
+      sizeSqm: 500,
+      witnesses: [],
+      quote: { ...quote, quotedAt: "2026-12-06T12:00:00.000Z" },
+    });
+    expect(afterFifth).toContain("The date of sale is 6 December 2026");
+    expect(afterFifth).toContain("with effect from 5 January 2027");
     expect(document).not.toContain("2024");
     expect(document).not.toMatch(/20%|roukoop/i);
   });

@@ -438,6 +438,7 @@ export function toBuyerPayload(app: SalesApplication) {
   const agreement = agreementOf(app);
   const quote = quoteFromOffer(app.offer);
   const offerAddress = app.offer && typeof app.offer.address === "string" ? app.offer.address : "";
+  const offerSubmittedAt = app.offer && typeof app.offer.submittedAt === "string" ? app.offer.submittedAt : quote?.quotedAt ?? null;
   const agreementDocument = renderSaleAgreement({
     standNumber: app.standNumber,
     purchaserName: app.fullName,
@@ -447,6 +448,7 @@ export function toBuyerPayload(app: SalesApplication) {
     sizeSqm: quote?.sizeSqm ?? null,
     witnesses: agreement.witnesses.map((witness) => witness.name),
     quote,
+    offerSubmittedAt,
   });
   return {
     id: app.id,
