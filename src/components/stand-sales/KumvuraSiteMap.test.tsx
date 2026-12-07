@@ -42,38 +42,57 @@ describe("Kumvura site map", () => {
       { standNumber: "3033", available: true, sizeSqm: 200 },
       { standNumber: "3034", available: false, sizeSqm: 200 },
     ]);
-    expect(screen.getByTestId("kumvura-available-badge")).toHaveTextContent(/Kumvura estate\s*·\s*Final stand/i);
+    expect(screen.getByTestId("kumvura-available-badge")).toHaveTextContent(/Kumvura\s*LIMITED RELEASE — FINAL STAND/i);
+    expect(screen.getByTestId("kumvura-available-badge")).toHaveAttribute("aria-label", "Kumvura | LIMITED RELEASE — FINAL STAND");
     expect(screen.getByTestId("kumvura-available-badge")).not.toHaveTextContent("41");
   });
 
   it("checks availability while inventory is loading", () => {
     renderMap(null);
-    expect(screen.getByTestId("kumvura-available-badge")).toHaveTextContent(/Kumvura estate\s*·\s*Checking availability/i);
+    expect(screen.getByTestId("kumvura-available-badge")).toHaveTextContent(/Kumvura\s*LIMITED RELEASE — CHECKING AVAILABILITY/i);
+    expect(screen.getByTestId("kumvura-available-badge")).toHaveAttribute("aria-label", "Kumvura | LIMITED RELEASE — CHECKING AVAILABILITY");
   });
 
-  it.each([2, 5])("shows the final %i stands low-count tier", (count) => {
+  it.each([2, 3, 4, 5])("shows the final %i stands low-count tier", (count) => {
     renderMap(Array.from({ length: count }, (_, index) => ({
       standNumber: `${4000 + index}`,
       available: true,
       sizeSqm: 200,
     })));
     const badge = screen.getByTestId("kumvura-available-badge");
-    expect(badge).toHaveTextContent(new RegExp(`Kumvura estate\\s*·\\s*Final\\s*${count}\\s*stands`, "i"));
-    expect(badge).toHaveAttribute("aria-label", `Kumvura estate · Final ${count} stands`);
+    expect(badge).toHaveTextContent(new RegExp(`Kumvura\\s*LIMITED RELEASE — FINAL\\s*${count}\\s*STANDS`, "i"));
+    expect(badge).toHaveAttribute("aria-label", `Kumvura | LIMITED RELEASE — FINAL ${count} STANDS`);
+    expect(badge).not.toHaveTextContent(/OF \d/);
     expect(badge.querySelector(".lc-availability-label__count")).toHaveTextContent(String(count));
   });
 
   it("shows stands remaining for six or more available stands", () => {
-    renderMap(Array.from({ length: 6 }, (_, index) => ({
+    renderMap(Array.from({ length: 9 }, (_, index) => ({
       standNumber: `${4000 + index}`,
-      available: true,
+      available: index < 6,
       sizeSqm: 200,
     })));
     const badge = screen.getByTestId("kumvura-available-badge");
-    expect(badge).toHaveTextContent(/Kumvura estate\s*·\s*6\s*stands remaining/i);
-    expect(badge).toHaveAttribute("aria-label", "Kumvura estate · 6 stands remaining");
+    expect(badge).toHaveTextContent(/Kumvura\s*LIMITED RELEASE — 6 OF 9 STANDS REMAINING/i);
+    expect(badge).toHaveAttribute("aria-label", "Kumvura | LIMITED RELEASE — 6 OF 9 STANDS REMAINING");
     expect(badge).toHaveAttribute("aria-live", "polite");
     expect(badge).toHaveAttribute("aria-atomic", "true");
+  });
+
+  it("shows fully allocated when no stands are available", () => {
+    renderMap([{ ...openStand, available: false }]);
+    const badge = screen.getByTestId("kumvura-available-badge");
+    expect(badge).toHaveTextContent(/Kumvura\s*LIMITED RELEASE — FULLY ALLOCATED/i);
+    expect(badge).toHaveAttribute("aria-label", "Kumvura | LIMITED RELEASE — FULLY ALLOCATED");
+  });
+
+  it("updates the live campaign total when inventory changes", () => {
+    const available = Array.from({ length: 6 }, (_, index) => ({ ...openStand, standNumber: `${4000 + index}` }));
+    const { rerender } = renderMap(available);
+    expect(screen.getByTestId("kumvura-available-badge")).toHaveTextContent("6 OF 6 STANDS REMAINING");
+    rerender(<MemoryRouter><KumvuraSiteMap inventory={[...available, { ...openStand, available: false }]} /></MemoryRouter>);
+    expect(screen.getByTestId("kumvura-available-badge")).toHaveTextContent("6 OF 7 STANDS REMAINING");
+    expect(screen.getByTestId("kumvura-available-badge")).toHaveAttribute("aria-label", "Kumvura | LIMITED RELEASE — 6 OF 7 STANDS REMAINING");
   });
 
   it("starts an offer for stand 3087 when inventory lists it available", () => {

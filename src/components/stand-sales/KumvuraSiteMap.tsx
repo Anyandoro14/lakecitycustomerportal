@@ -94,17 +94,19 @@ export function KumvuraSiteMap({
   }, []);
   const pxPerUnit = renderedWidth / VIEW_W;
   const availableCount = countInventoryAvailable(inventory);
+  const totalCount = inventory?.length;
+  const showTotal = availableCount !== null && totalCount !== undefined && totalCount >= availableCount;
   const finalFew = availableCount !== null && availableCount >= 2 && availableCount <= 5;
   const availabilityText = availableCount === null
-    ? "Checking availability"
+    ? "CHECKING AVAILABILITY"
     : availableCount === 0
-      ? "Fully allocated"
+      ? "FULLY ALLOCATED"
       : availableCount === 1
-        ? "Final stand"
+        ? "FINAL STAND"
         : finalFew
-          ? "stands"
-          : "stands remaining";
-  const availabilityAccessibleText = `Kumvura estate · ${finalFew ? "Final " : ""}${availableCount !== null && availableCount >= 2 ? `${availableCount} ` : ""}${availabilityText}`;
+          ? "STANDS"
+          : "STANDS REMAINING";
+  const availabilityAccessibleText = `Kumvura | LIMITED RELEASE — ${finalFew ? "FINAL " : ""}${availableCount !== null && availableCount >= 2 ? `${availableCount}${!finalFew && showTotal ? ` OF ${totalCount}` : ""} ` : ""}${availabilityText}`;
   const legend = [
     { status: "available", label: "Available", ...MAP_PAINT.available },
     { status: "not_available", label: "Not available", ...MAP_PAINT.not_available },
@@ -121,13 +123,17 @@ export function KumvuraSiteMap({
         aria-atomic="true"
         aria-label={availabilityAccessibleText}
       >
-        <span className="lc-availability-label__rule" aria-hidden="true" />
-        <span className="lc-availability-label__estate">Kumvura estate</span>
-        <span className="lc-availability-label__separator" aria-hidden="true">·</span>
+        <span className="lc-availability-label__estate font-display">Kumvura</span>
+        <span className="lc-availability-label__separator" aria-hidden="true" />
         <span className="lc-availability-label__status">
-          {finalFew && <span>Final</span>}
+          {"LIMITED RELEASE — "}
+          {finalFew && "FINAL "}
           {availableCount !== null && availableCount >= 2 && (
-            <span className="lc-availability-label__count">{availableCount}</span>
+            <>
+              <span className="lc-availability-label__count">{availableCount}</span>
+              {!finalFew && showTotal && ` OF ${totalCount}`}
+              {" "}
+            </>
           )}
           <span>{availabilityText}</span>
         </span>

@@ -368,25 +368,25 @@ All colors MUST be HSL.
     text-align: left;
     text-transform: uppercase;
   }
-  .lc-wizard .lc-availability-label__rule {
-    align-self: center;
-    flex: 0 0 28px;
-    width: 28px;
-    height: 1px;
-    background: rgba(232, 181, 86, 0.7);
+  .lc-wizard .lc-availability-label__estate {
+    white-space: nowrap;
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 1.15rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
   }
-  .lc-wizard .lc-availability-label__estate,
-  .lc-wizard .lc-availability-label__status { white-space: nowrap; }
   .lc-wizard .lc-availability-label__status {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.45rem;
+    min-width: 0;
+    white-space: normal;
   }
   .lc-wizard .lc-availability-label__separator {
-    color: var(--lc-gold-top);
-    font-size: 0.875rem;
-    letter-spacing: normal;
-    opacity: 0.6;
+    --lc-availability-divider: rgba(232, 181, 86, 0.45);
+    align-self: center;
+    flex: 0 0 1px;
+    width: 1px;
+    height: 16px;
+    background: var(--lc-availability-divider);
   }
   .lc-wizard .lc-availability-label__count {
     color: var(--lc-gold-top);
