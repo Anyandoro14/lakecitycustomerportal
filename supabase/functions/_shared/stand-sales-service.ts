@@ -349,7 +349,13 @@ export async function resumeSoldPurchaser(store: SalesStore, input: PurchaserIde
   } };
 }
 
-export async function submitOffer(store: SalesStore, input: { applicationId: string; accessToken: string; offer: Record<string, unknown> }) {
+export async function submitOffer(store: SalesStore, input: {
+  applicationId: string;
+  accessToken: string;
+  offer: Record<string, unknown>;
+  /** Public site origin for the multi-day pay resume link in the offer email. */
+  publicAppUrl?: string;
+}) {
   const app = await requireBuyer(store, input.applicationId, input.accessToken);
   if (app.stage === "paid") throw new SalesError(409, "The offer can no longer be changed.", "already_paid");
   const errors = validateOffer(input.offer, app.fullName);
@@ -377,6 +383,7 @@ export async function submitOffer(store: SalesStore, input: { applicationId: str
   const customer = kumvuraCustomerFromWizardApplication({ ...app, offer });
   if (customer) {
     try {
+      // Purchaser columns B–G only — Status (K) stays Available until confirmed payment marks Sold.
       await writeKumvuraOfferToPrimarySheet(app.standNumber, customer);
     } catch (sheetError) {
       console.error(
@@ -385,7 +392,15 @@ export async function submitOffer(store: SalesStore, input: { applicationId: str
       );
     }
   }
-  const email = renderStandSalesEmail({ template: "offer_completed", to: app.email, standNumber: app.standNumber, fullName: app.fullName });
+  const base = (input.publicAppUrl || "https://lakecity.standledger.io").replace(/\/$/, "");
+  const resumeUrl = `${base}/stands/${encodeURIComponent(app.standNumber)}/pay?a=${encodeURIComponent(app.id)}&t=${encodeURIComponent(input.accessToken)}`;
+  const email = renderStandSalesEmail({
+    template: "offer_completed",
+    to: app.email,
+    standNumber: app.standNumber,
+    fullName: app.fullName,
+    resumeUrl,
+  });
   await store.queueEmail(app.id, email.template, email.to, email.subject, email.html);
   return { ok: true };
 }

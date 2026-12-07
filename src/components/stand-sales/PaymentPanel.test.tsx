@@ -83,7 +83,14 @@ describe("ZikiMall option", () => {
     expect(screen.getByRole("button", { name: "Copy stand number" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy amount" })).toBeInTheDocument();
     expect(screen.getByTestId("zikimall-settlement")).toHaveTextContent("ending 0018");
+    expect(screen.getByTestId("zikimall-confirmation-note")).toHaveTextContent(/Sold on inventory/i);
     expect(screen.getByTestId("zikimall-option").textContent).not.toMatch(/moves on automatically|reserved|marked paid/i);
     expect(screen.getByTestId("zikimall-option").textContent).not.toMatch(/\d{5,}/);
+  });
+
+  it("blocks payment when inventory already shows Sold", () => {
+    renderPanel({ purchase: "sold" });
+    expect(screen.getByTestId("payment-sold")).toHaveTextContent("This stand is sold");
+    expect(screen.queryByTestId("zikimall-option")).not.toBeInTheDocument();
   });
 });

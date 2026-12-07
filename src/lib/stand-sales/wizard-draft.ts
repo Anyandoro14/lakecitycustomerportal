@@ -68,7 +68,7 @@ export function sanitizeDraft(input: WizardDraft): WizardDraft {
   return JSON.parse(JSON.stringify(draft, (key, value) => (BLOCKED.test(key) ? undefined : value))) as WizardDraft;
 }
 
-export function readWizardDraft(standNumber: string, storage: Storage = sessionStorage): WizardDraft | null {
+function readDraftRaw(standNumber: string, storage: Storage): WizardDraft | null {
   try {
     const raw = storage.getItem(draftKey(standNumber));
     if (!raw) return null;
@@ -78,10 +78,50 @@ export function readWizardDraft(standNumber: string, storage: Storage = sessionS
   }
 }
 
-export function writeWizardDraft(standNumber: string, draft: WizardDraft, storage: Storage = sessionStorage) {
-  storage.setItem(draftKey(standNumber), JSON.stringify(sanitizeDraft(draft)));
+/** Prefer localStorage so drafts survive overnight while payment confirmation is pending. */
+export function readWizardDraft(standNumber: string, storage?: Storage): WizardDraft | null {
+  if (storage) return readDraftRaw(standNumber, storage);
+  const fromLocal = typeof localStorage !== "undefined" ? readDraftRaw(standNumber, localStorage) : null;
+  if (fromLocal) return fromLocal;
+  const fromSession = typeof sessionStorage !== "undefined" ? readDraftRaw(standNumber, sessionStorage) : null;
+  if (fromSession) {
+    writeWizardDraft(standNumber, fromSession);
+    return fromSession;
+  }
+  return null;
 }
 
-export function clearWizardDraft(standNumber: string, storage: Storage = sessionStorage) {
-  storage.removeItem(draftKey(standNumber));
+export function writeWizardDraft(standNumber: string, draft: WizardDraft, storage?: Storage) {
+  const raw = JSON.stringify(sanitizeDraft(draft));
+  if (storage) {
+    storage.setItem(draftKey(standNumber), raw);
+    return;
+  }
+  try {
+    localStorage.setItem(draftKey(standNumber), raw);
+  } catch {
+    // fall through
+  }
+  try {
+    sessionStorage.setItem(draftKey(standNumber), raw);
+  } catch {
+    // ignore
+  }
+}
+
+export function clearWizardDraft(standNumber: string, storage?: Storage) {
+  if (storage) {
+    storage.removeItem(draftKey(standNumber));
+    return;
+  }
+  try {
+    localStorage.removeItem(draftKey(standNumber));
+  } catch {
+    // ignore
+  }
+  try {
+    sessionStorage.removeItem(draftKey(standNumber));
+  } catch {
+    // ignore
+  }
 }

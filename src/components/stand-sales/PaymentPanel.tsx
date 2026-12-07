@@ -11,6 +11,7 @@ import { paymentIsHeld } from "@/lib/stand-sales/payment-state";
 import { amountDigits } from "@/lib/stand-sales/card-checkout";
 import { PROOF_OF_PAYMENT_EMAIL } from "@/lib/stand-sales/proof-of-payment";
 import {
+  ZIKIMALL_CONFIRMATION_NOTE,
   ZIKIMALL_REGION_NOTE,
   ZIKIMALL_SETTLEMENT_LINE,
   ZIKIMALL_URL,
@@ -23,6 +24,8 @@ export function PaymentPanel(props: {
   standNumber: string;
   amountCents: number;
   paid: boolean;
+  /** Inventory Sold for another buyer — only Sold holds a stand. */
+  purchase?: "open" | "sold";
   paymentReference?: string | null;
   result: PaymentView | null;
   error: string | null;
@@ -36,12 +39,27 @@ export function PaymentPanel(props: {
   const held = paymentIsHeld(props.result) || props.result?.result === "second_charge";
   const notApproved = props.result && props.result.result !== "approved";
 
+  if (props.purchase === "sold" && !props.paid) {
+    return (
+      <div className="lc-glass lc-fade-up mx-auto max-w-lg space-y-4 p-8" data-testid="payment-sold">
+        <AlertCircle className="h-10 w-10 text-[var(--lc-gold-top)]" />
+        <h2 className="font-display text-3xl">This stand is sold</h2>
+        <p className="text-sm text-[var(--lc-soft)]">
+          Stand {props.standNumber} was marked Sold on inventory after a confirmed payment. If you already paid for this stand, email your proof to LakeCity Accounts and they will help you.
+        </p>
+        <Button asChild variant="outline" className="lc-btn-outline h-12">
+          <Link to="/stands">Browse available stands</Link>
+        </Button>
+      </div>
+    );
+  }
+
   if (props.paid && props.result?.result !== "second_charge") {
     return (
       <div className="lc-glass lc-fade-up mx-auto max-w-lg space-y-4 p-8" data-testid="payment-received">
         <CheckCircle2 className="h-10 w-10 text-[var(--lc-gold-top)]" />
         <h2 className="font-display text-3xl">Payment received</h2>
-        <p className="text-sm text-[var(--lc-soft)]">Stand {props.standNumber} is reserved for you. Reference {props.paymentReference}.</p>
+        <p className="text-sm text-[var(--lc-soft)]">Stand {props.standNumber} is yours. Reference {props.paymentReference}.</p>
         <Button asChild className="lc-btn-gold h-12 px-6">
           <Link to={`/stands/${props.standNumber}/welcome`}>Continue</Link>
         </Button>
@@ -98,6 +116,7 @@ export function PaymentPanel(props: {
             </span>
           </div>
         </div>
+        <p className="text-sm text-[var(--lc-soft)]" data-testid="zikimall-confirmation-note">{ZIKIMALL_CONFIRMATION_NOTE}</p>
         <ZikiMallOption standNumber={props.standNumber} amountCents={props.amountCents} />
         {props.simulationAllowed && props.onSimulate && (
           <div className="rounded-xl border border-[var(--lc-input)] bg-[var(--lc-raised)] p-4" data-testid="mock-iveri">

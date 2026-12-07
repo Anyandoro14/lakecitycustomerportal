@@ -9,16 +9,20 @@ vi.mock("@/components/stand-sales/AmbientVideo", () => ({ AmbientVideo: () => nu
 function open(path = "/stands/0002/agreement") {
   render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/stands/:standNumber/agreement" element={<StandAgreementPage />} /></Routes></MemoryRouter>);
 }
-beforeEach(() => { sessionStorage.clear(); vi.clearAllMocks(); });
+beforeEach(() => {
+  sessionStorage.clear();
+  localStorage.clear();
+  vi.clearAllMocks();
+});
 describe("reservation agreement access", () => {
   it("does not load another stand's reservation", async () => {
-    sessionStorage.setItem("lakecity.standSales.session", JSON.stringify({ applicationId: "test", accessToken: "synthetic", standNumber: "0001" }));
+    localStorage.setItem("lakecity.standSales.session", JSON.stringify({ applicationId: "test", accessToken: "synthetic", standNumber: "0001" }));
     open();
     await screen.findByRole("alert");
     expect(api.get).not.toHaveBeenCalled();
   });
   it("loads the saved offer for the current authenticated reservation", async () => {
-    sessionStorage.setItem("lakecity.standSales.session", JSON.stringify({ applicationId: "test", accessToken: "synthetic", standNumber: "0002" }));
+    localStorage.setItem("lakecity.standSales.session", JSON.stringify({ applicationId: "test", accessToken: "synthetic", standNumber: "0002" }));
     api.get.mockResolvedValue({ application: { standNumber: "0002", fullName: "Test Client", email: "test@example.test", phone: "+263000000000", offer: { address: "1 Test Road, Harare" } } });
     open();
     expect(await screen.findByRole("heading", { name: "Agreement of Sale" })).toBeInTheDocument();
@@ -26,7 +30,7 @@ describe("reservation agreement access", () => {
     expect(screen.getByTestId("agreement-document")).toHaveTextContent("Test Client");
   });
   it("refuses a response belonging to a different stand", async () => {
-    sessionStorage.setItem("lakecity.standSales.session", JSON.stringify({ applicationId: "test", accessToken: "synthetic", standNumber: "0002" }));
+    localStorage.setItem("lakecity.standSales.session", JSON.stringify({ applicationId: "test", accessToken: "synthetic", standNumber: "0002" }));
     api.get.mockResolvedValue({ application: { standNumber: "0001", offer: {} } });
     open();
     await screen.findByRole("alert");

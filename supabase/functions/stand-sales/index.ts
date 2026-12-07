@@ -44,7 +44,12 @@ serve(async (req) => {
       case "resume-sold":
         return json(await resumeSoldPurchaser(store, body));
       case "submit-offer":
-        return json(await submitOffer(store, { applicationId: body.applicationId, accessToken: body.accessToken, offer: body.offer ?? {} }));
+        return json(await submitOffer(store, {
+          applicationId: body.applicationId,
+          accessToken: body.accessToken,
+          offer: body.offer ?? {},
+          publicAppUrl: envGet("APP_URL") || "https://lakecity.standledger.io",
+        }));
       case "save-draft":
         return json(await saveWizardDraft(store, { applicationId: body.applicationId, accessToken: body.accessToken, draft: body.draft ?? {}, contact: body.contact }));
       case "prepare-id-upload":

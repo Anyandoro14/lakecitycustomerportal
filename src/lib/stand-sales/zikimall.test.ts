@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ZIKIMALL_CONFIRMATION_NOTE,
   ZIKIMALL_REGION_NOTE,
   ZIKIMALL_SETTLEMENT_LAST4,
   ZIKIMALL_SETTLEMENT_LINE,
@@ -35,8 +36,15 @@ describe("zikimall pay copy", () => {
     );
   });
 
+  it("says confirmation can take a day or two and only Sold holds inventory", () => {
+    expect(ZIKIMALL_CONFIRMATION_NOTE).toMatch(/day or two/i);
+    expect(ZIKIMALL_CONFIRMATION_NOTE).toMatch(/Sold on inventory/i);
+    expect(ZIKIMALL_CONFIRMATION_NOTE).not.toMatch(/reserved/i);
+  });
+
   it("does not say the page moves on or that the stand is reserved", () => {
     const copy = [
+      ZIKIMALL_CONFIRMATION_NOTE,
       ZIKIMALL_REGION_NOTE,
       ZIKIMALL_SETTLEMENT_LINE,
       ...zikimallSteps(standNumber),
