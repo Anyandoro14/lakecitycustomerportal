@@ -5,7 +5,7 @@ export const KUMVURA_PROMO_ORIGIN = "https://lakecity.standledger.io";
 export const KUMVURA_PROMO_SEO = {
   title: "Kumvura Estate Release – Select Your Stand | LakeCity",
   description: "Kumvura Estate Release by LakeCity. Browse available stands, pick yours and reserve it online.",
-  imagePath: "/og-kumvura-estate-promo.jpg",
+  imagePath: "/og-kumvura-estate-release.jpg",
   imageType: "image/jpeg",
   siteName: "LakeCity",
 } as const;
