@@ -6,7 +6,7 @@ export function KumvuraHowToVideo() {
     <details className="lc-glass lc-fade-up mt-8 group p-4 sm:p-6" data-testid="kumvura-how-to-video">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--lc-gold-top)]">
         <span>
-          <span className="block text-xs uppercase tracking-[0.18em] text-[var(--lc-gold-top)]">Training video · 2:49</span>
+          <span className="block text-xs uppercase tracking-[0.18em] text-[var(--lc-gold-top)]">HOW TO RESERVE YOUR STAND</span>
           <span className="font-display text-xl sm:text-2xl text-[var(--lc-cream)]">Watch how to purchase a stand</span>
         </span>
         <span className="lc-btn-gold shrink-0 rounded-full px-4 py-2 text-sm font-medium" aria-hidden="true">
