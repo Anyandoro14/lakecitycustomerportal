@@ -203,6 +203,16 @@ All colors MUST be HSL.
   .lc-agreement .agreement-paper {
     font-family: Georgia, "Times New Roman", serif;
   }
+  .agreement-title { font-family: Georgia, "Times New Roman", serif; font-size: 30px; font-weight: 700; line-height: 1.25; text-align: center; letter-spacing: 0; }
+  .agreement-ink-instruction { font-family: Inter, system-ui, sans-serif; font-size: 12px; line-height: 1.7; text-align: center; color: hsl(var(--muted-foreground)); }
+  .agreement-body { font-size: 15px; line-height: 1.8; overflow-wrap: anywhere; letter-spacing: 0; }
+  .agreement-block { margin-top: 20px; }
+  .agreement-block p { margin: 0; }
+  .agreement-block p + p { margin-top: 4px; }
+  .agreement-section-heading { font-family: Georgia, "Times New Roman", serif; font-size: 17px; font-weight: 700; line-height: 1.4; margin: 32px 0 10px; padding-bottom: 8px; border-bottom: 1px solid hsl(var(--border)); break-after: avoid; }
+  .agreement-subtitle { font-family: Inter, system-ui, sans-serif; font-size: 12px; font-weight: 600; text-align: center; }
+  .agreement-divider { font-size: 13px; font-weight: 700; margin-top: 24px; }
+  .agreement-signature-date { font-weight: 700; margin-top: 32px; break-after: avoid; }
 }
 
 /* ---------- Stand-sales wizard: dark luxury theme (scoped to .lc-wizard) ---------- */
