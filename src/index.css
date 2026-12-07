@@ -368,6 +368,13 @@ All colors MUST be HSL.
     text-align: left;
     text-transform: uppercase;
   }
+  .lc-wizard .lc-availability-label__rule {
+    align-self: center;
+    flex: 0 0 28px;
+    width: 28px;
+    height: 1px;
+    background: rgba(232, 181, 86, 0.7);
+  }
   .lc-wizard .lc-availability-label__estate,
   .lc-wizard .lc-availability-label__status { white-space: nowrap; }
   .lc-wizard .lc-availability-label__status {

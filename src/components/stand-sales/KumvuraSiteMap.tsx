@@ -94,14 +94,17 @@ export function KumvuraSiteMap({
   }, []);
   const pxPerUnit = renderedWidth / VIEW_W;
   const availableCount = countInventoryAvailable(inventory);
+  const finalFew = availableCount !== null && availableCount >= 2 && availableCount <= 5;
   const availabilityText = availableCount === null
     ? "Checking availability"
     : availableCount === 0
       ? "Fully allocated"
       : availableCount === 1
         ? "Final stand"
-        : "stands remaining";
-  const availabilityAccessibleText = `Kumvura estate · ${availableCount !== null && availableCount >= 2 ? `${availableCount} ` : ""}${availabilityText}`;
+        : finalFew
+          ? "stands"
+          : "stands remaining";
+  const availabilityAccessibleText = `Kumvura estate · ${finalFew ? "Final " : ""}${availableCount !== null && availableCount >= 2 ? `${availableCount} ` : ""}${availabilityText}`;
   const legend = [
     { status: "available", label: "Available", ...MAP_PAINT.available },
     { status: "not_available", label: "Not available", ...MAP_PAINT.not_available },
@@ -118,9 +121,11 @@ export function KumvuraSiteMap({
         aria-atomic="true"
         aria-label={availabilityAccessibleText}
       >
+        <span className="lc-availability-label__rule" aria-hidden="true" />
         <span className="lc-availability-label__estate">Kumvura estate</span>
         <span className="lc-availability-label__separator" aria-hidden="true">·</span>
         <span className="lc-availability-label__status">
+          {finalFew && <span>Final</span>}
           {availableCount !== null && availableCount >= 2 && (
             <span className="lc-availability-label__count">{availableCount}</span>
           )}

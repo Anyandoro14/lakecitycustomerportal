@@ -51,14 +51,27 @@ describe("Kumvura site map", () => {
     expect(screen.getByTestId("kumvura-available-badge")).toHaveTextContent(/Kumvura estate\s*·\s*Checking availability/i);
   });
 
-  it("shows the live count and stands remaining for multiple available stands", () => {
-    renderMap([
-      openStand,
-      { standNumber: "3034", available: true, sizeSqm: 200 },
-      { standNumber: "3087", available: true, sizeSqm: 2514 },
-    ]);
+  it.each([2, 5])("shows the final %i stands low-count tier", (count) => {
+    renderMap(Array.from({ length: count }, (_, index) => ({
+      standNumber: `${4000 + index}`,
+      available: true,
+      sizeSqm: 200,
+    })));
     const badge = screen.getByTestId("kumvura-available-badge");
-    expect(badge).toHaveTextContent(/Kumvura estate\s*·\s*3\s*stands remaining/i);
+    expect(badge).toHaveTextContent(new RegExp(`Kumvura estate\\s*·\\s*Final\\s*${count}\\s*stands`, "i"));
+    expect(badge).toHaveAttribute("aria-label", `Kumvura estate · Final ${count} stands`);
+    expect(badge.querySelector(".lc-availability-label__count")).toHaveTextContent(String(count));
+  });
+
+  it("shows stands remaining for six or more available stands", () => {
+    renderMap(Array.from({ length: 6 }, (_, index) => ({
+      standNumber: `${4000 + index}`,
+      available: true,
+      sizeSqm: 200,
+    })));
+    const badge = screen.getByTestId("kumvura-available-badge");
+    expect(badge).toHaveTextContent(/Kumvura estate\s*·\s*6\s*stands remaining/i);
+    expect(badge).toHaveAttribute("aria-label", "Kumvura estate · 6 stands remaining");
     expect(badge).toHaveAttribute("aria-live", "polite");
     expect(badge).toHaveAttribute("aria-atomic", "true");
   });
