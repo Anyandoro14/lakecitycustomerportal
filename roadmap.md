@@ -7,4 +7,7 @@
 - [x] Add primary-sheet-only exact B–G matching with no sale/payment/account writes.
 - [x] Open the agreement directly for matched purchasers and add isolated A4 ink-signature printing.
 - [x] Test Sold, mismatched/incomplete identity, Available, other statuses, and browser flow (56 tests and isolated desktop/mobile flow; real purchaser not exercised).
-- [ ] Supply the existing agreement body (waiting for the owner's document; retain a labelled placeholder meanwhile).
+- [x] Supply the existing agreement body from Cursor's renderer, preserving lawyer clauses and owner corrections.
+## Buyer-specific sale agreement (no publish or deploy)
+- [x] Connect the saved reservation quote and purchaser details to `/stands/:standNumber/agreement` and A4 print; legacy missing quotes stay blank and flagged.
+- [x] Verify synthetic buyer isolation, 2026/48-month terms, rounding, witnesses, and print exclusions on desktop/mobile; no real buyer records used, publishing or deployment performed.

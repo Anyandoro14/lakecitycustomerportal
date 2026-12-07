@@ -4,10 +4,11 @@
 import { buildStoredOffer, documentOwnedBy, idFileError, validateOfferRecord } from "./offer-validation.ts";
 import { writeKumvuraOfferToPrimarySheet } from "./kumvura-inventory-sheets.ts";
 import { kumvuraCustomerFromWizardApplication } from "./kumvura-sheet-customer.ts";
+import { agreementFromReservation } from "./sale-agreement-record.ts";
 import { matchesSoldPurchaser, PURCHASER_MISMATCH, type PurchaserIdentity } from "./sold-purchaser-gate.ts";
 import type { KumvuraSheetRow } from "./kumvura-inventory-sheets.ts";
 import { renderStandSalesEmail } from "./stand-sales-email.ts";
-import { DUE_NOW_CENTS, VAT_NOTE, bandOf, priceBands, standPriceCents } from "./stand-pricing.ts";
+import { DUE_NOW_CENTS, VAT_NOTE, bandOf, priceBands, quoteBalance, standPriceCents } from "./stand-pricing.ts";
 import {
   bracedApplicationId,
   buildLiteForm,
@@ -92,6 +93,7 @@ export interface SalesStore {
     accessTokenHash: string;
   }): Promise<SalesApplication>;
   getApplication(id: string): Promise<SalesApplication | null>;
+  applicationsForStand?(standNumber: string): Promise<SalesApplication[]>;
   saveOffer(id: string, offer: Record<string, unknown>, submittedAt: string): Promise<void>;
   saveWizardDraft(id: string, draft: Record<string, unknown>, contact?: { fullName: string; email: string; phone: string }): Promise<void>;
   clearWizardDraft(id: string): Promise<void>;
@@ -329,8 +331,22 @@ export async function resumeSoldPurchaser(store: SalesStore, input: PurchaserIde
   if (!matchesSoldPurchaser(primary.customerCells, input)) {
     return { error: PURCHASER_MISMATCH, code: "purchaser_mismatch" };
   }
-  const [firstName, surname, idNumber] = primary.customerCells;
-  return { kind: "agreement" as const, purchaser: { standNumber, firstName, surname, idNumber } };
+  const [firstName, surname, idNumber, phone, email, address] = primary.customerCells;
+  // Read only after primary identity verification. Do not mint tokens or use listing sync.
+  const candidates = await store.applicationsForStand?.(standNumber) ?? [];
+  const matching = candidates.filter((app) => {
+    const customer = kumvuraCustomerFromWizardApplication(app);
+    if (app.standNumber !== standNumber || !customer) return false;
+    // Stored offers have a full name, not separate given-name/surname fields.
+    const normalizeName = (value: string) => value.trim().toLowerCase().replace(/\s+/g, " ");
+    if (normalizeName(`${customer.firstName} ${customer.surname}`) !== normalizeName(`${firstName} ${surname}`)) return false;
+    return matchesSoldPurchaser(primary.customerCells, { ...customer, firstName, surname });
+  });
+  // Multiple reservations must not select an arbitrary buyer quote.
+  const reservation = matching.length === 1 ? matching[0] : null;
+  return { kind: "agreement" as const, purchaser: { standNumber, firstName, surname, idNumber, phone, email, address, sizeSqm: primary.areaSqm,
+    ...(reservation ? { agreement: agreementFromReservation(reservation) } : {}),
+  } };
 }
 
 export async function submitOffer(store: SalesStore, input: { applicationId: string; accessToken: string; offer: Record<string, unknown> }) {
@@ -340,6 +356,16 @@ export async function submitOffer(store: SalesStore, input: { applicationId: str
   if (Object.keys(errors).length) throw new SalesError(400, Object.values(errors)[0], "invalid_offer");
   const submittedAt = new Date().toISOString();
   const offer = buildStoredOffer(input.offer, app.fullName, submittedAt);
+  // Capture the server quote once; rendering never recalculates a saved offer.
+  const existingQuote = app.offer?.quote;
+  if (existingQuote) offer.quote = existingQuote;
+  else {
+    const stand = await store.standByNumber(app.standNumber);
+    if (stand?.sizeSqm && stand.sizeSqm > 0) {
+      const quote = quoteBalance(stand.sizeSqm);
+      offer.quote = { ...quote, sizeSqm: stand.sizeSqm, depositCents: quote.downCents, lastInstalmentCents: quote.finalMonthlyCents, dueDay: 5, quotedAt: submittedAt };
+    }
+  }
   const people = Array.isArray(offer.people) ? offer.people as Array<{ idDocument?: { storagePath?: string } | null }> : [];
   people.forEach((person, index) => {
     const path = person.idDocument?.storagePath ?? "";

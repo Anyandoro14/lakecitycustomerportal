@@ -17,7 +17,7 @@ export function printAgreement(article: HTMLElement) {
     body { background: var(--print-paper); color: var(--print-ink); font: 12pt/1.6 Georgia, serif; }
     h1 { font-size: 22pt; } h2 { font-size: 16pt; }
     article { width: 100%; } .agreement-identity { break-inside: avoid; }
-    p { overflow-wrap: anywhere; } button, nav { display: none; }
+    p { overflow-wrap: anywhere; } .agreement-body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 10.5pt; line-height: 1.55; } button, nav { display: none; }
   </style></head><body></body></html>`);
   printDocument.close();
   printDocument.body.appendChild(article.cloneNode(true));

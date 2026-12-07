@@ -28,7 +28,7 @@ describe("primary Sold purchaser gate", () => {
   it("advances directly to agreement for all six normalized matches without touching the sheet", async () => {
     const { store, mutate, row } = fixture("  sOlD  ");
     const before = structuredClone(row);
-    expect(await resumeSoldPurchaser(store, buyer)).toEqual({ kind: "agreement", purchaser: { standNumber: "3033", firstName: cells[0], surname: cells[1], idNumber: cells[2] } });
+    expect(await resumeSoldPurchaser(store, buyer)).toEqual({ kind: "agreement", purchaser: { standNumber: "3033", firstName: cells[0], surname: cells[1], idNumber: cells[2], phone: cells[3], email: cells[4], address: cells[5], sizeSqm: 200 } });
     expect(row).toEqual(before);
     expect(mutate).not.toHaveBeenCalled();
   });
@@ -83,6 +83,27 @@ describe("primary Sold purchaser gate", () => {
     store.readPrimaryStand = vi.fn(async () => { throw new Error("primary unavailable"); });
     await expect(resumeSoldPurchaser(store, buyer)).rejects.toThrow("primary unavailable");
     expect(mutate).not.toHaveBeenCalled();
+  });
+  it("reads only the identity-matched reservation quote after primary verification", async () => {
+    const { store, mutate } = fixture("Sold");
+    const quote = { sizeSqm: 200, priceCents: 900000, depositCents: 175000, legalFeeCents: 50000, balanceCents: 725000, monthlyCents: 15104, lastInstalmentCents: 15112, termMonths: 48, dueDay: 5 };
+    const own = { id: "synthetic-reservation", standInventoryId: "synthetic-inventory", stage: "paid" as const, wizardDraft: null, paidAt: "2026-12-07T00:00:00Z", paymentReference: "TEST", paymentAmountCents: 225000, portalUserId: null, accessTokenHash: "synthetic", standNumber: "3033", fullName: "Tariro Jane Moyo", email: cells[4], phone: cells[3], offer: { people: [{ fullName: "Tariro Jane Moyo", idNumber: cells[2] }], address: cells[5], quote } };
+    store.applicationsForStand = vi.fn(async () => [
+      { ...own, fullName: "Wrong Test Buyer", email: "wrong@example.test", offer: { ...own.offer, people: [{ fullName: "Wrong Test Buyer", idNumber: "WRONG" }] } }, own,
+    ]);
+    const result = await resumeSoldPurchaser(store, buyer);
+    expect(result.kind).toBe("agreement");
+    expect(result.purchaser?.agreement?.quote?.priceCents).toBe(900000);
+    expect(result.purchaser?.agreement?.purchaserEmail).toBe(cells[4]);
+    expect(store.applicationsForStand).toHaveBeenCalledWith("3033");
+    expect(mutate).not.toHaveBeenCalled();
+    expect(result).not.toHaveProperty("accessToken");
+  });
+  it("does not read any reservation when primary identity fails", async () => {
+    const { store } = fixture("Sold");
+    store.applicationsForStand = vi.fn(async () => []);
+    await resumeSoldPurchaser(store, { ...buyer, email: "wrong@example.test" });
+    expect(store.applicationsForStand).not.toHaveBeenCalled();
   });
   it("reads only primary Inventory, even with a conflicting mirror configuration", async () => {
     vi.stubGlobal("Deno", { env: { get: (name: string) => ({ KUMVURA_INVENTORY_SOURCE_SPREADSHEET_ID: "primary-test", KUMVURA_INVENTORY_MIRROR_SPREADSHEET_ID: "mirror-test", KUMVURA_INVENTORY_SOURCE_SHEET: "Wrong tab" })[name] } });

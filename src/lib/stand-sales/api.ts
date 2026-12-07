@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import type { SaleAgreementInput } from "../../../supabase/functions/_shared/sale-agreement";
 
 export class StandSalesApiError extends Error {
   code?: string;
@@ -35,6 +36,11 @@ export interface AgreementPurchaser {
   firstName: string;
   surname: string;
   idNumber: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  sizeSqm?: number | null;
+  agreement?: SaleAgreementInput;
 }
 
 export interface ApplicationView {

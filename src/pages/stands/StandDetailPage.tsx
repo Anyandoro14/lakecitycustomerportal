@@ -107,7 +107,10 @@ export default function StandDetailPage() {
     try {
       if (sold) {
         const result = await standSalesApi.resumeSold({ standNumber, firstName, surname, idNumber: resumeId, phone, email, address: resumeAddress });
-        if (result.kind === "agreement") setAgreementPurchaser(result.purchaser);
+        if (result.kind === "agreement") {
+          setAgreementPurchaser(result.purchaser);
+          navigate(`/stands/${standNumber}/agreement`, { state: { purchaser: result.purchaser } });
+        }
         else {
           setStand((current) => current ? { ...current, available: true, status: "Available" } : current);
           setStep("contact");

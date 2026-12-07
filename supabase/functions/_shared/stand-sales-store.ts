@@ -208,6 +208,10 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
       const row = asRow(await must(await db.from("stand_sales_applications").select("*").eq("id", id).maybeSingle(), "get application"));
       return row ? rowApp(row) : null;
     },
+    async applicationsForStand(standNumber) {
+      const rows = await must(await db.from("stand_sales_applications").select("*").eq("tenant_id", tenantId).eq("stand_number", standNumber), "agreement reservations");
+      return asRows(rows).map(rowApp);
+    },
     async saveOffer(id, offer, submittedAt) {
       await must(
         await db.from("stand_sales_applications").update({ offer, offer_submitted_at: submittedAt, stage: "offer" }).eq("id", id),

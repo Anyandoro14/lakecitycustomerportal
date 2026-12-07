@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import StandDetailPage from "./StandDetailPage";
+import StandAgreementPage from "./StandAgreementPage";
 
 const api = vi.hoisted(() => ({ listStands: vi.fn(), resumeSold: vi.fn(), start: vi.fn(), get: vi.fn(), saveDraft: vi.fn(), submitOffer: vi.fn(), startPayment: vi.fn(), createPortalLogin: vi.fn() }));
 vi.mock("@/lib/stand-sales/api", () => ({ standSalesApi: api }));
@@ -9,7 +10,7 @@ vi.mock("@/components/stand-sales/AmbientVideo", () => ({ AmbientVideo: () => nu
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
 function open() {
-  render(<MemoryRouter initialEntries={["/stands/3033"]}><Routes><Route path="/stands/:standNumber" element={<StandDetailPage />} /></Routes></MemoryRouter>);
+  render(<MemoryRouter initialEntries={["/stands/3033"]}><Routes><Route path="/stands/:standNumber" element={<StandDetailPage />} /><Route path="/stands/:standNumber/agreement" element={<StandAgreementPage />} /></Routes></MemoryRouter>);
 }
 async function enterIdentity() {
   await screen.findByLabelText("First name");
