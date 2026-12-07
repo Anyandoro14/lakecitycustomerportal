@@ -12,6 +12,11 @@ describe("owner-approved agreement rules", () => {
   it("uses the 5th as the due day", () => expect(agreementFromReservation(app).quote?.dueDay).toBe(5));
   it("keeps the USD 1750 deposit", () => expect(quoteBalance(200).downCents).toBe(175000));
   it("keeps the USD 500 wizard legal fee", () => expect(quoteBalance(200).legalFeeCents).toBe(50000));
+  it("sets the agreement drawing cost to USD 500", () => {
+    const text = renderSaleAgreement(agreementFromReservation(app));
+    const cost = text.match(/The costs of drawing this agreement is USD\$([\d.]+)/);
+    expect(Number(cost?.[1])).toBe(500);
+  });
   it("absorbs rounding in the last instalment", () => {
     const saved = savedAgreementQuote(app.offer);
     expect(saved?.lastInstalmentCents).toBe(15112);

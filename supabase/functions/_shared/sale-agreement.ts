@@ -179,7 +179,7 @@ export function renderSaleAgreement(input: SaleAgreementInput): string {
     "Notwithstanding any express or implied provisions of this agreement to the contrary, any latitude or extension of time which may be allowed by the Seller to Purchaser in respect of payments due hereunder or any relaxation of any provisions of this Agreement shall not under any circumstances be deemed to be a waiver for the Seller’s rights under this Agreement.",
     "",
     "16. COSTS",
-    "The costs of drawing this agreement is USD$525.00 and is payable by both parties in equal shares on signing of this agreement.",
+    "The costs of drawing this agreement is USD$500.00 and is payable by both parties in equal shares on signing of this agreement.",
     "",
     `THUS DONE AND SIGNED AT Harare THIS _____ DAY OF ____________ ${SALE_AGREEMENT_YEAR}.`,
     "",
