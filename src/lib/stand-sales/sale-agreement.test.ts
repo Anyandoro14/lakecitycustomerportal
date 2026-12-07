@@ -12,10 +12,12 @@ describe("owner-approved agreement rules", () => {
   it("uses the 5th as the due day", () => expect(agreementFromReservation(app).quote?.dueDay).toBe(5));
   it("keeps the USD 1750 deposit", () => expect(quoteBalance(200).downCents).toBe(175000));
   it("keeps the USD 500 wizard legal fee", () => expect(quoteBalance(200).legalFeeCents).toBe(50000));
-  it("retains the lawyer's USD 525 drawing cost", () => {
+  it("states the USD 500 drawing cost, matching the pay screen legal fee", () => {
     const text = renderSaleAgreement(agreementFromReservation(app));
     const cost = text.match(/The costs of drawing this agreement is USD\$([\d.]+)/);
-    expect(Number(cost?.[1])).toBe(525);
+    expect(Number(cost?.[1])).toBe(500);
+    expect(text).toContain("The costs of drawing this agreement is USD$500.00 and is payable by both parties in equal shares on signing of this agreement.");
+    expect(text).not.toContain("525");
   });
   it("absorbs rounding in the last instalment", () => {
     const saved = savedAgreementQuote(app.offer);
@@ -101,10 +103,13 @@ describe("VAT wording and the price of the selected stand", () => {
     expect(text).not.toMatch(/\b15\s*%/);
     expect(text).not.toContain("Payment of 15% VAT.");
   });
-  it("leaves clause 4.2, the drawing cost and the servicing period as the lawyer wrote them", () => {
+  it("keeps clause 4.2 and states the USD 500 drawing cost and the forty-eight month servicing period", () => {
     expect(text).toContain("4.2 The Purchaser shall be responsible for the payment of Vat, Endowment, rates in advance,");
-    expect(text).toContain("The costs of drawing this agreement is USD$525.00");
-    expect(text).toContain("within twelve (24) months");
+    expect(text).toContain("The costs of drawing this agreement is USD$500.00");
+    expect(text).toContain("To implement the following within forty-eight (48) months from the date of this Agreement:");
+    expect(text).not.toContain("525");
+    expect(text).not.toContain("twelve (24)");
+    expect(text).not.toMatch(/twelve/i);
     expect(text).toContain("Payment of 10% of the value of the Stand being Endowment fee");
   });
   it("shows each stand's own saved offer price", () => {

@@ -87,7 +87,10 @@ describe("agreement printing after payment", () => {
     for (const value of ["Test Client", "1 Test Road, Harare, Zimbabwe", "$22,500.00", "$1,750.00", "$20,750.00", "$432.29", "$432.37", "FORTY EIGHT (48) months", "due on the 5th of each month, with effect from 5 December 2026", INK_INSTRUCTION]) expect(text).toContain(value);
     expect(text.match(/SIGNED AT Harare/g)).toHaveLength(1);
     expect(text).toContain("THUS DONE AND SIGNED AT ____________________ THIS");
-    expect(text).toContain("USD$525.00");
+    expect(text).toContain("USD$500.00");
+    expect(text).not.toContain("525");
+    expect(text).not.toContain("twelve (24)");
+    expect(text).toContain("within forty-eight (48) months");
     expect(sheet.querySelector("button, input, canvas, iframe")).toBeNull();
     expect(screen.queryByRole("button", { name: /electronically|docusign|send/i })).not.toBeInTheDocument();
   });
