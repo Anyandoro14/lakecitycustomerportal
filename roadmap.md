@@ -3,3 +3,8 @@
 - [x] Add the supplied estate and product imagery with responsive, accessible presentation.
 - [x] Verify SEO, WhatsApp demo links, no-pricing copy, and mobile/desktop rendering.
 - [x] Confirm `/landdevelopertools` in the preview and publish production.
+## Sold purchaser agreement gate
+- [x] Add primary-sheet-only exact B–G matching with no sale/payment/account writes.
+- [x] Open the agreement directly for matched purchasers and add isolated A4 ink-signature printing.
+- [x] Test Sold, mismatched/incomplete identity, Available, other statuses, and browser flow (56 tests and isolated desktop/mobile flow; real purchaser not exercised).
+- [ ] Supply the existing agreement body (waiting for the owner's document; retain a labelled placeholder meanwhile).

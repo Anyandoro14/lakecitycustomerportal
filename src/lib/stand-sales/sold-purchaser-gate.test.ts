@@ -1,0 +1,97 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createApplication, resumeSoldPurchaser, type SalesStore } from "../../../supabase/functions/_shared/stand-sales-service.ts";
+import { matchesSoldPurchaser, PURCHASER_MISMATCH } from "../../../supabase/functions/_shared/sold-purchaser-gate.ts";
+import { readKumvuraPrimaryStand } from "../../../supabase/functions/_shared/kumvura-inventory-sheets.ts";
+
+vi.mock("../../../supabase/functions/_shared/google-sheets-auth.ts", () => ({ getGoogleSheetsAccessToken: async () => "test-token" }));
+
+const cells = ["Tariro Jane", "Moyo", "63-123456-A-12", "+263 77 123 4567", "tariro@example.test", "1 Lake Road, Harare"];
+const buyer = { standNumber: "3033", firstName: " tariro   JANE ", surname: " MOYO ", idNumber: " 63-123456-a-12 ", phone: "(263)771234567", email: " TARIRO@EXAMPLE.TEST ", address: " 1  lake ROAD,   HARARE " };
+
+function fixture(statusRaw: string, customerCells = cells) {
+  const row = { standNumber: "3033", row1Based: 2, statusRaw, areaSqm: 200, customerCells: [...customerCells] };
+  const mutate = vi.fn(() => { throw new Error("A read-only gate must not mutate anything"); });
+  const store = {
+    readPrimaryStand: vi.fn(async () => row),
+    // The listing path writes the mirror: the gate must not call it either.
+    listStands: mutate, standByNumber: mutate, insertApplication: mutate, saveOffer: mutate,
+    saveWizardDraft: mutate, clearWizardDraft: mutate, createSignedIdUpload: mutate,
+    insertAttempt: mutate, markAttempt: mutate, applyPayment: mutate, queueEmail: mutate,
+    createPortalUser: mutate, setPortalUser: mutate,
+  } as unknown as SalesStore;
+  return { store, mutate, row };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("primary Sold purchaser gate", () => {
+  it("advances directly to agreement for all six normalized matches without touching the sheet", async () => {
+    const { store, mutate, row } = fixture("  sOlD  ");
+    const before = structuredClone(row);
+    expect(await resumeSoldPurchaser(store, buyer)).toEqual({ kind: "agreement", purchaser: { standNumber: "3033", firstName: cells[0], surname: cells[1], idNumber: cells[2] } });
+    expect(row).toEqual(before);
+    expect(mutate).not.toHaveBeenCalled();
+  });
+  it.each(["firstName", "surname", "idNumber", "phone", "email", "address"] as const)("refuses a single %s mismatch without creating or writing", async (field) => {
+    const { store, mutate } = fixture("Sold");
+    expect(await resumeSoldPurchaser(store, { ...buyer, [field]: "different" })).toEqual({ error: PURCHASER_MISMATCH, code: "purchaser_mismatch" });
+    expect(mutate).not.toHaveBeenCalled();
+  });
+  it.each([0, 1, 2, 3, 4, 5])("refuses when sheet identity cell %i is blank", async (index) => {
+    const incomplete = [...cells];
+    incomplete[index] = "  ";
+    const { store, mutate } = fixture("Sold", incomplete);
+    expect(await resumeSoldPurchaser(store, buyer)).toEqual({ error: PURCHASER_MISMATCH, code: "purchaser_mismatch" });
+    expect(mutate).not.toHaveBeenCalled();
+  });
+  it("leaves Available on the normal new-buyer path even with incomplete purchaser cells", async () => {
+    const { store, mutate } = fixture("Available", []);
+    expect(await resumeSoldPurchaser(store, buyer)).toEqual({ kind: "new-buyer" });
+    expect(mutate).not.toHaveBeenCalled();
+  });
+  it.each(["Sold - Cash", "Sold — Cash", "", "Reserved"])("does not enable the override for %j", async (status) => {
+    const { store, mutate } = fixture(status);
+    expect(await resumeSoldPurchaser(store, buyer)).toEqual({ error: "Sorry, this stand is no longer available.", code: "stand_unavailable" });
+    expect(mutate).not.toHaveBeenCalled();
+  });
+  it("does not strip ID punctuation or collapse ID internal spaces", () => {
+    expect(matchesSoldPurchaser(cells, { ...buyer, idNumber: "63123456A12" })).toBe(false);
+    expect(matchesSoldPurchaser(cells, { ...buyer, idNumber: "63- 123456-A-12" })).toBe(false);
+  });
+  it("rejects names-only matches and phones with no digits", () => {
+    expect(matchesSoldPurchaser(cells, { ...buyer, email: "" })).toBe(false);
+    const badPhone = [...cells]; badPhone[3] = "---";
+    expect(matchesSoldPurchaser(badPhone, { ...buyer, phone: "---" })).toBe(false);
+  });
+  it("blocks direct start for Sold before any write-capable listing call", async () => {
+    const { store, mutate } = fixture("Sold");
+    await expect(createApplication(store, { ...buyer, fullName: "Tariro Jane Moyo" })).rejects.toMatchObject({ message: PURCHASER_MISMATCH });
+    expect(mutate).not.toHaveBeenCalled();
+  });
+  it("allows the existing application creation for Available without writing purchaser cells", async () => {
+    const { store } = fixture("Available");
+    const insert = vi.fn(async () => ({ id: "new-application", standNumber: "3033" }));
+    store.standByNumber = vi.fn(async () => ({ id: "inventory", standNumber: "3033", available: true, sizeSqm: 200 }));
+    store.insertApplication = insert as unknown as SalesStore["insertApplication"];
+    const result = await createApplication(store, { standNumber: "3033", fullName: "Tariro Jane Moyo", email: "tariro@example.test", phone: "+263771234567" });
+    expect(result.applicationId).toBe("new-application");
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(store.saveOffer).not.toHaveBeenCalled();
+  });
+  it("fails closed if the primary read fails instead of using the mirror or database", async () => {
+    const { store, mutate } = fixture("Sold");
+    store.readPrimaryStand = vi.fn(async () => { throw new Error("primary unavailable"); });
+    await expect(resumeSoldPurchaser(store, buyer)).rejects.toThrow("primary unavailable");
+    expect(mutate).not.toHaveBeenCalled();
+  });
+  it("reads only primary Inventory, even with a conflicting mirror configuration", async () => {
+    vi.stubGlobal("Deno", { env: { get: (name: string) => ({ KUMVURA_INVENTORY_SOURCE_SPREADSHEET_ID: "primary-test", KUMVURA_INVENTORY_MIRROR_SPREADSHEET_ID: "mirror-test", KUMVURA_INVENTORY_SOURCE_SHEET: "Wrong tab" })[name] } });
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL) => new Response(JSON.stringify({ values: [["3033", ...cells, "", "", "200", "Sold"]] }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await readKumvuraPrimaryStand("3033"))?.statusRaw).toBe("Sold");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const url = decodeURIComponent(String(fetchMock.mock.calls[0]?.[0]));
+    expect(url).toContain("/spreadsheets/primary-test/values/Inventory!A2:K2000");
+    expect(url).not.toContain("mirror-test");
+  });
+});

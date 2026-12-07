@@ -4,6 +4,8 @@
 import { buildStoredOffer, documentOwnedBy, idFileError, validateOfferRecord } from "./offer-validation.ts";
 import { writeKumvuraOfferToPrimarySheet } from "./kumvura-inventory-sheets.ts";
 import { kumvuraCustomerFromWizardApplication } from "./kumvura-sheet-customer.ts";
+import { matchesSoldPurchaser, PURCHASER_MISMATCH, type PurchaserIdentity } from "./sold-purchaser-gate.ts";
+import type { KumvuraSheetRow } from "./kumvura-inventory-sheets.ts";
 import { renderStandSalesEmail } from "./stand-sales-email.ts";
 import { DUE_NOW_CENTS, VAT_NOTE, bandOf, priceBands, standPriceCents } from "./stand-pricing.ts";
 import {
@@ -78,6 +80,7 @@ export interface StaffQueueRow {
 }
 
 export interface SalesStore {
+  readPrimaryStand(standNumber: string): Promise<KumvuraSheetRow | null>;
   listStands(): Promise<StandListing[]>;
   standByNumber(standNumber: string): Promise<{ id: string; standNumber: string; available: boolean; sizeSqm: number | null } | null>;
   insertApplication(row: {
@@ -292,6 +295,11 @@ export function validateOffer(input: Record<string, unknown>, fullName: string) 
 }
 
 export async function createApplication(store: SalesStore, input: { standNumber: string; fullName: string; email: string; phone: string }) {
+  // Check before standByNumber: the listing path synchronizes sheet/database state.
+  const primary = await store.readPrimaryStand(String(input.standNumber ?? "").trim());
+  if (primary && primary.statusRaw.trim().toLowerCase() !== "available") {
+    throw new SalesError(200, primary.statusRaw.trim().toLowerCase() === "sold" ? PURCHASER_MISMATCH : "Sorry, this stand is no longer available.", "stand_unavailable");
+  }
   const errors = validateContact(input);
   if (Object.keys(errors).length) throw new SalesError(400, Object.values(errors)[0], "invalid_contact");
   const stand = await store.standByNumber(input.standNumber.trim());
@@ -307,6 +315,22 @@ export async function createApplication(store: SalesStore, input: { standNumber:
     accessTokenHash: await sha256Hex(accessToken),
   });
   return { applicationId: app.id, accessToken, standNumber: app.standNumber };
+}
+
+/** Sold resume is read-only and never calls start, even when a browser has an old session. */
+export async function resumeSoldPurchaser(store: SalesStore, input: PurchaserIdentity & { standNumber: string }) {
+  const standNumber = String(input.standNumber ?? "").trim();
+  const primary = await store.readPrimaryStand(standNumber);
+  const status = primary?.statusRaw.trim().toLowerCase();
+  if (status === "available") return { kind: "new-buyer" as const };
+  if (!primary || status !== "sold") {
+    return { error: "Sorry, this stand is no longer available.", code: "stand_unavailable" };
+  }
+  if (!matchesSoldPurchaser(primary.customerCells, input)) {
+    return { error: PURCHASER_MISMATCH, code: "purchaser_mismatch" };
+  }
+  const [firstName, surname, idNumber] = primary.customerCells;
+  return { kind: "agreement" as const, purchaser: { standNumber, firstName, surname, idNumber } };
 }
 
 export async function submitOffer(store: SalesStore, input: { applicationId: string; accessToken: string; offer: Record<string, unknown> }) {

@@ -279,6 +279,7 @@ describe("start payment uses the re-check", () => {
     let inserted = 0;
     let stage: "offer" | "paid" = "offer";
     const store = {
+      readPrimaryStand: async () => null,
       listStands: async () => [],
       standByNumber: async () => ({ id: "inv-1", standNumber: "3076", available: true, sizeSqm: 1622 }),
       insertApplication: async () => { throw new Error("unused"); },

@@ -27,6 +27,14 @@ export interface StandCard {
   priceCents: number | null;
   band: "A" | "B" | "C" | null;
   available: boolean;
+  status?: string | null;
+}
+
+export interface AgreementPurchaser {
+  standNumber: string;
+  firstName: string;
+  surname: string;
+  idNumber: string;
 }
 
 export interface ApplicationView {
@@ -60,6 +68,8 @@ async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T
 }
 
 export const standSalesApi = {
+  resumeSold: (input: { standNumber: string; firstName: string; surname: string; idNumber: string; phone: string; email: string; address: string }) =>
+    invoke<{ kind: "agreement"; purchaser: AgreementPurchaser } | { kind: "new-buyer" }>("stand-sales", { action: "resume-sold", ...input }),
   listStands: () => invoke<{ stands: StandCard[] }>("stand-sales", { action: "list-stands" }),
   start: (input: { standNumber: string; fullName: string; email: string; phone: string }) =>
     invoke<{ applicationId: string; accessToken: string; standNumber: string }>("stand-sales", { action: "start", ...input }),

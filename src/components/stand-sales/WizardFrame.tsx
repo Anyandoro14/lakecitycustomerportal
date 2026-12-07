@@ -77,7 +77,7 @@ function Stepper({ step }: { step: number }) {
   );
 }
 
-export function WizardFrame({ step, children, backdrop }: { step: number; children: ReactNode; backdrop?: WizardBackdrop }) {
+export function WizardFrame({ step, children, backdrop, agreement = false }: { step: number; children: ReactNode; backdrop?: WizardBackdrop; agreement?: boolean }) {
   return (
     <div className="lc-wizard relative isolate min-h-screen overflow-hidden bg-[var(--lc-page)] font-body">
       {backdrop && <Backdrop backdrop={backdrop} />}
@@ -87,13 +87,13 @@ export function WizardFrame({ step, children, backdrop }: { step: number; childr
             <img src="/logo-wordmark-white.png" alt="LakeCity" className="h-7 sm:h-8" />
             <span className="font-display text-lg text-[var(--lc-soft)]">Stand sales</span>
           </Link>
-          <p className="hidden text-sm text-[var(--lc-cream)] sm:block">
+          {!agreement && <p className="hidden text-sm text-[var(--lc-cream)] sm:block">
             USD <span className="font-semibold text-[var(--lc-gold-top)]">2,250</span> due at the start
-          </p>
+          </p>}
         </div>
       </header>
-      <Stepper step={step} />
-      <div className="container pt-4">
+      {!agreement && <Stepper step={step} />}
+      {!agreement && <div className="container pt-4">
         <p className="text-xs text-[var(--lc-soft)]">Step {step + 1} of {STEPS.length}: {STEPS[step]}</p>
         <div
           role="progressbar"
@@ -105,7 +105,7 @@ export function WizardFrame({ step, children, backdrop }: { step: number; childr
         >
           <div className="h-full bg-[var(--lc-gold)]" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
         </div>
-      </div>
+      </div>}
       <main className="container pb-16 pt-8">{children}</main>
     </div>
   );

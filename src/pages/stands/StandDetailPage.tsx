@@ -5,12 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { OfferStepForm } from "@/components/stand-sales/OfferStepForm";
+import { AgreementStep } from "@/components/stand-sales/AgreementStep";
 import { offerPayload, type OfferStepValue } from "@/lib/stand-sales/offer-payload";
 import { AmbientVideo } from "@/components/stand-sales/AmbientVideo";
 import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { textFieldGuard } from "@/lib/stand-sales/field-guard";
 import { stripLocationMetadata } from "@/lib/stand-sales/id-file";
-import { standSalesApi, type StandCard } from "@/lib/stand-sales/api";
+import { standSalesApi, type AgreementPurchaser, type StandCard } from "@/lib/stand-sales/api";
 import { sectionTitle } from "@/lib/stand-sales/kumvura-map";
 import { formatMoney } from "@/lib/stand-sales/money";
 import { readStandSession, saveStandSession } from "@/lib/stand-sales/session";
@@ -36,6 +37,12 @@ export default function StandDetailPage() {
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [savedHint, setSavedHint] = useState(false);
+  const [firstName, setFirstName] = useState("");
+  const [surname, setSurname] = useState("");
+  const [resumeId, setResumeId] = useState("");
+  const [resumeAddress, setResumeAddress] = useState("");
+  const [agreementPurchaser, setAgreementPurchaser] = useState<AgreementPurchaser | null>(null);
+  const sold = stand?.status?.trim().toLowerCase() === "sold";
 
   useEffect(() => {
     let cancelled = false;
@@ -53,6 +60,7 @@ export default function StandDetailPage() {
   }, [standNumber]);
 
   useEffect(() => {
+    if (!stand?.available) return;
     const session = readStandSession();
     if (!session || session.standNumber !== standNumber) return;
     standSalesApi.get(session.applicationId, session.accessToken).then((res) => {
@@ -71,9 +79,10 @@ export default function StandDetailPage() {
       if (typeof server.accepted === "boolean") setAccepted(server.accepted);
       if (server.step) setStep(server.step);
     }).catch(() => undefined);
-  }, [standNumber]);
+  }, [standNumber, stand?.available]);
 
   useEffect(() => {
+    if (!stand?.available) return;
     const handle = window.setTimeout(() => {
       const draft: WizardDraft = {
         fullName, email, phone, step, peopleCount, people, address, accepted, signature, savedAt: new Date().toISOString(),
@@ -86,7 +95,7 @@ export default function StandDetailPage() {
       }
     }, DRAFT_DELAY_MS);
     return () => window.clearTimeout(handle);
-  }, [standNumber, fullName, email, phone, step, peopleCount, people, address, accepted, signature]);
+  }, [standNumber, stand?.available, fullName, email, phone, step, peopleCount, people, address, accepted, signature]);
 
   const offerValue: OfferStepValue = { purchaserName: fullName, peopleCount, people, address, accepted, signature };
   const section = sectionTitle(standNumber);
@@ -96,6 +105,15 @@ export default function StandDetailPage() {
     setBusy(true);
     setFormError(null);
     try {
+      if (sold) {
+        const result = await standSalesApi.resumeSold({ standNumber, firstName, surname, idNumber: resumeId, phone, email, address: resumeAddress });
+        if (result.kind === "agreement") setAgreementPurchaser(result.purchaser);
+        else {
+          setStand((current) => current ? { ...current, available: true, status: "Available" } : current);
+          setStep("contact");
+        }
+        return;
+      }
       const existing = readStandSession();
       if (!existing || existing.standNumber !== standNumber) {
         const started = await standSalesApi.start({ standNumber, fullName, email, phone });
@@ -160,6 +178,14 @@ export default function StandDetailPage() {
     }
   }
 
+  if (agreementPurchaser) {
+    return (
+      <WizardFrame step={0} agreement backdrop={WIZARD_BACKDROPS.offer}>
+        <AgreementStep purchaser={agreementPurchaser} />
+      </WizardFrame>
+    );
+  }
+
   return (
     <WizardFrame step={step === "contact" ? 0 : 1} backdrop={WIZARD_BACKDROPS.offer}>
       <Link to="/stands" className="text-sm text-[var(--lc-soft)] hover:text-[var(--lc-cream)]">← All stands</Link>
@@ -177,28 +203,34 @@ export default function StandDetailPage() {
               <p className="lc-eyebrow !text-[var(--lc-gold-top)]">Your stand</p>
               <h1 className="font-display text-4xl">Stand {stand.standNumber}</h1>
               <p className="text-sm">{stand.sizeSqm} m²{section ? ` · ${section}` : ` · Phase ${stand.phase}${stand.band ? ` · Range ${stand.band}` : ""}`}</p>
-              <p className="!text-[var(--lc-cream)] font-display text-2xl">{formatMoney(stand.priceCents)} incl. 15.5% VAT</p>
+              {!sold && <><p className="!text-[var(--lc-cream)] font-display text-2xl">{formatMoney(stand.priceCents)} incl. 15.5% VAT</p>
               <p className="lc-row !mt-4"><span>Down payment</span><span className="font-semibold text-[var(--lc-cream)]">$1,750.00</span></p>
               <p className="lc-row !mt-0"><span>Legal fee</span><span className="font-semibold text-[var(--lc-cream)]">$500.00</span></p>
               <p className="lc-row !mt-0 items-baseline"><span className="text-[var(--lc-cream)]">Due now</span><span className="font-display text-2xl text-[var(--lc-gold-top)]">$2,250.00</span></p>
-              {!stand.available && <p className="!text-[var(--lc-gold-top)]">This stand is reserved.</p>}
+              </>}
+              {!stand.available && !sold && <p className="!text-[var(--lc-gold-top)]">This stand is reserved.</p>}
             </CardContent>
           </Card>
-          {stand.available && step === "contact" && (
+          {(sold || (stand.available && step === "contact")) && (
             <form onSubmit={saveContact} className="lc-glass lc-fade-up lc-stagger-1 space-y-4 p-6 sm:p-8" data-testid="contact-form" autoComplete="off">
               <h2 className="font-display text-3xl">Your details</h2>
               {savedHint && <p className="text-sm text-[var(--lc-soft)]">Saved</p>}
-              <TextField id="contactFullName" label="Full name" value={fullName} onChange={setFullName} />
+              {sold ? <>
+                <TextField id="purchaserFirstName" label="First name" value={firstName} onChange={setFirstName} />
+                <TextField id="purchaserSurname" label="Surname" value={surname} onChange={setSurname} />
+                <TextField id="purchaserId" label="National ID or passport" value={resumeId} onChange={setResumeId} />
+                <TextField id="purchaserAddress" label="Address" value={resumeAddress} onChange={setResumeAddress} />
+              </> : <TextField id="contactFullName" label="Full name" value={fullName} onChange={setFullName} />}
               <TextField id="contactEmail" label="Email" value={email} onChange={setEmail} />
               <TextField id="contactPhone" label="Phone" value={phone} onChange={setPhone} />
-              {formError && <p className="text-sm text-[#f3a29d]">{formError}</p>}
+              {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" className="lc-btn-outline h-12" asChild><Link to="/stands">Back</Link></Button>
-                <Button type="submit" className="lc-btn-gold h-12 w-full sm:w-auto sm:px-8" disabled={busy}>{busy ? "Saving…" : "Continue to the offer"}</Button>
+                <Button type="submit" className="lc-btn-gold h-12 w-full sm:w-auto sm:px-8" disabled={busy}>{busy ? (sold ? "Checking…" : "Saving…") : (sold ? "Continue to Agreement of Sale" : "Continue to the offer")}</Button>
               </div>
             </form>
           )}
-          {stand.available && step === "offer" && (
+          {!sold && stand.available && step === "offer" && (
             <OfferStepForm
               value={offerValue}
               saved={savedHint}

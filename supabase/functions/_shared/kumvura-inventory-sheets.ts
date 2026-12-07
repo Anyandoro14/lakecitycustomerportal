@@ -175,6 +175,17 @@ async function lookupStandRow(
   return parseKumvuraInventoryRows(values).get(String(standNumber).trim()) ?? null;
 }
 
+/** Fresh read only. No mirror access, synchronization, database mutation or fallback. */
+export async function readKumvuraPrimaryStand(standNumber: string): Promise<KumvuraSheetRow | null> {
+  const config = resolveKumvuraInventorySheetConfig();
+  const accessToken = await getGoogleSheetsAccessToken();
+  return lookupStandRow(accessToken, {
+    ...config,
+    sourceSpreadsheetId: Deno.env.get("KUMVURA_INVENTORY_SOURCE_SPREADSHEET_ID")?.trim() || DEFAULT_KUMVURA_SOURCE_SPREADSHEET_ID,
+    sourceSheetTitle: "Inventory",
+  }, standNumber, "source");
+}
+
 /** After offer submit: write purchaser columns B–G on the primary inventory sheet only. */
 export async function writeKumvuraOfferToPrimarySheet(
   standNumber: string,

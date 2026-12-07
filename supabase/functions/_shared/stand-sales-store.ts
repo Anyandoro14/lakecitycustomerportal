@@ -5,6 +5,7 @@ import {
   isKumvuraSheetAvailable,
   markKumvuraStandSoldInSheets,
   normalizeKumvuraSheetStatus,
+  readKumvuraPrimaryStand,
   syncKumvuraInventorySheets,
   type KumvuraSheetRow,
 } from "./kumvura-inventory-sheets.ts";
@@ -126,6 +127,7 @@ async function mirrorSheetRowsToInventory(
 
 export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
   return {
+    readPrimaryStand: readKumvuraPrimaryStand,
     async listStands() {
       let sourceByStand: Map<string, KumvuraSheetRow> | null = null;
       try {
@@ -157,7 +159,7 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
             phase: row.phase ? String(row.phase) : null,
             landUse: row.land_use ? String(row.land_use) : null,
             sizeSqm: row.area_sqm == null ? null : Number(row.area_sqm),
-            status: row.status ? String(row.status) : null,
+            status: sheetRow ? sheetRow.statusRaw : row.status ? String(row.status) : null,
             wizardSaleStatus: row.wizard_sale_status ? String(row.wizard_sale_status) : null,
             paid: paidSet.has(standNumber),
             sheetAvailable: sourceByStand
