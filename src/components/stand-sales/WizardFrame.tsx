@@ -78,6 +78,17 @@ function Stepper({ step }: { step: number }) {
 }
 
 export function WizardFrame({ step, children, backdrop, agreement = false }: { step: number; children: ReactNode; backdrop?: WizardBackdrop; agreement?: boolean }) {
+  if (agreement) return (
+    <div className="lc-agreement min-h-screen bg-background text-foreground font-body">
+      <header className="border-b border-border bg-card">
+        <div className="container flex flex-wrap items-center justify-between gap-4 py-4">
+          <Link to="/stands" className="font-display text-xl">LakeCity</Link>
+          <Link to="/stands" className="text-sm underline underline-offset-4">← Back to stands</Link>
+        </div>
+      </header>
+      <main className="container pb-16 pt-8">{children}</main>
+    </div>
+  );
   return (
     <div className="lc-wizard relative isolate min-h-screen overflow-hidden bg-[var(--lc-page)] font-body">
       {backdrop && <Backdrop backdrop={backdrop} />}

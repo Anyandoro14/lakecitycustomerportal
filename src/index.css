@@ -181,6 +181,30 @@ All colors MUST be HSL.
   min-width: 44px;
 }
 
+/* Agreement is a monochrome document, independent of the wizard and portal theme. */
+@layer components {
+  .lc-agreement {
+    --background: 0 0% 96%;
+    --foreground: 0 0% 0%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 0%;
+    --primary: 0 0% 0%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 0% 92%;
+    --secondary-foreground: 0 0% 0%;
+    --accent: 0 0% 90%;
+    --accent-foreground: 0 0% 0%;
+    --muted: 0 0% 94%;
+    --muted-foreground: 0 0% 30%;
+    --border: 0 0% 75%;
+    --input: 0 0% 60%;
+    --ring: 0 0% 0%;
+  }
+  .lc-agreement .agreement-paper {
+    font-family: Georgia, "Times New Roman", serif;
+  }
+}
+
 /* ---------- Stand-sales wizard: dark luxury theme (scoped to .lc-wizard) ---------- */
 @layer components {
   .lc-wizard {
