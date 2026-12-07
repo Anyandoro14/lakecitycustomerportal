@@ -17,5 +17,5 @@
 - [x] Agreement printable only when paid and after exact offer retype; portal page shows status and Print.
 - [x] "Continue to the offer" answers from the database, times out after 20 s and reuses an open same-email contact row.
 - [ ] Waiting on owner: approve `supabase/pending/agreement_printed.sql` so "I have printed" and the staff received/countersigned marks can be saved; staff buttons do not exist in this project yet.
-- [ ] Waiting on owner: wording for customers who live in Zimbabwe (placeholder shown).
+- [x] Owner-confirmed wording for customers who live in Zimbabwe replaces the placeholder in the wizard and portal.
 

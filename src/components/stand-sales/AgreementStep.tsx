@@ -35,7 +35,7 @@ export function AgreementInstructions() {
   return <div data-testid="agreement-instructions" className="space-y-2 border-l-2 border-border pl-4 text-sm">
     <p>Print this agreement of sale and sign it.</p>
     <p>If you live outside Zimbabwe, the Warwickshire team will send you a prepaid envelope. That envelope goes direct to LakeCity's lawyers for filing and the final signature.</p>
-    <p>[Placeholder for Alex, 7 Dec 2026: what a customer who lives in Zimbabwe does with the signed paper.]</p>
+    <p>If you live in Zimbabwe, you can sign your agreement of sale at the lawyers' office.</p>
   </div>;
 }
 

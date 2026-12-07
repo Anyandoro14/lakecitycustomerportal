@@ -78,12 +78,12 @@ describe("agreement printing after payment", () => {
     fireEvent.click(screen.getByLabelText("I have printed this agreement"));
     expect(screen.getByText(/not saved yet/)).toBeInTheDocument();
   });
-  it("shows the prepaid-envelope and Zimbabwe placeholder instructions without naming a courier or law firm", () => {
+  it("shows the prepaid-envelope and in-Zimbabwe instructions without naming a courier or law firm", () => {
     open();
     const block = screen.getByTestId("agreement-instructions");
     expect(block).toHaveTextContent("Print this agreement of sale and sign it.");
     expect(block).toHaveTextContent("If you live outside Zimbabwe, the Warwickshire team will send you a prepaid envelope. That envelope goes direct to LakeCity's lawyers for filing and the final signature.");
-    expect(block).toHaveTextContent("[Placeholder for Alex, 7 Dec 2026: what a customer who lives in Zimbabwe does with the signed paper.]");
+    expect(block).toHaveTextContent("If you live in Zimbabwe, you can sign your agreement of sale at the lawyers' office.");
     expect(block.textContent).not.toMatch(/DHL|FedEx|Chigwanda|Road|Street/i);
   });
 });
