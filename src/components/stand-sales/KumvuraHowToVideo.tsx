@@ -27,9 +27,22 @@ export function KumvuraHowToVideo() {
           Your browser can't play this video. <a href={KUMVURA_HOW_TO_VIDEO_SRC}>Download it</a>.
         </video>
       </div>
-      <p className="mt-3 text-sm text-[var(--lc-soft)]">
-        Steps: 1 Pick a stand on the map · 2 Get your quote · 3 Enter your details · 4 Sign the digital offer · 5 Pay — or pay as a bill through Zikimall (Warwickshire).
-      </p>
+      <ol className="mt-5 grid gap-3 border-t border-border/60 pt-5 sm:grid-cols-2" aria-label="How to purchase a stand">
+        {[
+          "Pick a stand on the map",
+          "Get your quote",
+          "Enter your details",
+          "Sign the digital offer",
+          "Pay — or pay as a bill through Zikimall (Warwickshire)",
+        ].map((step, index) => (
+          <li key={step} className={`flex items-start gap-3 rounded-md border border-border/60 bg-secondary/30 p-3 text-sm leading-6 text-[var(--lc-cream)] ${index === 4 ? "sm:col-span-2" : ""}`}>
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground" aria-hidden="true">
+              {index + 1}
+            </span>
+            <span>{step}</span>
+          </li>
+        ))}
+      </ol>
     </details>
   );
 }
