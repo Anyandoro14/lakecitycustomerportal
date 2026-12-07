@@ -5,6 +5,7 @@ import { buildStoredOffer, documentOwnedBy, idFileError, validateOfferRecord } f
 import { writeKumvuraOfferToPrimarySheet } from "./kumvura-inventory-sheets.ts";
 import { kumvuraCustomerFromWizardApplication } from "./kumvura-sheet-customer.ts";
 import { agreementFromReservation } from "./sale-agreement-record.ts";
+import { offerMismatches, type OfferMatchInput } from "./offer-match.ts";
 import { matchesSoldPurchaser, PURCHASER_MISMATCH, type PurchaserIdentity } from "./sold-purchaser-gate.ts";
 import type { KumvuraSheetRow } from "./kumvura-inventory-sheets.ts";
 import { renderStandSalesEmail } from "./stand-sales-email.ts";
@@ -57,6 +58,8 @@ export interface SalesApplication {
   paymentAmountCents: number | null;
   portalUserId: string | null;
   accessTokenHash: string;
+  /** Present only once the pending agreement_status column exists. */
+  agreementStatus?: string | null;
 }
 
 export interface StandListing {
@@ -92,6 +95,11 @@ export interface SalesStore {
     phone: string;
     accessTokenHash: string;
   }): Promise<SalesApplication>;
+  /** One database row. Never reads or synchronizes the inventory sheets. */
+  standForStart(standNumber: string): Promise<{ id: string; standNumber: string; available: boolean; status: string | null } | null>;
+  findOpenContact(standNumber: string, email: string): Promise<SalesApplication | null>;
+  reuseContact(id: string, patch: { fullName: string; phone: string; accessTokenHash: string }): Promise<void>;
+  applicationForPortalUser?(userId: string): Promise<SalesApplication | null>;
   getApplication(id: string): Promise<SalesApplication | null>;
   applicationsForStand?(standNumber: string): Promise<SalesApplication[]>;
   saveOffer(id: string, offer: Record<string, unknown>, submittedAt: string): Promise<void>;
@@ -296,31 +304,47 @@ export function validateOffer(input: Record<string, unknown>, fullName: string) 
   return validateOfferRecord(input, fullName);
 }
 
+/** Start answers from the database only; the sheet sync stays on the listing and payment paths. */
 export async function createApplication(store: SalesStore, input: { standNumber: string; fullName: string; email: string; phone: string }) {
-  // Check before standByNumber: the listing path synchronizes sheet/database state.
-  const primary = await store.readPrimaryStand(String(input.standNumber ?? "").trim());
-  if (primary && primary.statusRaw.trim().toLowerCase() !== "available") {
-    throw new SalesError(200, primary.statusRaw.trim().toLowerCase() === "sold" ? PURCHASER_MISMATCH : "Sorry, this stand is no longer available.", "stand_unavailable");
-  }
   const errors = validateContact(input);
   if (Object.keys(errors).length) throw new SalesError(400, Object.values(errors)[0], "invalid_contact");
-  const stand = await store.standByNumber(input.standNumber.trim());
+  const stand = await store.standForStart(String(input.standNumber ?? "").trim());
   if (!stand) throw new SalesError(404, "That stand is not in this campaign.", "stand_missing");
-  if (!stand.available) throw new SalesError(409, "Sorry, this stand is no longer available.", "stand_unavailable");
+  if (!stand.available) {
+    const sold = (stand.status ?? "").trim().toLowerCase() === "sold";
+    throw new SalesError(sold ? 200 : 409, sold ? PURCHASER_MISMATCH : "Sorry, this stand is no longer available.", "stand_unavailable");
+  }
   const accessToken = newAccessToken();
-  const app = await store.insertApplication({
-    standInventoryId: stand.id,
-    standNumber: stand.standNumber,
-    fullName: input.fullName.trim(),
-    email: input.email.trim(),
-    phone: input.phone.trim(),
-    accessTokenHash: await sha256Hex(accessToken),
-  });
+  const accessTokenHash = await sha256Hex(accessToken);
+  const fullName = input.fullName.trim(), email = input.email.trim(), phone = input.phone.trim();
+  // A retry by the same email continues its unfinished contact row instead of adding another.
+  const open = await store.findOpenContact(stand.standNumber, email);
+  if (open) {
+    await store.reuseContact(open.id, { fullName, phone, accessTokenHash });
+    return { applicationId: open.id, accessToken, standNumber: open.standNumber };
+  }
+  const app = await store.insertApplication({ standInventoryId: stand.id, standNumber: stand.standNumber, fullName, email, phone, accessTokenHash });
   return { applicationId: app.id, accessToken, standNumber: app.standNumber };
 }
 
+/** The agreement is released only for a paid application whose retyped offer matches exactly. */
+export async function matchOfferForAgreement(store: SalesStore, input: { applicationId: string; accessToken: string; match?: Partial<OfferMatchInput> }) {
+  const app = await requireBuyer(store, input.applicationId, input.accessToken);
+  if (app.stage !== "paid") throw new SalesError(409, "Your payment has not been confirmed yet.", "not_paid");
+  const mismatches = offerMismatches(app.offer, input.match);
+  return mismatches.length ? { mismatches } : { mismatches, agreement: agreementFromReservation(app) };
+}
+
+/** Signed-in portal view: status always, the document only once paid. */
+export async function portalAgreement(store: SalesStore, userId: string) {
+  const app = await store.applicationForPortalUser?.(userId) ?? null;
+  if (!app) return { found: false as const };
+  const paid = app.stage === "paid";
+  return { found: true as const, standNumber: app.standNumber, stage: app.stage, agreementStatus: app.agreementStatus ?? null, agreement: paid ? agreementFromReservation(app) : null };
+}
+
 /** Sold resume is read-only and never calls start, even when a browser has an old session. */
-export async function resumeSoldPurchaser(store: SalesStore, input: PurchaserIdentity & { standNumber: string }) {
+export async function resumeSoldPurchaser(store: SalesStore, input: PurchaserIdentity & { standNumber: string; match?: Partial<OfferMatchInput> }) {
   const standNumber = String(input.standNumber ?? "").trim();
   const primary = await store.readPrimaryStand(standNumber);
   const status = primary?.statusRaw.trim().toLowerCase();
@@ -344,8 +368,11 @@ export async function resumeSoldPurchaser(store: SalesStore, input: PurchaserIde
   });
   // Multiple reservations must not select an arbitrary buyer quote.
   const reservation = matching.length === 1 ? matching[0] : null;
-  return { kind: "agreement" as const, purchaser: { standNumber, firstName, surname, idNumber, phone, email, address, sizeSqm: primary.areaSqm,
-    ...(reservation ? { agreement: agreementFromReservation(reservation) } : {}),
+  // Printing needs a confirmed payment and an exact retype of the saved offer.
+  const paid = reservation?.stage === "paid";
+  const mismatches = paid && input.match ? offerMismatches(reservation.offer, input.match) : null;
+  return { kind: "agreement" as const, mismatches: mismatches?.length ? mismatches : undefined, purchaser: { standNumber, firstName, surname, idNumber, phone, email, address, sizeSqm: primary.areaSqm, paid,
+    ...(reservation && mismatches && mismatches.length === 0 ? { agreement: agreementFromReservation(reservation) } : {}),
   } };
 }
 

@@ -5,13 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { OfferStepForm } from "@/components/stand-sales/OfferStepForm";
-import { AgreementStep } from "@/components/stand-sales/AgreementStep";
 import { offerPayload, type OfferStepValue } from "@/lib/stand-sales/offer-payload";
 import { AmbientVideo } from "@/components/stand-sales/AmbientVideo";
 import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { textFieldGuard } from "@/lib/stand-sales/field-guard";
 import { stripLocationMetadata } from "@/lib/stand-sales/id-file";
-import { standSalesApi, type AgreementPurchaser, type StandCard } from "@/lib/stand-sales/api";
+import { standSalesApi, type StandCard } from "@/lib/stand-sales/api";
 import { sectionTitle } from "@/lib/stand-sales/kumvura-map";
 import { formatMoney } from "@/lib/stand-sales/money";
 import { readStandSession, saveStandSession } from "@/lib/stand-sales/session";
@@ -41,7 +40,6 @@ export default function StandDetailPage() {
   const [surname, setSurname] = useState("");
   const [resumeId, setResumeId] = useState("");
   const [resumeAddress, setResumeAddress] = useState("");
-  const [agreementPurchaser, setAgreementPurchaser] = useState<AgreementPurchaser | null>(null);
   const sold = stand?.status?.trim().toLowerCase() === "sold";
 
   useEffect(() => {
@@ -108,7 +106,6 @@ export default function StandDetailPage() {
       if (sold) {
         const result = await standSalesApi.resumeSold({ standNumber, firstName, surname, idNumber: resumeId, phone, email, address: resumeAddress });
         if (result.kind === "agreement") {
-          setAgreementPurchaser(result.purchaser);
           navigate(`/stands/${standNumber}/agreement`, { state: { purchaser: result.purchaser } });
         }
         else {
@@ -179,14 +176,6 @@ export default function StandDetailPage() {
     } finally {
       setBusy(false);
     }
-  }
-
-  if (agreementPurchaser) {
-    return (
-      <WizardFrame step={0} agreement backdrop={WIZARD_BACKDROPS.offer}>
-        <AgreementStep purchaser={agreementPurchaser} />
-      </WizardFrame>
-    );
   }
 
   return (

@@ -3,7 +3,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { iveriConfigFromEnv } from "../_shared/iveri.ts";
-import { SalesError, createApplication, createPortalLogin, dismissForStaff, prepareIdUpload, queueForStaff, recheckAttempt, resumeSoldPurchaser, saveWizardDraft, sha256Hex, submitOffer } from "../_shared/stand-sales-service.ts";
+import { SalesError, createApplication, createPortalLogin, dismissForStaff, matchOfferForAgreement, portalAgreement, prepareIdUpload, queueForStaff, recheckAttempt, resumeSoldPurchaser, saveWizardDraft, sha256Hex, submitOffer } from "../_shared/stand-sales-service.ts";
 import { corsHeaders, envGet, json } from "../_shared/stand-sales-http.ts";
 import { createSupabaseStore, lakecityTenantId } from "../_shared/stand-sales-store.ts";
 
@@ -36,6 +36,7 @@ serve(async (req) => {
             paymentReference: app.paymentReference,
             paymentAmountCents: app.paymentAmountCents,
             portalReady: Boolean(app.portalUserId),
+            agreementStatus: app.agreementStatus ?? null,
           },
         });
       }
@@ -43,6 +44,14 @@ serve(async (req) => {
         return json(await createApplication(store, body));
       case "resume-sold":
         return json(await resumeSoldPurchaser(store, body));
+      case "match-offer":
+        return json(await matchOfferForAgreement(store, { applicationId: String(body.applicationId ?? ""), accessToken: String(body.accessToken ?? ""), match: body.match }));
+      case "portal-agreement": {
+        const token = (req.headers.get("Authorization") || "").replace("Bearer ", "").trim();
+        const { data } = await db.auth.getUser(token);
+        if (!data.user) return json({ error: "Please sign in to see your agreement." }, 401);
+        return json(await portalAgreement(store, data.user.id));
+      }
       case "submit-offer":
         return json(await submitOffer(store, { applicationId: body.applicationId, accessToken: body.accessToken, offer: body.offer ?? {} }));
       case "save-draft":

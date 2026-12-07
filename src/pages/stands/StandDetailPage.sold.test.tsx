@@ -28,13 +28,13 @@ beforeEach(() => {
 describe("Sold wizard resume", () => {
   it("skips Offer, Pay, Welcome and Portal and does not reuse an old application's write path", async () => {
     sessionStorage.setItem("lakecity.standSales.session", JSON.stringify({ applicationId: "old-application", accessToken: "test", standNumber: "3033" }));
-    api.resumeSold.mockResolvedValue({ kind: "agreement", purchaser: { standNumber: "3033", firstName: "Tariro", surname: "Moyo", idNumber: "TEST-ID" } });
+    api.resumeSold.mockResolvedValue({ kind: "agreement", purchaser: { standNumber: "3033", firstName: "Tariro", surname: "Moyo", idNumber: "TEST-ID", paid: true } });
     open(); await enterIdentity();
-    expect(await screen.findByRole("heading", { name: "Agreement of Sale" })).toBeInTheDocument();
+    expect(await screen.findByTestId("offer-match")).toBeInTheDocument();
     expect(api.resumeSold).toHaveBeenCalledWith({ standNumber: "3033", firstName: "Tariro", surname: "Moyo", idNumber: "TEST-ID", address: "1 Lake Road", email: "tariro@example.test", phone: "+263771234567" });
     await new Promise((resolve) => setTimeout(resolve, 1000));
     for (const action of [api.start, api.get, api.saveDraft, api.submitOffer, api.startPayment, api.createPortalLogin]) expect(action).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Print" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /print/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Type your full name to sign")).not.toBeInTheDocument();
   });
@@ -43,7 +43,7 @@ describe("Sold wizard resume", () => {
     api.resumeSold.mockRejectedValue(new Error(message));
     open(); await enterIdentity();
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
-    expect(screen.queryByRole("heading", { name: "Agreement of Sale" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("offer-match")).not.toBeInTheDocument();
     expect(api.start).not.toHaveBeenCalled();
     expect(api.saveDraft).not.toHaveBeenCalled();
   });

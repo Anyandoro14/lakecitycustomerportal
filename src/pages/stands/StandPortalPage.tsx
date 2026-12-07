@@ -128,7 +128,7 @@ export default function StandPortalPage() {
   }
 
   return (
-    <WizardFrame step={4} backdrop={WIZARD_BACKDROPS.portal}>
+    <WizardFrame backdrop={WIZARD_BACKDROPS.portal}>
       <div className="mb-6">
         <Button asChild variant="ghost" className="group h-11 gap-3 border border-primary/30 bg-background/60 px-4 font-body text-primary backdrop-blur-sm hover:border-primary hover:bg-secondary hover:text-primary">
           <Link to={`/stands/${standNumber}/welcome${preview ? "?preview=1" : ""}`}>

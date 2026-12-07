@@ -53,8 +53,9 @@ export default function StandWelcomePage() {
             <div className="lc-row"><dt>Paid on</dt><dd>{today}</dd></div>
           </dl>
           <Button asChild className="lc-btn-gold mt-8 h-12 px-8 text-base">
-            <Link to={`/stands/${standNumber}/portal?preview=1`}>Set up your portal login</Link>
+            <Link to="/stands/0000/agreement" data-testid="welcome-agreement-cta">Continue to your agreement</Link>
           </Button>
+          <p className="mt-4 text-sm"><Link className="text-[var(--lc-soft)] underline underline-offset-4" to={`/stands/${standNumber}/portal?preview=1`}>Set up your portal login later</Link></p>
         </section>
       </WizardFrame>
     );
@@ -87,8 +88,9 @@ export default function StandWelcomePage() {
             </Alert>
           )}
           <Button asChild className="lc-btn-gold mt-8 h-12 px-8 text-base">
-            <Link to={`/stands/${standNumber}/portal`}>Set up your portal login</Link>
+            <Link to={`/stands/${standNumber}/agreement`} data-testid="welcome-agreement-cta">Continue to your agreement</Link>
           </Button>
+          <p className="mt-4 text-sm"><Link className="text-[var(--lc-soft)] underline underline-offset-4" to={`/stands/${standNumber}/portal`}>Set up your portal login later</Link></p>
         </section>
       )}
     </WizardFrame>

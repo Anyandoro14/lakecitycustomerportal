@@ -66,6 +66,7 @@ function rowApp(row: Record<string, unknown>): SalesApplication {
     paymentAmountCents: row.payment_amount_cents == null ? null : Number(row.payment_amount_cents),
     portalUserId: row.portal_user_id ? String(row.portal_user_id) : null,
     accessTokenHash: String(row.access_token_hash),
+    agreementStatus: row.agreement_status ? String(row.agreement_status) : null,
   };
 }
 
@@ -182,6 +183,42 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
       const record = asRow(raw);
       if (!record) return null;
       return { id: String(record.id), standNumber: found.standNumber, available: found.available, sizeSqm: found.sizeSqm };
+    },
+    async standForStart(standNumber) {
+      const row = asRow(await must(
+        await db.from("stand_inventory").select("id, stand_number, status, wizard_sale_status").eq("tenant_id", tenantId).eq("stand_number", standNumber).eq("campaign_stand", true).maybeSingle(),
+        "stand for start",
+      ));
+      if (!row) return null;
+      const paid = asRows(await must(
+        await db.from("stand_sales_applications").select("id").eq("tenant_id", tenantId).eq("stand_number", standNumber).eq("stage", "paid"),
+        "stand paid",
+      ));
+      const status = row.status ? String(row.status) : null;
+      const wizardFree = !row.wizard_sale_status || row.wizard_sale_status === "available";
+      return { id: String(row.id), standNumber: String(row.stand_number), status, available: (status ?? "").trim().toLowerCase() === "available" && wizardFree && paid.length === 0 };
+    },
+    async findOpenContact(standNumber, email) {
+      const rows = asRows(await must(
+        await db.from("stand_sales_applications").select("*").eq("tenant_id", tenantId).eq("stand_number", standNumber).eq("stage", "contact").is("offer", null).order("created_at", { ascending: true }),
+        "open contact",
+      ));
+      const wanted = email.trim().toLowerCase();
+      const found = rows.find((row) => String(row.email ?? "").trim().toLowerCase() === wanted);
+      return found ? rowApp(found) : null;
+    },
+    async reuseContact(id, patch) {
+      await must(
+        await db.from("stand_sales_applications").update({ full_name: patch.fullName, phone: patch.phone, access_token_hash: patch.accessTokenHash }).eq("id", id).eq("stage", "contact").is("offer", null),
+        "reuse contact",
+      );
+    },
+    async applicationForPortalUser(userId) {
+      const rows = asRows(await must(
+        await db.from("stand_sales_applications").select("*").eq("tenant_id", tenantId).eq("portal_user_id", userId).order("created_at", { ascending: false }),
+        "portal agreement",
+      )).map(rowApp);
+      return rows.find((row) => row.stage === "paid") ?? rows[0] ?? null;
     },
     async insertApplication(row) {
       const inserted = await must(

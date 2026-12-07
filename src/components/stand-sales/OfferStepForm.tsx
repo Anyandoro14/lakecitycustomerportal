@@ -13,7 +13,7 @@ import { offerPayload, type OfferStepValue } from "@/lib/stand-sales/offer-paylo
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 
-const COUNTRIES = (() => {
+export const COUNTRIES = (() => {
   const names = new Intl.DisplayNames(["en"], { type: "region" });
   const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   const rows: { code: string; name: string }[] = [];

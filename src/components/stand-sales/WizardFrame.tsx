@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { Check } from "lucide-react";
 import { AmbientVideo } from "./AmbientVideo";
 
-const STEPS = ["Stand", "Offer", "Pay", "Welcome", "Portal"];
+// Portal setup stays reachable at /stands/:standNumber/portal but is not a required step.
+const STEPS = ["Stand", "Reserve", "Pay", "Welcome", "Agreement"];
 const MEDIA = "/media/wizard";
 
 export type WizardBackdrop =
@@ -77,7 +78,7 @@ function Stepper({ step }: { step: number }) {
   );
 }
 
-export function WizardFrame({ step, children, backdrop, agreement = false }: { step: number; children: ReactNode; backdrop?: WizardBackdrop; agreement?: boolean }) {
+export function WizardFrame({ step, children, backdrop, agreement = false }: { step?: number; children: ReactNode; backdrop?: WizardBackdrop; agreement?: boolean }) {
   if (agreement) return (
     <div className="lc-agreement min-h-screen bg-background text-foreground font-body">
       <header className="border-b border-border bg-card">
@@ -86,9 +87,15 @@ export function WizardFrame({ step, children, backdrop, agreement = false }: { s
           <Link to="/stands" className="text-sm underline underline-offset-4">← Back to stands</Link>
         </div>
       </header>
-      <main className="container pb-16 pt-8">{children}</main>
+      <main className="container pb-16 pt-8">
+        {step !== undefined && <ol aria-label="Progress" className="mx-auto mb-6 flex max-w-4xl flex-wrap gap-x-4 gap-y-1 text-xs">
+          {STEPS.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined} className={index === step ? "font-semibold" : "text-muted-foreground"}>{String(index + 1).padStart(2, "0")} {label}</li>)}
+        </ol>}
+        {children}
+      </main>
     </div>
   );
+  const stepped = step !== undefined;
   return (
     <div className="lc-wizard relative isolate min-h-screen overflow-hidden bg-[var(--lc-page)] font-body">
       {backdrop && <Backdrop backdrop={backdrop} />}
@@ -103,8 +110,8 @@ export function WizardFrame({ step, children, backdrop, agreement = false }: { s
           </p>}
         </div>
       </header>
-      {!agreement && <Stepper step={step} />}
-      {!agreement && <div className="container pt-4">
+      {stepped && <Stepper step={step} />}
+      {stepped && <div className="container pt-4">
         <p className="text-xs text-[var(--lc-soft)]">Step {step + 1} of {STEPS.length}: {STEPS[step]}</p>
         <div
           role="progressbar"

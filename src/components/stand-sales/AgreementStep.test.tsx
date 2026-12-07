@@ -1,36 +1,89 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AgreementStep, INK_INSTRUCTION } from "./AgreementStep";
 import { printAgreement } from "@/lib/stand-sales/agreement-print";
+import { offerMismatches } from "../../../supabase/functions/_shared/offer-match";
+import { agreementFromReservation } from "../../../supabase/functions/_shared/sale-agreement-record";
 
 vi.mock("@/lib/stand-sales/agreement-print", () => ({ printAgreement: vi.fn() }));
 
-describe("ink-only agreement actions", () => {
-  it("prints only the agreement including its identity and ink instruction, without electronic signing", () => {
-    render(<AgreementStep purchaser={{ standNumber: "0000", firstName: "Test", surname: "Client", idNumber: "TEST-ID" }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Print & sign agreement" }));
-    expect(printAgreement).toHaveBeenCalledWith(screen.getByTestId("agreement-document"));
-    const document = screen.getByTestId("agreement-document");
-    expect(document).toHaveTextContent("0000");
-    expect(document).toHaveTextContent("Test Client");
-    expect(document).toHaveTextContent("TEST-ID");
-    expect(document).toHaveTextContent(INK_INSTRUCTION);
-    expect(document).not.toHaveTextContent("Open item:");
-    expect(document.querySelector("button, input, canvas, iframe")).toBeNull();
+const offer = { idNumber: "TEST-ID-0000", nextOfKin: "Test Kin", signature: "Test Client", address: "1 Test Road, Harare, Zimbabwe", addressParts: { country: "ZW", line1: "1 Test Road", line2: "", city: "Harare", region: "", postalCode: "" }, submittedAt: "2026-12-02T10:00:00Z", quote: { sizeSqm: 500, priceCents: 2250000, depositCents: 175000, legalFeeCents: 50000, balanceCents: 2075000, monthlyCents: 43229, lastInstalmentCents: 43237, termMonths: 48, dueDay: 5, quotedAt: "2026-12-02T10:00:00Z" } };
+const app = { standNumber: "0000", fullName: "Test Client", phone: "+263000000000", email: "test@example.test", offer };
+const onMatch = vi.fn(async (typed) => {
+  const mismatches = offerMismatches(offer, typed);
+  return mismatches.length ? { mismatches } : { mismatches, agreement: agreementFromReservation(app) };
+});
+function open(paid = true) {
+  render(<MemoryRouter><AgreementStep standNumber="0000" paid={paid} onMatch={onMatch} /></MemoryRouter>);
+}
+function retype(overrides: Record<string, string> = {}) {
+  const values: Record<string, string> = { "ID or passport": "TEST-ID-0000", "Residential address line 1": "1 Test Road", "City or town": "Harare", "Residential country": "ZW", "Next of kin": "Test Kin", "Typed full name": "Test Client", ...overrides };
+  for (const [label, value] of Object.entries(values)) fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: "Check my details" }));
+}
+beforeEach(() => vi.clearAllMocks());
+
+describe("agreement printing after payment", () => {
+  it("offers nothing printable before payment is confirmed and links back to payment", () => {
+    open(false);
+    expect(screen.getByTestId("agreement-unpaid")).toHaveTextContent("payment is not confirmed");
+    expect(screen.getByRole("link", { name: /Go to payment/ })).toHaveAttribute("href", "/stands/0000/pay");
+    expect(screen.queryByRole("button", { name: /print/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("agreement-document")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("offer-match")).not.toBeInTheDocument();
+  });
+  it("keeps Print and the print sheet hidden until the offer is retyped", () => {
+    open();
+    expect(screen.getByTestId("offer-match")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /print/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("agreement-document")).not.toBeInTheDocument();
+  });
+  it("names only the failed field on a wrong address and never shows the stored value", async () => {
+    open();
+    retype({ "Residential address line 1": "2 Wrong Road" });
+    const alert = await screen.findByTestId("offer-mismatch");
+    expect(alert).toHaveTextContent("Residential address does not match the offer you submitted.");
+    expect(alert.querySelectorAll("li")).toHaveLength(1);
+    expect(document.body).not.toHaveTextContent("1 Test Road");
+    expect(screen.queryByRole("button", { name: /print/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("agreement-document")).not.toBeInTheDocument();
+  });
+  it("is case-sensitive but ignores spaces at the ends", async () => {
+    open();
+    retype({ "Next of kin": "test kin", "Typed full name": "  Test Client  " });
+    expect(await screen.findByTestId("offer-mismatch")).toHaveTextContent("Next of kin does not match the offer you submitted.");
+    expect(screen.getByTestId("offer-mismatch")).not.toHaveTextContent("Typed full name");
+  });
+  it("reveals Print on a full match and prints only the agreement sheet", async () => {
+    open();
+    retype();
+    fireEvent.click(await screen.findByRole("button", { name: "Print agreement" }));
+    const sheet = screen.getByTestId("agreement-document");
+    expect(printAgreement).toHaveBeenCalledWith(sheet);
+    const text = sheet.textContent ?? "";
+    expect(text).toContain("The date of sale is 2 December 2026, the date the purchaser submitted the offer for this stand.");
+    for (const value of ["Test Client", "1 Test Road, Harare, Zimbabwe", "$22,500.00", "$1,750.00", "$20,750.00", "$432.29", "$432.37", "FORTY EIGHT (48) months", "due on the 5th of each month, with effect from 5 December 2026", INK_INSTRUCTION]) expect(text).toContain(value);
+    expect(text.match(/SIGNED AT Harare/g)).toHaveLength(1);
+    expect(text).toContain("THUS DONE AND SIGNED AT ____________________ THIS");
+    expect(text).toContain("USD$525.00");
+    expect(sheet.querySelector("button, input, canvas, iframe")).toBeNull();
     expect(screen.queryByRole("button", { name: /electronically|docusign|send/i })).not.toBeInTheDocument();
   });
-  it("puts entered witness names in the ink printout, not editable signature controls", () => {
-    render(<AgreementStep purchaser={{ standNumber: "0000", firstName: "Test", surname: "Client", idNumber: "TEST-ID" }} />);
-    fireEvent.change(screen.getByLabelText("Witness 1 name"), { target: { value: "Test Witness One" } });
-    fireEvent.change(screen.getByLabelText("Witness 2 name"), { target: { value: "Test Witness Two" } });
-    const document = screen.getByTestId("agreement-document");
-    expect(document).toHaveTextContent("Test Witness One");
-    expect(document).toHaveTextContent("Test Witness Two");
-    expect(document.querySelector("input")).toBeNull();
+  it("puts entered witness names on the sheet and says the printed confirmation is not saved", async () => {
+    open();
+    retype();
+    fireEvent.change(await screen.findByLabelText("Witness 1 name"), { target: { value: "Test Witness One" } });
+    expect(screen.getByTestId("agreement-document")).toHaveTextContent("Test Witness One");
+    fireEvent.click(screen.getByLabelText("I have printed this agreement"));
+    expect(screen.getByText(/not saved yet/)).toBeInTheDocument();
   });
-  it("populates purchaser contact details from the supplied saved offer", () => {
-    render(<AgreementStep agreement={{ standNumber: "0001", purchaserName: "Offer Test Buyer", purchaserPhone: "+263000000001", purchaserEmail: "offer@example.test", purchaserAddress: "2 Synthetic Road, Harare", sizeSqm: 200, witnesses: [], quote: null }} />);
-    const document = screen.getByTestId("agreement-document");
-    for (const value of ["Offer Test Buyer", "+263000000001", "offer@example.test", "2 Synthetic Road, Harare", "0001"]) expect(document).toHaveTextContent(value);
+  it("shows the prepaid-envelope and Zimbabwe placeholder instructions without naming a courier or law firm", () => {
+    open();
+    const block = screen.getByTestId("agreement-instructions");
+    expect(block).toHaveTextContent("Print this agreement of sale and sign it.");
+    expect(block).toHaveTextContent("If you live outside Zimbabwe, the Warwickshire team will send you a prepaid envelope. That envelope goes direct to LakeCity's lawyers for filing and the final signature.");
+    expect(block).toHaveTextContent("[Placeholder for Alex, 7 Dec 2026: what a customer who lives in Zimbabwe does with the signed paper.]");
+    expect(block.textContent).not.toMatch(/DHL|FedEx|Chigwanda|Road|Street/i);
   });
 });

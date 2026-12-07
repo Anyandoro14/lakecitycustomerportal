@@ -28,7 +28,7 @@ describe("primary Sold purchaser gate", () => {
   it("advances directly to agreement for all six normalized matches without touching the sheet", async () => {
     const { store, mutate, row } = fixture("  sOlD  ");
     const before = structuredClone(row);
-    expect(await resumeSoldPurchaser(store, buyer)).toEqual({ kind: "agreement", purchaser: { standNumber: "3033", firstName: cells[0], surname: cells[1], idNumber: cells[2], phone: cells[3], email: cells[4], address: cells[5], sizeSqm: 200 } });
+    expect(await resumeSoldPurchaser(store, buyer)).toEqual({ kind: "agreement", purchaser: { standNumber: "3033", firstName: cells[0], surname: cells[1], idNumber: cells[2], phone: cells[3], email: cells[4], address: cells[5], sizeSqm: 200, paid: false } });
     expect(row).toEqual(before);
     expect(mutate).not.toHaveBeenCalled();
   });
@@ -63,20 +63,41 @@ describe("primary Sold purchaser gate", () => {
     const badPhone = [...cells]; badPhone[3] = "---";
     expect(matchesSoldPurchaser(badPhone, { ...buyer, phone: "---" })).toBe(false);
   });
-  it("blocks direct start for Sold before any write-capable listing call", async () => {
+  it("blocks direct start for Sold from the database row, without any sheet read or listing call", async () => {
     const { store, mutate } = fixture("Sold");
+    store.standForStart = vi.fn(async () => ({ id: "inventory", standNumber: "3033", available: false, status: "sold" }));
     await expect(createApplication(store, { ...buyer, fullName: "Tariro Jane Moyo" })).rejects.toMatchObject({ message: PURCHASER_MISMATCH });
     expect(mutate).not.toHaveBeenCalled();
+    expect(store.readPrimaryStand).not.toHaveBeenCalled();
   });
   it("allows the existing application creation for Available without writing purchaser cells", async () => {
     const { store } = fixture("Available");
     const insert = vi.fn(async () => ({ id: "new-application", standNumber: "3033" }));
-    store.standByNumber = vi.fn(async () => ({ id: "inventory", standNumber: "3033", available: true, sizeSqm: 200 }));
+    store.standForStart = vi.fn(async () => ({ id: "inventory", standNumber: "3033", available: true, status: "available" }));
+    store.findOpenContact = vi.fn(async () => null);
     store.insertApplication = insert as unknown as SalesStore["insertApplication"];
     const result = await createApplication(store, { standNumber: "3033", fullName: "Tariro Jane Moyo", email: "tariro@example.test", phone: "+263771234567" });
     expect(result.applicationId).toBe("new-application");
     expect(insert).toHaveBeenCalledTimes(1);
     expect(store.saveOffer).not.toHaveBeenCalled();
+    expect(store.readPrimaryStand).not.toHaveBeenCalled();
+    expect(store.standByNumber).not.toHaveBeenCalled();
+    expect(store.listStands).not.toHaveBeenCalled();
+  });
+  it("reuses the open contact row for a retry by the same email, ignoring case, instead of inserting", async () => {
+    const { store } = fixture("Available");
+    const insert = vi.fn();
+    const reuse = vi.fn(async () => undefined);
+    store.standForStart = vi.fn(async () => ({ id: "inventory", standNumber: "3033", available: true, status: "available" }));
+    store.findOpenContact = vi.fn(async () => ({ id: "171cb6f3-8b74-4ca4-9e53-c800d9e6d9a5", standNumber: "3033" })) as unknown as SalesStore["findOpenContact"];
+    store.reuseContact = reuse;
+    store.insertApplication = insert as unknown as SalesStore["insertApplication"];
+    const result = await createApplication(store, { standNumber: "3033", fullName: " Test Client ", email: "TEST@Example.test", phone: " +263000000000 " });
+    expect(result.applicationId).toBe("171cb6f3-8b74-4ca4-9e53-c800d9e6d9a5");
+    expect(result.accessToken).toMatch(/^[0-9a-f]{64}$/);
+    expect(store.findOpenContact).toHaveBeenCalledWith("3033", "TEST@Example.test");
+    expect(reuse).toHaveBeenCalledWith("171cb6f3-8b74-4ca4-9e53-c800d9e6d9a5", expect.objectContaining({ fullName: "Test Client", phone: "+263000000000", accessTokenHash: expect.stringMatching(/^[0-9a-f]{64}$/) }));
+    expect(insert).not.toHaveBeenCalled();
   });
   it("fails closed if the primary read fails instead of using the mirror or database", async () => {
     const { store, mutate } = fixture("Sold");
@@ -91,7 +112,13 @@ describe("primary Sold purchaser gate", () => {
     store.applicationsForStand = vi.fn(async () => [
       { ...own, fullName: "Wrong Test Buyer", email: "wrong@example.test", offer: { ...own.offer, people: [{ fullName: "Wrong Test Buyer", idNumber: "WRONG" }] } }, own,
     ]);
-    const result = await resumeSoldPurchaser(store, buyer);
+    const unmatched = await resumeSoldPurchaser(store, buyer);
+    expect(unmatched.purchaser?.paid).toBe(true);
+    expect(unmatched.purchaser).not.toHaveProperty("agreement");
+    const wrong = await resumeSoldPurchaser(store, { ...buyer, match: { line1: "2 Wrong Road" } });
+    expect(wrong.mismatches).toEqual(["Residential address does not match the offer you submitted."]);
+    expect(wrong.purchaser).not.toHaveProperty("agreement");
+    const result = await resumeSoldPurchaser(store, { ...buyer, match: { line1: cells[5] } });
     expect(result.kind).toBe("agreement");
     expect(result.purchaser?.agreement?.quote?.priceCents).toBe(900000);
     expect(result.purchaser?.agreement?.purchaserEmail).toBe(cells[4]);
