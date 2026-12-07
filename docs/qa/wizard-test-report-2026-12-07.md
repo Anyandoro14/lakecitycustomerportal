@@ -160,3 +160,66 @@ Do not apply supabase/pending/agreement_printed.sql in this change. Do not add s
 | P1 | 4 |
 | P2 | 7 |
 | P3 | 5 |
+
+## Retest 2026-12-07 after corrections
+
+Lovable draft `drft_01m991jre8erxar0a05jrx4q5q` has no GitHub branch. The retest applied the saved diff from `912eea8ab3a5ba08bbb402ccc5e86fdd83dbcc28` to `5b820af23148994b3973dd92b6898cc43a44dd29` (13 files) on a local scratch checkout, `cursor/agreement-fix-retest-6b31` at `6f55a4c672d6a398210fe65284f79e0a48cd7b5e`. That branch was not pushed and is not in this pull request.
+
+Twelve files applied cleanly. One hunk did not: the new `describe("VAT wording and the price of the selected stand")` block at the end of `src/lib/stand-sales/sale-agreement.test.ts`. The three earlier hunks in that file applied. The rejected block was pasted in by hand, unchanged. The new tests then passed.
+
+The API was the same local mock on `127.0.0.1:54321`. Docker is still not installed, so `supabase start` still cannot run. For this pass the mock calls the patched `offerMismatches` in `supabase/functions/_shared/offer-match.ts` instead of a copied check. Paid screens still used the test-only mark. No request went to `supabase.co`. No card was charged. The live site was not clicked again; this draft is not published.
+
+### Required outcomes
+
+1. **Pass.** After the test-only paid mark, the agreement price sentence is “The purchase price of the property is $36,000.00 INCLUSIVE OF 15.5% VAT and exclusive of endowment fees…”. The article does not contain “exclusive of VAT”, “Payment of 15% VAT.”, or a “15% VAT” rate. Clause 4.2 still says the purchaser is responsible for Vat, with no rate. The same sentence is in the print clone and in the hidden article that `/agreement-of-sale` prints.
+2. **Pass.** Stand 1111111 (800 m²) shows $36,000.00 on the stand summary and in the agreement. Stand 2222222 (300 m², seeded only in the mock) shows $13,500.00 on the stand summary and in the agreement, and that article does not contain $36,000.00. The quote is the one stored with the offer from the stand size, which is what `submitOffer` in `supabase/functions/_shared/stand-sales-service.ts` already saves.
+3. **Pass.** The offer form helper under a Zimbabwe national ID is “Format: 63-123456-A-12 (use dashes, capital letter, no spaces).” `63 123456 A 12`, `63123456A12`, and `63-123456-a-12` each show “Enter your Zimbabwe national ID in this format: 63-123456-A-12 (digits, capital letter, dashes, no spaces).” and leave “Continue to payment” disabled. A passport typed as `AB 123456` shows the capital-letters message and is refused. `63-123456-A-12` and `AB123456` are accepted and stored unchanged (`idNumber` on the saved offer was `63-123456-A-12`). The agreement step has four ID fields and the same format reminder. For two purchasers, the spaced ID is refused and names the format, a blank or wrong person 2 is refused by name, and both saved values open the print view. For one purchaser, an extra second ID is refused, and person 1 alone opens the print view. The same ID refusal and a matching print were repeated at 390×844.
+4. **Pass.** The article says “The costs of drawing this agreement is USD$500.00” and “within forty-eight (48) months”. It does not contain “525” or “twelve (24)”. The print clone matches.
+
+### Earlier findings
+
+| Item | Status | What this pass showed |
+| --- | --- | --- |
+| A1. Card pay never confirms | Still open | “Pay by card / Coming soon” stayed disabled. The iVeri simulation panel count was 0. Expected: the EcoCash and bank-deposit draft is not in this diff. |
+| A2. ZikiMall region warning | Still open | The pay screen still says only the UK, South Africa and Canada work. Same separate draft. |
+| A3. VAT, 15%, $525, and twelve (24) | Fixed | Outcome 1 and outcome 4. |
+| A4. Spaced ID fails the retype | Fixed | The form no longer stores a different ID from the one it shows. Outcome 3. |
+| P1.1 Sheet sync on the map and stand page | Still open | Not in this diff. Not clicked again. |
+| P1.2 Welcome says the email is not sent | Still open | The paid welcome still says “A thank-you email is queued for preview and is not sent from this build.” |
+| P1.3 A stand missing from the sheet is forced unavailable | Still open | Not in this diff. The mock does not run the sheet sync, so stand 1111111 staying available does not clear this. |
+| P1.4 $525 drawing cost beside a $500 legal fee | Fixed | Same change as A3. |
+| P2.1 No stand search or filters | Still open | Not in this diff. |
+| P2.2 Sample agreement prints with no payment | Still open | Not walked again. The sample retype tests still pass. |
+| P2.3 Match ignores later purchasers, and the article has no ID line | Partly fixed | Every saved person is checked, including a blank or extra person. The printed article still has no ID line, and purchaser 2’s phone and email are still blank. |
+| P2.4 “I have printed” is page-only, and staff have no courier actions | Still open | Pending SQL was not applied. |
+| P2.5 A second Continue can insert another contact | Still open | Not in this diff. |
+| P2.6 Small map targets and payment markup | Still open | Card control is still a disabled button. Mobile pages had no horizontal overflow. |
+| P2.7 Portal prints without the retype step | Still open | `/agreement-of-sale` still says “Ready to print.” and prints from a hidden article with no retype. The print text now has the corrected clauses and stand 1111111’s $36,000.00. “Your Document” still says “Not yet available”. |
+| P3.1 “Paid on” uses the UTC date | Still open | Welcome showed 2026-12-07 for `2026-12-07T18:05:00.000Z`. The slice of `paidAt` is unchanged. |
+| P3.2 Signature case differs between the offer and the retype | Still open | Not in this diff. |
+| P3.3 ID upload allows 250MB | Still open | Not in this diff. |
+| P3.4 Draft save waits 400ms | Still open | Not in this diff. |
+| P3.5 Witness names are optional | Still open | Not in this diff. |
+
+Nothing that passed on 7 December regressed in the paths walked again. Unpaid `/stands/1111111/agreement` still has no print button.
+
+One new P3, not a purchase blocker. If person 1 is typed in a bad shape, the format reminder is also attached to person 2’s mismatch, including when person 2 was left blank. A passport retyped as `AB-123456` still fails the match, and the reminder is omitted, because `isSavedIdFormat` treats that string as another country’s ID. The offer form itself rejects `AB-123456` for a passport.
+
+### Suite on the patched tree
+
+| Check | Result |
+| --- | --- |
+| Vitest | 213 passed, 3 skipped, 36 files passed, 2 files skipped. Exit 0. Duration 19.55s. |
+| `tsc -p tsconfig.app.json` | Exit 0. |
+| `tsc -p tsconfig.node.json` | Exit 0. |
+| `npm run lint` | Exit 1. 292 errors, 27 warnings. Same totals as the first pass. No finding names `sale-agreement`, `offer-match`, `offer-validation`, `AgreementStep`, or `OfferStepForm`. |
+| `npm run build` | Exit 0, built in 8.23s. Main chunk 971.51 kB (gzip 296.09 kB). |
+
+### Counts after this retest
+
+| Severity | Still open | Fixed in this draft |
+| --- | --- | --- |
+| Purchase blockers | 2 (A1, A2) | 2 (A3, A4) |
+| P1 | 3 | 1 |
+| P2 | 6, plus P2.3 partly fixed | 0 |
+| P3 | 5, plus 1 new | 0 |
