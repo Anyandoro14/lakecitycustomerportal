@@ -18,7 +18,8 @@ import {
 import { renderStandSalesEmail } from "./stand-sales-email.ts";
 import { AGREEMENT_REVIEW_DOCUMENT_LABEL, AGREEMENT_REVIEW_DOCUMENT_URL, inPersonSigningLine, STAFF_AGREEMENT_NOTIFY_EMAIL } from "./stand-sales-office.ts";
 import { residentialCountryFromBuyer, signingPathForResidentialCountry } from "./stand-sales-signing-path.ts";
-import { DUE_NOW_CENTS, VAT_NOTE, bandOf, buildAgreementDocument, priceBands, quoteFromOffer, quoteStand, type StandQuote } from "./stand-pricing.ts";
+import { DUE_NOW_CENTS, VAT_NOTE, bandOf, priceBands, quoteFromOffer, quoteStand, type StandQuote } from "./stand-pricing.ts";
+import { renderSaleAgreement } from "./sale-agreement.ts";
 import {
   bracedApplicationId,
   buildLiteForm,
@@ -436,6 +437,17 @@ export function agreementOf(app: SalesApplication): AgreementState {
 export function toBuyerPayload(app: SalesApplication) {
   const agreement = agreementOf(app);
   const quote = quoteFromOffer(app.offer);
+  const offerAddress = app.offer && typeof app.offer.address === "string" ? app.offer.address : "";
+  const agreementDocument = renderSaleAgreement({
+    standNumber: app.standNumber,
+    purchaserName: app.fullName,
+    purchaserPhone: app.phone,
+    purchaserEmail: app.email,
+    purchaserAddress: offerAddress || agreement.domicilium?.address || "",
+    sizeSqm: quote?.sizeSqm ?? null,
+    witnesses: agreement.witnesses.map((witness) => witness.name),
+    quote,
+  });
   return {
     id: app.id,
     standNumber: app.standNumber,
@@ -468,9 +480,7 @@ export function toBuyerPayload(app: SalesApplication) {
     prepaidDhlSentAt: agreement.prepaidDhlSentAt,
     prepaidDhlTracking: agreement.prepaidDhlTracking,
     quote,
-    agreementDocument: quote
-      ? buildAgreementDocument({ standNumber: app.standNumber, purchaser: app.fullName, quote })
-      : null,
+    agreementDocument,
   };
 }
 

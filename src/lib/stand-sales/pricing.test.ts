@@ -3,7 +3,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
-  buildAgreementDocument,
   DOWN_PAYMENT_CENTS,
   DUE_DAY,
   formatUsd,
@@ -13,6 +12,7 @@ import {
   TERM_MONTHS,
   VAT_RATE_BPS,
 } from "../../../supabase/functions/_shared/stand-pricing.ts";
+import { renderSaleAgreement, SALE_AGREEMENT_YEAR } from "../../../supabase/functions/_shared/sale-agreement.ts";
 import { OUTBOX_STATUS, renderStandSalesEmail } from "../../../supabase/functions/_shared/stand-sales-email.ts";
 
 describe("quoteStand", () => {
@@ -59,15 +59,36 @@ describe("quoteStand", () => {
     expect(price).not.toBe(2_250_000);
   });
 
-  it("builds a placeholder agreement from the saved quote", () => {
+  it("fills the Warwickshire agreement for one wizard buyer", () => {
     const quote = { ...quoteStand(500), quotedAt: "2026-12-02T12:00:00.000Z" };
-    const document = buildAgreementDocument({ standNumber: "0000", purchaser: "Test Client", quote });
-    expect(document).toContain("Agreement document TBC (OI-144)");
-    expect(document).toContain("$3,019.48");
-    expect(document).toContain("due on the 5th");
-    expect(document).toContain("48 monthly instalments");
-    expect(document).toContain("Price fixed on 2026-12-02");
-    expect(document).not.toMatch(/20%|15% VAT|roukoop/i);
+    const document = renderSaleAgreement({
+      standNumber: "0000",
+      purchaserName: "Test Client",
+      purchaserPhone: "+10000000000",
+      purchaserEmail: "test.client@example.com",
+      purchaserAddress: "1 Example Street, Test City",
+      sizeSqm: 500,
+      witnesses: ["Witness Example", "Second Witness"],
+      quote,
+    });
+    expect(document).toContain("MEMORANDUM OF AGREEMENT OF SALE");
+    expect(document).toContain("PURCHASER 1: Test Client");
+    expect(document).toContain("CONTACT NO: +10000000000");
+    expect(document).toContain("EMAIL ADDRESS: test.client@example.com");
+    expect(document).toContain("ADDRESS: 1 Example Street, Test City");
+    expect(document).toContain("STAND 0000");
+    expect(document).toContain("500 Square Meters");
+    expect(document).toContain("FORTY EIGHT (48)");
+    expect(document).toContain(`due on the 5th of each month, with effect from ${SALE_AGREEMENT_YEAR}`);
+    expect(document).toContain("$22,500.00");
+    expect(document).toContain("$1,750.00");
+    expect(document).toContain("$432.29");
+    expect(document).toContain("$432.37");
+    expect(document).toContain("1. Witness Example");
+    expect(document).toContain("2. Second Witness");
+    expect(document).toContain("OF ____________ 2026");
+    expect(document).not.toContain("2024");
+    expect(document).not.toMatch(/20%|roukoop/i);
   });
 });
 

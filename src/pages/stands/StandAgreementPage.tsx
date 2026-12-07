@@ -155,7 +155,10 @@ export default function StandAgreementPage() {
                   </section>
                 )}
                 {application.agreementDocument && (
-                  <pre className="whitespace-pre-wrap text-sm" data-testid="agreement-document">{application.agreementDocument}</pre>
+                  <>
+                    <p className="no-print text-sm" data-testid="agreement-open-items">Open item: this lawyer template prices the stand exclusive of VAT and later calls for 15% VAT, a 10% endowment fee, and a USD 525 drawing cost. The wizard quote is inclusive of 15.5% VAT, with a USD 500 legal fee. Those figures are not reconciled.</p>
+                    <pre className="whitespace-pre-wrap text-sm" data-testid="agreement-document">{application.agreementDocument}</pre>
+                  </>
                 )}
                 <p data-testid="agreement-draft-banner">{AGREEMENT_DRAFT_BANNER}</p>
                 <p data-testid="agreement-review">{AGREEMENT_REVIEW_DOCUMENT_LABEL}</p>
@@ -183,7 +186,7 @@ export default function StandAgreementPage() {
                   <form onSubmit={requestAgreement} className="space-y-4" data-testid="agreement-choice">
                     <label className="flex items-start gap-2 text-sm">
                       <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
-                      I have reviewed the placeholder and I want LakeCity to prepare my Agreement of Sale.
+                      I have read this Agreement of Sale and I want LakeCity to prepare it for signature.
                     </label>
                     <Field id="domicilium" label="Address for notices" value={domicilium} onChange={setDomicilium} />
                     <div className="space-y-3" data-testid="witness-checklist">
@@ -214,7 +217,7 @@ export default function StandAgreementPage() {
             </Card>
           )}
         </div>
-        {application && application.stage === "paid" && path === "print_return" && (
+        {application && application.stage === "paid" && (path === "print_return" || application.agreementDocument) && (
           <PrintAgreement standNumber={application.standNumber} fullName={application.fullName} quote={application.quote} documentText={application.agreementDocument} />
         )}
       </div>
@@ -226,45 +229,49 @@ function PrintAgreement(props: { standNumber: string; fullName: string; quote?: 
   return (
     <article className="agreement-print-sheet border border-black bg-white p-8 text-black" data-testid="agreement-print-sheet">
       <style>{AGREEMENT_PRINT_CSS}</style>
-      <p className="draft-watermark" aria-hidden="true">DRAFT</p>
+      {!props.documentText && <p className="draft-watermark" aria-hidden="true">DRAFT</p>}
       <div className="relative space-y-4">
-        <p className="draft-banner" data-testid="print-draft-banner">{AGREEMENT_DRAFT_BANNER}</p>
+        {!props.documentText && <p className="draft-banner" data-testid="print-draft-banner">{AGREEMENT_DRAFT_BANNER}</p>}
         <button type="button" className="no-print rounded-md border border-black px-4 py-2" data-testid="print-agreement" onClick={() => window.print()}>
           Print
         </button>
-        <h1 className="font-display text-3xl">Agreement of Sale</h1>
-        <p data-testid="offshore-print-instructions">{offshorePrintInstructions()}</p>
-        <h2 className="text-xl font-semibold">{AGREEMENT_REVIEW_DOCUMENT_LABEL}</h2>
-        <p>No Agreement of Sale has been issued. This page is a draft placeholder. It is not a contract and it is not a signed agreement.</p>
-        <p>Stand {props.standNumber}. Purchaser {props.fullName}.</p>
+        {!props.documentText && <h1 className="font-display text-3xl">Agreement of Sale</h1>}
+        {!props.documentText && <p data-testid="offshore-print-instructions">{offshorePrintInstructions()}</p>}
+        {!props.documentText && <h2 className="text-xl font-semibold">{AGREEMENT_REVIEW_DOCUMENT_LABEL}</h2>}
+        {!props.documentText && <p>No Agreement of Sale has been issued. This page is a draft placeholder. It is not a contract and it is not a signed agreement.</p>}
+        {!props.documentText && <p>Stand {props.standNumber}. Purchaser {props.fullName}.</p>}
         {props.quote && (
           <section data-testid="print-price-terms">
             <h2>Price and payment terms</h2>
             <PriceBreakdown quote={props.quote} />
           </section>
         )}
-        {props.documentText && <pre className="whitespace-pre-wrap text-sm">{props.documentText}</pre>}
-        <section className="signature-block">
-          <h2>Purchaser</h2>
-          <p>Name: {props.fullName}</p>
-          <p>Signature: ________________________</p>
-          <p>Date: ________________________</p>
-        </section>
-        <section className="signature-block">
-          <h2>Witness 1</h2>
-          <p>Name: ________________________</p>
-          <p>Signature: ________________________</p>
-        </section>
-        <section className="signature-block">
-          <h2>Witness 2</h2>
-          <p>Name: ________________________</p>
-          <p>Signature: ________________________</p>
-        </section>
-        <section className="signature-block">
-          <h2>LakeCity countersignature</h2>
-          <p>Signature: ________________________</p>
-          <p>Date: ________________________</p>
-        </section>
+        {props.documentText && <pre className="whitespace-pre-wrap font-body text-sm" data-testid="print-sale-agreement">{props.documentText}</pre>}
+        {!props.documentText && (
+          <>
+            <section className="signature-block">
+              <h2>Purchaser</h2>
+              <p>Name: {props.fullName}</p>
+              <p>Signature: ________________________</p>
+              <p>Date: ________________________</p>
+            </section>
+            <section className="signature-block">
+              <h2>Witness 1</h2>
+              <p>Name: ________________________</p>
+              <p>Signature: ________________________</p>
+            </section>
+            <section className="signature-block">
+              <h2>Witness 2</h2>
+              <p>Name: ________________________</p>
+              <p>Signature: ________________________</p>
+            </section>
+            <section className="signature-block">
+              <h2>LakeCity countersignature</h2>
+              <p>Signature: ________________________</p>
+              <p>Date: ________________________</p>
+            </section>
+          </>
+        )}
       </div>
     </article>
   );
