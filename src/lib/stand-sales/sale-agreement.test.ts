@@ -67,7 +67,7 @@ describe("offer calendar date and purchaser signing place", () => {
   });
   it("uses the exact saved 500 square metre quote without subtracting the legal fee", () => {
     const output = document("2026-12-02T10:00:00Z");
-    expect(output).toContain("$22,500.00 EXCLUSIVE OF VAT and ENDOWMENT FEES");
+    expect(output).toContain("$22,500.00 INCLUSIVE OF 15.5% VAT and exclusive of endowment fees");
     expect(output).toContain("Deposit of $1,750.00 paid on signing");
     expect(output).toContain("Balance of $20,750.00 to be paid in installments of $432.29 each over FORTY EIGHT (48) months, due on the 5th of each month, with effect from 5 December 2026. The last instalment is $432.37.");
   });
@@ -79,7 +79,7 @@ describe("offer calendar date and purchaser signing place", () => {
   });
   it("leaves offer amounts blank without a saved quote", () => {
     const output = renderSaleAgreement(agreementFromReservation({ ...app, offer: { submittedAt: "2026-12-02T10:00:00Z" } }));
-    expect(output).toContain("property is ____________ EXCLUSIVE OF VAT");
+    expect(output).toContain("property is ____________ INCLUSIVE OF 15.5% VAT");
     expect(output).toContain("Balance of USD ____________");
     expect(output).toContain("The last instalment is USD ____________.");
   });
@@ -88,5 +88,35 @@ describe("offer calendar date and purchaser signing place", () => {
     expect(output.match(/SIGNED AT Harare/g)).toHaveLength(1);
     expect(output).toContain("THUS DONE AND SIGNED AT ____________________ THIS _____ DAY OF ____________ 2026.");
     expect(output).toContain("128 Domboshava Road, Borrowdale, Harare");
+  });
+});
+describe("VAT wording and the price of the selected stand", () => {
+  const text = renderSaleAgreement(agreementFromReservation(app));
+  it("states the price inclusive of 15.5% VAT and exclusive of endowment fees", () => {
+    expect(text).toContain("The purchase price of the property is $9,000.00 INCLUSIVE OF 15.5% VAT and exclusive of endowment fees to be paid in CASH to the Seller as follows:");
+  });
+  it("never says exclusive of VAT and never quotes 15% VAT", () => {
+    expect(text).not.toMatch(/exclusive of vat/i);
+    expect(text).not.toMatch(/15%(?!\.5)\s*VAT/i);
+    expect(text).not.toMatch(/\b15\s*%/);
+    expect(text).not.toContain("Payment of 15% VAT.");
+  });
+  it("leaves clause 4.2, the drawing cost and the servicing period as the lawyer wrote them", () => {
+    expect(text).toContain("4.2 The Purchaser shall be responsible for the payment of Vat, Endowment, rates in advance,");
+    expect(text).toContain("The costs of drawing this agreement is USD$525.00");
+    expect(text).toContain("within twelve (24) months");
+    expect(text).toContain("Payment of 10% of the value of the Stand being Endowment fee");
+  });
+  it("shows each stand's own saved offer price", () => {
+    const large = { ...quote, sizeSqm: 800, priceCents: 3600000, balanceCents: 3425000, monthlyCents: 71354, lastInstalmentCents: 71362 };
+    const small = { ...quote, sizeSqm: 300, priceCents: 1350000, balanceCents: 1175000, monthlyCents: 24479, lastInstalmentCents: 24487 };
+    const first = renderSaleAgreement(agreementFromReservation({ ...app, standNumber: "0801", offer: { ...app.offer, quote: large } }));
+    const second = renderSaleAgreement(agreementFromReservation({ ...app, standNumber: "0301", offer: { ...app.offer, quote: small } }));
+    expect(first).toContain("STAND 0801 measuring 800 Square Meters");
+    expect(first).toContain("purchase price of the property is $36,000.00 INCLUSIVE OF 15.5% VAT");
+    expect(first).not.toContain("$13,500.00");
+    expect(second).toContain("STAND 0301 measuring 300 Square Meters");
+    expect(second).toContain("purchase price of the property is $13,500.00 INCLUSIVE OF 15.5% VAT");
+    expect(second).not.toContain("$36,000.00");
   });
 });

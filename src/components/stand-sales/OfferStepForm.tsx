@@ -5,6 +5,7 @@ import type { OfferPersonInput, StructuredAddress } from "../../../supabase/func
 import {
   MAX_OFFER_PEOPLE,
   countryName,
+  idFormatHelp,
   isIsoCountry,
   offerFieldErrors,
   slicePeople,
@@ -115,7 +116,7 @@ export function OfferStepForm(props: {
               {COUNTRIES.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
             </select>
           </div>
-          <Field id={`personIdNumber_${index + 1}`} label="ID or passport number" value={person.idNumber} onChange={(idNumber) => setPerson(index, { idNumber })} />
+          <Field id={`personIdNumber_${index + 1}`} label="ID or passport number" value={person.idNumber} help={idFormatHelp(person)} onChange={(idNumber) => setPerson(index, { idNumber })} />
           {errors[`person${index + 1}IdNumber`] && <p className="text-sm text-destructive">{errors[`person${index + 1}IdNumber`]}</p>}
           <Field id={`personNextOfKin_${index + 1}`} label="Next of kin" value={person.nextOfKin} onChange={(nextOfKin) => setPerson(index, { nextOfKin })} />
           <IdDocumentField
@@ -165,11 +166,12 @@ export function OfferStepForm(props: {
   );
 }
 
-function Field(props: { id: string; label: string; value: string; onChange: (value: string) => void; readOnly?: boolean }) {
+function Field(props: { id: string; label: string; value: string; onChange: (value: string) => void; readOnly?: boolean; help?: string }) {
   return (
     <div className="space-y-2">
       <Label htmlFor={props.id}>{props.label}</Label>
-      <input className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" {...textFieldGuard(props.id)} value={props.value} readOnly={props.readOnly} onChange={(event) => props.onChange(event.target.value)} />
+      <input className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" {...textFieldGuard(props.id)} value={props.value} readOnly={props.readOnly} aria-describedby={props.help ? `${props.id}-help` : undefined} onChange={(event) => props.onChange(event.target.value)} />
+      {props.help && <p id={`${props.id}-help`} className="text-xs text-muted-foreground" data-testid={`${props.id}-help`}>{props.help}</p>}
     </div>
   );
 }

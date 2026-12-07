@@ -51,4 +51,4 @@ Without Docker, `npm run dev` still serves the UI using the publishable anon key
 - Starting an application (`start`) reads one `stand_inventory` row and reuses an open same-email contact row; sheet sync stays on the listing and card-payment paths. Why: sheet reads on `start` left the browser waiting and retries created duplicate contact rows.
 - The agreement sheet is rendered only for a paid application after the server-side exact offer retype (`_shared/offer-match.ts`); the saved offer is never sent to the agreement page beforehand. Why: nothing may be printable before payment and a mismatch must not reveal stored values.
 - `supabase/pending/*.sql` holds proposed, unapplied schema changes; code must work without them (e.g. `agreement_status` is read only when present). Why: the owner approves database changes before they run.
-
+- ID and passport formats live only in `_shared/offer-validation.ts`; the offer is stored as typed (no normalising in `offer-payload.ts` or `buildStoredOffer`) and `_shared/offer-match.ts` compares every saved person exactly. Why: silent reformatting made buyers fail the retype of what they had typed.

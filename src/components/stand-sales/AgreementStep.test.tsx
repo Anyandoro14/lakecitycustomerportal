@@ -18,7 +18,7 @@ function open(paid = true) {
   render(<MemoryRouter><AgreementStep standNumber="0000" paid={paid} onMatch={onMatch} /></MemoryRouter>);
 }
 function retype(overrides: Record<string, string> = {}) {
-  const values: Record<string, string> = { "ID or passport": "TEST-ID-0000", "Residential address line 1": "1 Test Road", "City or town": "Harare", "Residential country": "ZW", "Next of kin": "Test Kin", "Typed full name": "Test Client", ...overrides };
+  const values: Record<string, string> = { "ID or passport (person 1)": "TEST-ID-0000", "Residential address line 1": "1 Test Road", "City or town": "Harare", "Residential country": "ZW", "Next of kin": "Test Kin", "Typed full name": "Test Client", ...overrides };
   for (const [label, value] of Object.entries(values)) fireEvent.change(screen.getByLabelText(label), { target: { value } });
   fireEvent.click(screen.getByRole("button", { name: "Check my details" }));
 }
@@ -54,6 +54,27 @@ describe("agreement printing after payment", () => {
     retype({ "Next of kin": "test kin", "Typed full name": "  Test Client  " });
     expect(await screen.findByTestId("offer-mismatch")).toHaveTextContent("Next of kin does not match the offer you submitted.");
     expect(screen.getByTestId("offer-mismatch")).not.toHaveTextContent("Typed full name");
+  });
+  it("shows the saved-format help under the ID field and optional fields for persons 2 to 4", () => {
+    open();
+    expect(screen.getByTestId("match-id-help")).toHaveTextContent("Enter your ID or passport in the format saved on your offer. Zimbabwe national ID: 63-123456-A-12. Passport: capital letters and digits only, no spaces, e.g. AB123456.");
+    expect(screen.getByLabelText("ID or passport (person 1)")).toHaveAccessibleDescription(/format saved on your offer/);
+    for (const person of [2, 3, 4]) expect(screen.getByLabelText(`ID or passport (person ${person})`)).toHaveAccessibleDescription("Only if this person was on your offer.");
+    expect(screen.getByTestId("offer-match")).toHaveTextContent("Enter each ID or passport in the format saved on your offer");
+  });
+  it("sends every purchaser's ID and refuses one that was not on the offer", async () => {
+    open();
+    retype({ "ID or passport (person 2)": "AB123456" });
+    expect(await screen.findByTestId("offer-mismatch")).toHaveTextContent("ID or passport for person 2 does not match the offer you submitted.");
+    expect(onMatch.mock.calls[0][0].idNumbers).toEqual(["TEST-ID-0000", "AB123456", "", ""]);
+    expect(screen.queryByTestId("agreement-document")).not.toBeInTheDocument();
+  });
+  it("refuses a spaced Zimbabwe ID and names the saved format", async () => {
+    open();
+    retype({ "ID or passport (person 1)": "63 123456 A 12" });
+    const alert = await screen.findByTestId("offer-mismatch");
+    expect(alert).toHaveTextContent("ID or passport does not match the offer you submitted. Use the format saved on your offer. Zimbabwe national ID: 63-123456-A-12.");
+    expect(alert).not.toHaveTextContent("TEST-ID-0000");
   });
   it("reveals Print on a full match and prints only the agreement sheet", async () => {
     open();
