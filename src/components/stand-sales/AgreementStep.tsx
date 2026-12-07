@@ -48,7 +48,7 @@ export function AgreementStep({ purchaser, agreement }: { purchaser?: AgreementP
         </Button>
       </div>
       <aside className="space-y-2 border-l-2 border-border pl-4 text-sm" aria-label="Open agreement items">
-        <p>Open item: the wizard quote uses a USD 1,750 deposit and USD 500 legal fee. The agreement drawing cost is also USD 500. The lawyer’s exclusive-of-VAT and endowment wording, 15% VAT, and 10% endowment remain unreconciled with the wizard quote.</p>
+        <p>Open item: the lawyer text prices the stand exclusive of VAT and later calls for 15% VAT, a 10% endowment, and a USD 525 drawing cost. The wizard quote is inclusive of 15.5% VAT with a USD 500 legal fee. These differences remain unreconciled.</p>
         {!data.quote && <p role="status">The saved offer quote is unavailable. Financial fields remain blank; no current price has been substituted.</p>}
       </aside>
       <div className="grid gap-4 sm:grid-cols-2">

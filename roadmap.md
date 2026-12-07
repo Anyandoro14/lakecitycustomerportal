@@ -1,4 +1,5 @@
 # Current tasks
+- [x] Fill agreement offer dates and saved payment terms; leave purchaser signing place blank; verified synthetic screen and print only (60 tests passed).
 - [x] Build the public StandLedger Land Developer Tools funnel and both route aliases.
 - [x] Add the supplied estate and product imagery with responsive, accessible presentation.
 - [x] Verify SEO, WhatsApp demo links, no-pricing copy, and mobile/desktop rendering.

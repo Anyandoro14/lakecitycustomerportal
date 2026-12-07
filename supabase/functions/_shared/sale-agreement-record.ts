@@ -31,5 +31,6 @@ export function agreementFromReservation(app: { standNumber: string; fullName: s
     witnesses: Array.isArray(offer.witnesses) ? offer.witnesses.slice(0, 2).map((entry) => typeof entry === "string" ? entry.trim() : text(record(entry).fullName)) : [],
     purchaser2: second && text(second.fullName) ? { name: text(second.fullName), phone: text(second.phone), email: text(second.email), address: text(second.address) || text(offer.address) } : null,
     quote,
+    offerSubmittedAt: text(offer.submittedAt) || text(record(offer.quote).quotedAt),
   };
 }

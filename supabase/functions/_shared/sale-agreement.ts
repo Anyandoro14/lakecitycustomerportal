@@ -10,6 +10,7 @@ export interface StandQuote {
   sizeSqm: number; priceCents: number; depositCents: number; legalFeeCents: number;
   balanceCents: number; monthlyCents: number; lastInstalmentCents: number;
   termMonths: number; dueDay: number;
+  quotedAt?: string;
 }
 
 export const SALE_AGREEMENT_YEAR = 2026;
@@ -26,6 +27,7 @@ export interface SaleAgreementInput {
   sizeSqm: number | null;
   witnesses: string[];
   quote: StandQuote | null;
+  offerSubmittedAt?: string;
   purchaser2?: { name: string; phone?: string; email?: string; address?: string } | null;
 }
 
@@ -43,11 +45,26 @@ function sizeText(sizeSqm: number | null): string {
   return String(sizeSqm);
 }
 
-function instalmentClause(quote: StandQuote | null): string {
+/** Read only the stored calendar prefix; never convert the timestamp's timezone. */
+function offerCalendar(value?: string): { year: number; month: number; day: number } | null {
+  const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})(?:T|$)/);
+  if (!match) return null;
+  const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? { year, month, day } : null;
+}
+
+function calendarLabel(date: { year: number; month: number; day: number }): string {
+  const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  return `${date.day} ${months[date.month - 1]} ${date.year}`;
+}
+
+function instalmentClause(quote: StandQuote | null, offered: ReturnType<typeof offerCalendar>): string {
+  const start = offered ? calendarLabel({ day: 5, month: offered.day <= 5 ? offered.month : offered.month === 12 ? 1 : offered.month + 1, year: offered.year + (offered.day > 5 && offered.month === 12 ? 1 : 0) }) : "____________";
   if (!quote) {
-    return `Balance of USD ____________ to be paid in installments of USD ____________ each over FORTY EIGHT (${SALE_AGREEMENT_MONTHS}) months, due on the 5th of each month, with effect from ${SALE_AGREEMENT_YEAR}.`;
+    return `Balance of USD ____________ to be paid in installments of USD ____________ each over FORTY EIGHT (${SALE_AGREEMENT_MONTHS}) months, due on the 5th of each month, with effect from ${start}. The last instalment is USD ____________.`;
   }
-  return `Balance of ${formatUsd(quote.balanceCents)} to be paid in installments of ${formatUsd(quote.monthlyCents)} each over FORTY EIGHT (${SALE_AGREEMENT_MONTHS}) months, due on the 5th of each month, with effect from ${SALE_AGREEMENT_YEAR}. The last instalment is ${formatUsd(quote.lastInstalmentCents)}.`;
+  return `Balance of ${formatUsd(quote.balanceCents)} to be paid in installments of ${formatUsd(quote.monthlyCents)} each over FORTY EIGHT (${SALE_AGREEMENT_MONTHS}) months, due on the 5th of each month, with effect from ${start}. The last instalment is ${formatUsd(quote.lastInstalmentCents)}.`;
 }
 
 export function renderSaleAgreement(input: SaleAgreementInput): string {
@@ -60,6 +77,7 @@ export function renderSaleAgreement(input: SaleAgreementInput): string {
   const witnessLines = [0, 1].map((index) => blank(input.witnesses[index], "________________"));
   const price = money(input.quote?.priceCents);
   const deposit = money(input.quote?.depositCents);
+  const offered = offerCalendar(input.offerSubmittedAt) ?? offerCalendar(input.quote?.quotedAt);
 
   return [
     "MEMORANDUM OF AGREEMENT OF SALE",
@@ -115,12 +133,12 @@ export function renderSaleAgreement(input: SaleAgreementInput): string {
     `The Seller hereby sells to the Purchaser who hereby purchase Stand ${stand} measuring ${size} Square Meters being a VACANT STAND.`,
     "",
     "DATE OF SALE",
-    "The date of sale shall be the date of signing this Agreement.",
+    offered ? `The date of sale is ${calendarLabel(offered)}, the date the purchaser submitted the offer for this stand.` : "The date of sale shall be the date of signing this Agreement.",
     "",
     "PRICE AND TERMS OF PAYMENT",
     `The purchase price of the property is ${price} EXCLUSIVE OF VAT and ENDOWMENT FEES to be paid in CASH to the Seller as follows:`,
     `Deposit of ${deposit} paid on signing of this agreement`,
-    instalmentClause(input.quote),
+    instalmentClause(input.quote, offered),
     "",
     "OCCUPATION AND POSSESSION",
     "The date of occupation shall be on payment of full Purchase Price.",
@@ -179,7 +197,7 @@ export function renderSaleAgreement(input: SaleAgreementInput): string {
     "Notwithstanding any express or implied provisions of this agreement to the contrary, any latitude or extension of time which may be allowed by the Seller to Purchaser in respect of payments due hereunder or any relaxation of any provisions of this Agreement shall not under any circumstances be deemed to be a waiver for the Seller’s rights under this Agreement.",
     "",
     "16. COSTS",
-    "The costs of drawing this agreement is USD$500.00 and is payable by both parties in equal shares on signing of this agreement.",
+    "The costs of drawing this agreement is USD$525.00 and is payable by both parties in equal shares on signing of this agreement.",
     "",
     `THUS DONE AND SIGNED AT Harare THIS _____ DAY OF ____________ ${SALE_AGREEMENT_YEAR}.`,
     "",
@@ -190,7 +208,7 @@ export function renderSaleAgreement(input: SaleAgreementInput): string {
     `1. ${witnessLines[0]}  Signature: _______________________`,
     `2. ${witnessLines[1]}  Signature: _______________________`,
     "",
-    `THUS DONE AND SIGNED AT Harare THIS _____ DAY OF ____________ ${SALE_AGREEMENT_YEAR}.`,
+    `THUS DONE AND SIGNED AT ____________________ THIS _____ DAY OF ____________ ${SALE_AGREEMENT_YEAR}.`,
     "",
     `${name}`,
     "For and On Behalf of the PURCHASER",

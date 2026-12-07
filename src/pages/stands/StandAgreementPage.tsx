@@ -22,7 +22,7 @@ export default function StandAgreementPage() {
     setLoading(true); setError(null); setAgreement(null); setPurchaser(undefined);
     async function load() {
       if (standNumber === "0000") {
-        setAgreement(agreementFromReservation({ standNumber: "0000", fullName: "Test Client", phone: "+263000000000", email: "test@example.test", offer: { address: "1 Test Road, Harare", quote: { sizeSqm: 200, priceCents: 900000, depositCents: 175000, legalFeeCents: 50000, balanceCents: 725000, monthlyCents: 15104, lastInstalmentCents: 15112, termMonths: 48, dueDay: 5 } } }));
+        setAgreement(agreementFromReservation({ standNumber: "0000", fullName: "Test Client", phone: "+263000000000", email: "test@example.test", offer: { address: "1 Test Road, Harare", submittedAt: "2026-12-02T10:00:00Z", quote: { sizeSqm: 500, priceCents: 2250000, depositCents: 175000, legalFeeCents: 50000, balanceCents: 2075000, monthlyCents: 43229, lastInstalmentCents: 43237, termMonths: 48, dueDay: 5, quotedAt: "2026-12-02T10:00:00Z" } } }));
         return;
       }
       const state = location.state as { purchaser?: AgreementPurchaser } | null;

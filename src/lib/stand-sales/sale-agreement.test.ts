@@ -12,10 +12,10 @@ describe("owner-approved agreement rules", () => {
   it("uses the 5th as the due day", () => expect(agreementFromReservation(app).quote?.dueDay).toBe(5));
   it("keeps the USD 1750 deposit", () => expect(quoteBalance(200).downCents).toBe(175000));
   it("keeps the USD 500 wizard legal fee", () => expect(quoteBalance(200).legalFeeCents).toBe(50000));
-  it("sets the agreement drawing cost to USD 500", () => {
+  it("retains the lawyer's USD 525 drawing cost", () => {
     const text = renderSaleAgreement(agreementFromReservation(app));
     const cost = text.match(/The costs of drawing this agreement is USD\$([\d.]+)/);
-    expect(Number(cost?.[1])).toBe(500);
+    expect(Number(cost?.[1])).toBe(525);
   });
   it("absorbs rounding in the last instalment", () => {
     const saved = savedAgreementQuote(app.offer);
@@ -45,5 +45,48 @@ describe("owner-approved agreement rules", () => {
   it("renders buyer input as plain text rather than executable markup", () => {
     const input = agreementFromReservation({ ...app, fullName: "<script>test</script>" });
     expect(renderSaleAgreement(input)).toContain("PURCHASER 1: <script>test</script>");
+  });
+});
+
+describe("offer calendar date and purchaser signing place", () => {
+  const saved = { ...quote, sizeSqm: 500, priceCents: 2250000, balanceCents: 2075000, monthlyCents: 43229, lastInstalmentCents: 43237 };
+  function document(submittedAt?: string, quotedAt?: string) {
+    return renderSaleAgreement(agreementFromReservation({ ...app, offer: { ...app.offer, submittedAt, quote: { ...saved, quotedAt } } }));
+  }
+  it("uses the offer calendar date without shifting a timezone offset", () => {
+    expect(document("2026-12-02T00:30:00+14:00")).toContain("The date of sale is 2 December 2026, the date the purchaser submitted the offer for this stand.");
+  });
+  it("uses quotedAt when submittedAt is absent", () => {
+    expect(document(undefined, "2026-12-02T23:30:00-12:00")).toContain("The date of sale is 2 December 2026,");
+  });
+  it.each([1, 2, 3, 4, 5])("starts on 5 December for an offer on December %i", (day) => {
+    expect(document(`2026-12-0${day}T10:00:00Z`)).toContain("with effect from 5 December 2026.");
+  });
+  it("starts on 5 January 2027 for an offer on 6 December 2026", () => {
+    expect(document("2026-12-06T10:00:00Z")).toContain("with effect from 5 January 2027.");
+  });
+  it("uses the exact saved 500 square metre quote without subtracting the legal fee", () => {
+    const output = document("2026-12-02T10:00:00Z");
+    expect(output).toContain("$22,500.00 EXCLUSIVE OF VAT and ENDOWMENT FEES");
+    expect(output).toContain("Deposit of $1,750.00 paid on signing");
+    expect(output).toContain("Balance of $20,750.00 to be paid in installments of $432.29 each over FORTY EIGHT (48) months, due on the 5th of each month, with effect from 5 December 2026. The last instalment is $432.37.");
+  });
+  it("keeps the original signing-date sentence when no offer date exists", () => {
+    expect(document()).toContain("The date of sale shall be the date of signing this Agreement.");
+  });
+  it("does not invent dates for an invalid calendar date", () => {
+    expect(document("2026-02-30T10:00:00Z")).toContain("The date of sale shall be the date of signing this Agreement.");
+  });
+  it("leaves offer amounts blank without a saved quote", () => {
+    const output = renderSaleAgreement(agreementFromReservation({ ...app, offer: { submittedAt: "2026-12-02T10:00:00Z" } }));
+    expect(output).toContain("property is ____________ EXCLUSIVE OF VAT");
+    expect(output).toContain("Balance of USD ____________");
+    expect(output).toContain("The last instalment is USD ____________.");
+  });
+  it("only the seller signs at Harare; purchaser writes their place by hand", () => {
+    const output = document("2026-12-02T10:00:00Z");
+    expect(output.match(/SIGNED AT Harare/g)).toHaveLength(1);
+    expect(output).toContain("THUS DONE AND SIGNED AT ____________________ THIS _____ DAY OF ____________ 2026.");
+    expect(output).toContain("128 Domboshava Road, Borrowdale, Harare");
   });
 });
