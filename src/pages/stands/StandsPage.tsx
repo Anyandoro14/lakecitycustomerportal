@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 import { KumvuraSiteMap } from "@/components/stand-sales/KumvuraSiteMap";
 import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { standSalesApi, type StandCard } from "@/lib/stand-sales/api";
@@ -44,6 +46,11 @@ export default function StandsPage() {
 
   return (
     <WizardFrame step={0} backdrop={WIZARD_BACKDROPS.stands}>
+      <div className="mb-6 flex justify-end">
+        <Button asChild variant="outline" className="lc-btn-outline">
+          <Link to="/stands/0000/agreement">View sample agreement</Link>
+        </Button>
+      </div>
       <KumvuraSiteMap inventory={stands} inventoryError={error} onRetry={() => load()} />
     </WizardFrame>
   );
