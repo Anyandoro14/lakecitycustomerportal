@@ -47,10 +47,7 @@ export function AgreementStep({ purchaser, agreement }: { purchaser?: AgreementP
           <Printer className="h-4 w-4" aria-hidden="true" />Print & sign agreement
         </Button>
       </div>
-      <aside className="space-y-2 border-l-2 border-border pl-4 text-sm" aria-label="Open agreement items">
-        <p>Open item: the lawyer text prices the stand exclusive of VAT and later calls for 15% VAT, a 10% endowment, and a USD 525 drawing cost. The wizard quote is inclusive of 15.5% VAT with a USD 500 legal fee. These differences remain unreconciled.</p>
-        {!data.quote && <p role="status">The saved offer quote is unavailable. Financial fields remain blank; no current price has been substituted.</p>}
-      </aside>
+      {!data.quote && <p role="status" className="border-l-2 border-border pl-4 text-sm">The saved offer quote is unavailable. Financial fields remain blank; no current price has been substituted.</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         {[0, 1].map((index) => <div key={index} className="space-y-2">
           <Label htmlFor={`agreement-witness-${index}`}>Witness {index + 1} name</Label>
