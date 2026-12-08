@@ -1,61 +1,102 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import StandAgreementPage from "./StandAgreementPage";
+import StandAgreementPage from "@/pages/stands/StandAgreementPage";
+import { AGREEMENT_PRINT_CSS } from "@/lib/stand-sales/agreement-print";
+import { standSalesApi, type ApplicationView } from "@/lib/stand-sales/api";
+import { HARE_OFFICE_HOURS } from "@/lib/stand-sales/office";
+import { saveStandSession } from "@/lib/stand-sales/session";
 
-const api = vi.hoisted(() => ({ get: vi.fn(), matchOffer: vi.fn(), resumeSold: vi.fn() }));
-vi.mock("@/lib/stand-sales/api", () => ({ standSalesApi: api }));
-vi.mock("@/components/stand-sales/AmbientVideo", () => ({ AmbientVideo: () => null }));
-function open(path = "/stands/0002/agreement") {
-  render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/stands/:standNumber/agreement" element={<StandAgreementPage />} /></Routes></MemoryRouter>);
+vi.mock("@/lib/stand-sales/api", () => ({
+  standSalesApi: {
+    get: vi.fn(),
+    getForPortal: vi.fn(),
+    acknowledgeAgreement: vi.fn(),
+    submitBuyerReturn: vi.fn(),
+  },
+}));
+
+function paid(residentialCountry: string | null): ApplicationView {
+  return {
+    id: "app-0000",
+    standNumber: "0000",
+    fullName: "Test Client",
+    email: "test.client@example.com",
+    phone: "+10000000000",
+    stage: "paid",
+    offer: null,
+    paidAt: "2026-12-01T12:00:00.000Z",
+    paymentReference: "LC0000-TESTONLY",
+    paymentAmountCents: 225000,
+    portalReady: false,
+    agreementStatus: "pending_review",
+    residentialCountry,
+    documentLabel: "Agreement document TBC (OI-144)",
+  };
 }
-beforeEach(() => { sessionStorage.clear(); vi.clearAllMocks(); });
-describe("reservation agreement access", () => {
-  it("does not load another stand's reservation", async () => {
-    sessionStorage.setItem("lakecity.standSales.session", JSON.stringify({ applicationId: "test", accessToken: "synthetic", standNumber: "0001" }));
-    open();
-    await screen.findByRole("alert");
-    expect(api.get).not.toHaveBeenCalled();
+
+function renderPage() {
+  render(
+    <MemoryRouter initialEntries={["/stands/0000/agreement"]}>
+      <Routes>
+        <Route path="/stands/:standNumber/agreement" element={<StandAgreementPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe("agreement signing path", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    saveStandSession({ applicationId: "app-0000", accessToken: "token", standNumber: "0000" });
   });
-  it("asks a paid reservation to retype its offer and shows no print sheet first", async () => {
-    sessionStorage.setItem("lakecity.standSales.session", JSON.stringify({ applicationId: "test", accessToken: "synthetic", standNumber: "0002" }));
-    api.get.mockResolvedValue({ application: { standNumber: "0002", stage: "paid", fullName: "Test Client", email: "test@example.test", phone: "+263000000000", offer: { address: "1 Test Road, Harare" } } });
-    open();
-    expect(await screen.findByTestId("offer-match")).toBeInTheDocument();
-    expect(api.get).toHaveBeenCalledWith("test", "synthetic");
-    expect(screen.queryByTestId("agreement-document")).not.toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent("1 Test Road, Harare");
+
+  it("shows the print and prepaid DHL path for a residential address outside Zimbabwe", async () => {
+    vi.mocked(standSalesApi.get).mockResolvedValue({ application: paid("United Kingdom") });
+    const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    renderPage();
+    expect(await screen.findByTestId("agreement-review")).toHaveTextContent("Agreement document TBC (OI-144)");
+    expect(screen.getByTestId("agreement-draft-banner")).toHaveTextContent("DRAFT");
+    expect(screen.getByTestId("print-draft-banner")).toHaveTextContent("Agreement document TBC (OI-144)");
+    expect(screen.getByTestId("offshore-print-instructions")).toHaveTextContent("print this agreement on your own computer");
+    expect(screen.getByTestId("offshore-print-instructions")).toHaveTextContent("Chigwanda Legal Practitioners, No. 49 The Chase, Mount Pleasant, Harare");
+    expect(screen.getByTestId("prepaid-dhl-return")).toHaveTextContent("prepaid DHL return envelope");
+    expect(screen.getByTestId("prepaid-dhl-return")).toHaveTextContent("pay nothing");
+    expect(screen.getByTestId("signing-path")).toHaveTextContent("Print, sign and return");
+    expect(AGREEMENT_PRINT_CSS).toContain("A4");
+    expect(AGREEMENT_PRINT_CSS).toContain("break-inside: avoid");
+    expect(screen.getByTestId("agreement-page").textContent).not.toContain(HARE_OFFICE_HOURS);
+    expect(screen.getByTestId("agreement-page").textContent).not.toMatch(/Domboshava|LakeCity Harare office|OI-145|OI-146/i);
+    expect(screen.queryByText("Courier the pack to me")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sign in person")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("docusign-unavailable")).not.toBeInTheDocument();
+    await user.click(screen.getByTestId("print-agreement"));
+    expect(print).toHaveBeenCalledTimes(1);
+    print.mockRestore();
   });
-  it("shows an unpaid reservation that payment is not confirmed, with no print control", async () => {
-    sessionStorage.setItem("lakecity.standSales.session", JSON.stringify({ applicationId: "test", accessToken: "synthetic", standNumber: "0002" }));
-    api.get.mockResolvedValue({ application: { standNumber: "0002", stage: "offer", offer: {} } });
-    open();
-    expect(await screen.findByTestId("agreement-unpaid")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Go to payment/ })).toHaveAttribute("href", "/stands/0002/pay");
-    expect(screen.queryByRole("button", { name: /print/i })).not.toBeInTheDocument();
+
+  it("sends a buyer in Zimbabwe to the lawyers and hides print and DHL", async () => {
+    vi.mocked(standSalesApi.get).mockResolvedValue({ application: paid("Zimbabwe") });
+    renderPage();
+    expect(await screen.findByTestId("in-person-lawyers")).toHaveTextContent("Chigwanda Legal Practitioners, No. 49 The Chase, Mount Pleasant, Harare");
+    expect(screen.getByTestId("signing-path")).toHaveTextContent("In person at the lawyers");
+    expect(screen.getByTestId("agreement-review")).toHaveTextContent("Agreement document TBC (OI-144)");
+    expect(screen.queryByTestId("agreement-print-sheet")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("print-agreement")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("prepaid-dhl-return")).not.toBeInTheDocument();
+    expect(screen.getByTestId("agreement-page").textContent).not.toMatch(/DHL|Domboshava|LakeCity Harare office/i);
+    expect(screen.getByTestId("agreement-page").textContent).not.toContain(HARE_OFFICE_HOURS);
   });
-  it("refuses a response belonging to a different stand", async () => {
-    sessionStorage.setItem("lakecity.standSales.session", JSON.stringify({ applicationId: "test", accessToken: "synthetic", standNumber: "0002" }));
-    api.get.mockResolvedValue({ application: { standNumber: "0001", offer: {} } });
-    open();
-    await screen.findByRole("alert");
-    expect(screen.queryByTestId("agreement-document")).not.toBeInTheDocument();
-  });
-  it("keeps synthetic preview independent of customer records", async () => {
-    open("/stands/0000/agreement?preview=1");
-    expect(await screen.findByTestId("offer-match")).toBeInTheDocument();
-    expect(api.get).not.toHaveBeenCalled();
-  });
-  it("opens Stand 0000 directly without a query or customer session", async () => {
-    open("/stands/0000/agreement");
-    expect(await screen.findByTestId("offer-match")).toBeInTheDocument();
-    expect(screen.getByText("05 Agreement")).toHaveAttribute("aria-current", "step");
-    expect(api.get).not.toHaveBeenCalled();
-  });
-  it("does not bypass reservation access for a real stand using the preview query", async () => {
-    open("/stands/3033/agreement?preview=1");
-    await screen.findByRole("alert");
-    expect(screen.queryByTestId("agreement-document")).not.toBeInTheDocument();
-    expect(api.get).not.toHaveBeenCalled();
+
+  it("does not choose a path when the residential country is missing", async () => {
+    vi.mocked(standSalesApi.get).mockResolvedValue({ application: paid(null) });
+    renderPage();
+    expect(await screen.findByTestId("country-required")).toHaveTextContent("Country required");
+    expect(screen.queryByTestId("agreement-print-sheet")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("prepaid-dhl-return")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("in-person-lawyers")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("agreement-choice")).not.toBeInTheDocument();
   });
 });

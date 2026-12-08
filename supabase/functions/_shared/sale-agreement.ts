@@ -3,15 +3,10 @@
 // Buyer name, phone, address, email, stand number, and signers come from the wizard record.
 // Seller phone is not in the template and is not invented here.
 
-const HARE_OFFICE_ADDRESS = "128 Domboshava Road, Borrowdale, Harare";
-import { formatUsd } from "./stand-pricing.ts";
+import { HARE_OFFICE_ADDRESS } from "./stand-sales-office.ts";
+import { formatUsd, type StandQuote } from "./stand-pricing.ts";
 
-export interface StandQuote {
-  sizeSqm: number; priceCents: number; depositCents: number; legalFeeCents: number;
-  balanceCents: number; monthlyCents: number; lastInstalmentCents: number;
-  termMonths: number; dueDay: number;
-  quotedAt?: string;
-}
+export type { StandQuote };
 
 export const SALE_AGREEMENT_YEAR = 2026;
 export const SALE_AGREEMENT_MONTHS = 48;
@@ -27,7 +22,8 @@ export interface SaleAgreementInput {
   sizeSqm: number | null;
   witnesses: string[];
   quote: StandQuote | null;
-  offerSubmittedAt?: string;
+  /** Offer submission time. Falls back to quote.quotedAt. */
+  offerSubmittedAt?: string | null;
   purchaser2?: { name: string; phone?: string; email?: string; address?: string } | null;
 }
 
@@ -45,26 +41,54 @@ function sizeText(sizeSqm: number | null): string {
   return String(sizeSqm);
 }
 
-/** Read only the stored calendar prefix; never convert the timestamp's timezone. */
-function offerCalendar(value?: string): { year: number; month: number; day: number } | null {
-  const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})(?:T|$)/);
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+function calendarParts(iso: string | null | undefined): { year: number; month: number; day: number } | null {
+  const day = String(iso ?? "").slice(0, 10);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
   if (!match) return null;
-  const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? { year, month, day } : null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const date = Number(match[3]);
+  if (month < 1 || month > 12 || date < 1 || date > 31) return null;
+  const utc = new Date(Date.UTC(year, month - 1, date));
+  if (utc.getUTCFullYear() !== year || utc.getUTCMonth() !== month - 1 || utc.getUTCDate() !== date) return null;
+  return { year, month, day: date };
 }
 
-function calendarLabel(date: { year: number; month: number; day: number }): string {
-  const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  return `${date.day} ${months[date.month - 1]} ${date.year}`;
+export function formatOfferDate(iso: string | null | undefined): string | null {
+  const parts = calendarParts(iso);
+  if (!parts) return null;
+  return `${parts.day} ${MONTHS[parts.month - 1]} ${parts.year}`;
 }
 
-function instalmentClause(quote: StandQuote | null, offered: ReturnType<typeof offerCalendar>): string {
-  const start = offered ? calendarLabel({ day: 5, month: offered.day <= 5 ? offered.month : offered.month === 12 ? 1 : offered.month + 1, year: offered.year + (offered.day > 5 && offered.month === 12 ? 1 : 0) }) : "____________";
+/** The first 5th on or after the offer date. An offer after the 5th starts the following month. */
+export function firstInstalmentDate(iso: string | null | undefined): string | null {
+  const parts = calendarParts(iso);
+  if (!parts) return null;
+  let { year, month, day } = parts;
+  if (day > 5) {
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+  }
+  return `5 ${MONTHS[month - 1]} ${year}`;
+}
+
+function instalmentClause(quote: StandQuote | null, offerSubmittedAt: string | null | undefined): string {
+  const start = firstInstalmentDate(offerSubmittedAt ?? quote?.quotedAt) ?? String(SALE_AGREEMENT_YEAR);
   if (!quote) {
     return `Balance of USD ____________ to be paid in installments of USD ____________ each over FORTY EIGHT (${SALE_AGREEMENT_MONTHS}) months, due on the 5th of each month, with effect from ${start}. The last instalment is USD ____________.`;
   }
   return `Balance of ${formatUsd(quote.balanceCents)} to be paid in installments of ${formatUsd(quote.monthlyCents)} each over FORTY EIGHT (${SALE_AGREEMENT_MONTHS}) months, due on the 5th of each month, with effect from ${start}. The last instalment is ${formatUsd(quote.lastInstalmentCents)}.`;
+}
+
+function dateOfSale(offerSubmittedAt: string | null | undefined, quote: StandQuote | null): string {
+  const label = formatOfferDate(offerSubmittedAt ?? quote?.quotedAt);
+  if (!label) return "The date of sale shall be the date of signing this Agreement.";
+  return `The date of sale is ${label}, the date the purchaser submitted the offer for this stand.`;
 }
 
 export function renderSaleAgreement(input: SaleAgreementInput): string {
@@ -77,7 +101,6 @@ export function renderSaleAgreement(input: SaleAgreementInput): string {
   const witnessLines = [0, 1].map((index) => blank(input.witnesses[index], "________________"));
   const price = money(input.quote?.priceCents);
   const deposit = money(input.quote?.depositCents);
-  const offered = offerCalendar(input.offerSubmittedAt) ?? offerCalendar(input.quote?.quotedAt);
 
   return [
     "MEMORANDUM OF AGREEMENT OF SALE",
@@ -133,12 +156,12 @@ export function renderSaleAgreement(input: SaleAgreementInput): string {
     `The Seller hereby sells to the Purchaser who hereby purchase Stand ${stand} measuring ${size} Square Meters being a VACANT STAND.`,
     "",
     "DATE OF SALE",
-    offered ? `The date of sale is ${calendarLabel(offered)}, the date the purchaser submitted the offer for this stand.` : "The date of sale shall be the date of signing this Agreement.",
+    dateOfSale(input.offerSubmittedAt, input.quote),
     "",
     "PRICE AND TERMS OF PAYMENT",
     `The purchase price of the property is ${price} INCLUSIVE OF 15.5% VAT and exclusive of endowment fees to be paid in CASH to the Seller as follows:`,
     `Deposit of ${deposit} paid on signing of this agreement`,
-    instalmentClause(input.quote, offered),
+    instalmentClause(input.quote, input.offerSubmittedAt),
     "",
     "OCCUPATION AND POSSESSION",
     "The date of occupation shall be on payment of full Purchase Price.",

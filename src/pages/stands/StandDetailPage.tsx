@@ -13,6 +13,7 @@ import { stripLocationMetadata } from "@/lib/stand-sales/id-file";
 import { standSalesApi, type StandCard } from "@/lib/stand-sales/api";
 import { sectionTitle } from "@/lib/stand-sales/kumvura-map";
 import { formatMoney } from "@/lib/stand-sales/money";
+import { PriceBreakdown } from "@/components/stand-sales/PriceBreakdown";
 import { readStandSession, saveStandSession } from "@/lib/stand-sales/session";
 import { DRAFT_DELAY_MS, emptyAddress, emptyPerson, readWizardDraft, writeWizardDraft, type WizardDraft } from "@/lib/stand-sales/wizard-draft";
 import { supabase } from "@/integrations/supabase/client";
@@ -198,11 +199,7 @@ export default function StandDetailPage() {
               <p className="lc-eyebrow !text-[var(--lc-gold-top)]">Your stand</p>
               <h1 className="font-display text-4xl">Stand {stand.standNumber}</h1>
               <p className="text-sm">{stand.sizeSqm} m²{section ? ` · ${section}` : ` · Phase ${stand.phase}${stand.band ? ` · Range ${stand.band}` : ""}`}</p>
-              {!sold && <><p className="!text-[var(--lc-cream)] font-display text-2xl">{formatMoney(stand.priceCents)} incl. 15.5% VAT</p>
-              <p className="lc-row !mt-4"><span>Down payment</span><span className="font-semibold text-[var(--lc-cream)]">$1,750.00</span></p>
-              <p className="lc-row !mt-0"><span>Legal fee</span><span className="font-semibold text-[var(--lc-cream)]">$500.00</span></p>
-              <p className="lc-row !mt-0 items-baseline"><span className="text-[var(--lc-cream)]">Due now</span><span className="font-display text-2xl text-[var(--lc-gold-top)]">$2,250.00</span></p>
-              </>}
+              {!sold && (stand.quote ? <PriceBreakdown quote={stand.quote} /> : <p className="!text-[var(--lc-cream)] font-display text-2xl">{formatMoney(stand.priceCents)} incl. 15.5% VAT</p>)}
               {!stand.available && !sold && <p className="!text-[var(--lc-gold-top)]">This stand is reserved.</p>}
             </CardContent>
           </Card>

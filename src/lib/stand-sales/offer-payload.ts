@@ -1,4 +1,5 @@
 import {
+  countryName,
   formatAddress,
   slicePeople,
   type OfferPersonInput,
@@ -24,6 +25,7 @@ export function offerPayload(value: OfferStepValue) {
     people,
     addressParts: value.address,
     address: formatAddress(value.address),
+    residentialCountry: countryName(value.address.country),
     idNumber: people[0]?.idNumber ?? "",
     nextOfKin: people[0]?.nextOfKin ?? "",
     signature: value.signature,

@@ -1,9 +1,35 @@
-// Public stand-sales wizard actions (access token) and staff queue actions (staff JWT).
+// Public stand-sales wizard actions (access token or signed-in portal user) and staff actions (staff JWT).
 // Does not send customer email or WhatsApp. Paynow is not used here.
+// DocuSign stays off unless ENABLE_DOCUSIGN_EXECUTION is exactly "true", and even then this function does not call DocuSign.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { iveriConfigFromEnv } from "../_shared/iveri.ts";
-import { SalesError, createApplication, createPortalLogin, dismissForStaff, matchOfferForAgreement, portalAgreement, prepareIdUpload, queueForStaff, recheckAttempt, resumeSoldPurchaser, saveWizardDraft, sha256Hex, submitOffer } from "../_shared/stand-sales-service.ts";
+import { docusignExecutionEnabled } from "../_shared/stand-sales-agreement.ts";
+import {
+  SalesError,
+  acknowledgeAndRequestAgreement,
+  agreementsForStaff,
+  createApplication,
+  createPortalLogin,
+  dismissForStaff,
+  matchOfferForAgreement,
+  portalAgreement,
+  prepareIdUpload,
+  queueForStaff,
+  recheckAttempt,
+  requireAgreementBuyer,
+  resumeSoldPurchaser,
+  saveWizardDraft,
+  staffMarkActionRequired,
+  staffMarkCountersigned,
+  staffMarkDispatched,
+  staffMarkOriginalReceived,
+  staffMarkPrepaidDhlSent,
+  submitBuyerReturn,
+  submitOffer,
+  sha256Hex,
+  toBuyerPayload,
+} from "../_shared/stand-sales-service.ts";
 import { corsHeaders, envGet, json } from "../_shared/stand-sales-http.ts";
 import { createSupabaseStore, lakecityTenantId, rowApp } from "../_shared/stand-sales-store.ts";
 import { confirmFromPortal, createStaffNotifier, pendingForStaff, recordProofSent, rejectFromPortal } from "../_shared/stand-payment-confirm.ts";
@@ -18,32 +44,12 @@ serve(async (req) => {
     const db = createClient(envGet("SUPABASE_URL") ?? "", envGet("SUPABASE_SERVICE_ROLE_KEY") ?? "");
     const tenantId = await lakecityTenantId(db);
     const store = createSupabaseStore(db, tenantId);
+    const docusignEnabled = docusignExecutionEnabled(envGet("ENABLE_DOCUSIGN_EXECUTION"));
     switch (body.action) {
       case "list-stands":
         return json({ stands: await store.listStands() });
-      case "get": {
-        const app = await store.getApplication(String(body.applicationId ?? ""));
-        if (!app || (await sha256Hex(String(body.accessToken ?? ""))) !== app.accessTokenHash) {
-          return json({ error: "This application link is not valid." }, 403);
-        }
-        return json({
-          application: {
-            id: app.id,
-            standNumber: app.standNumber,
-            fullName: app.fullName,
-            email: app.email,
-            phone: app.phone,
-            stage: app.stage,
-            offer: app.offer,
-            draft: app.wizardDraft,
-            paidAt: app.paidAt,
-            paymentReference: app.paymentReference,
-            paymentAmountCents: app.paymentAmountCents,
-            portalReady: Boolean(app.portalUserId),
-            agreementStatus: app.agreementStatus ?? null,
-          },
-        });
-      }
+      case "get":
+        return json({ application: toBuyerPayload(await buyer(store, db, req, body)) });
       case "start":
         return json(await createApplication(store, body));
       case "resume-sold":
@@ -64,6 +70,10 @@ serve(async (req) => {
         return json(await prepareIdUpload(store, body));
       case "create-portal-login":
         return json(await createPortalLogin(store, body));
+      case "acknowledge-and-request-agreement": {
+        const app = await buyer(store, db, req, body);
+        return json(await acknowledgeAndRequestAgreement(store, app, body, { docusignEnabled }));
+      }
       case "proof-sent": {
         // The buyer asks staff to review a payment made outside the card flow. This never marks anything paid.
         const app = await store.getApplication(String(body.applicationId ?? ""));
@@ -86,19 +96,19 @@ serve(async (req) => {
         if (body.action === "staff-reject") return json(await rejectFromPortal(confirmStore, staff, body));
         return json(await pendingForStaff(confirmStore, staff));
       }
-      case "staff-queue":
-      case "staff-dismiss": {
-        const token = (req.headers.get("Authorization") || "").replace("Bearer ", "").trim();
-        const { data } = await db.auth.getUser(token);
-        if (!data.user) return json({ error: "Please sign in as LakeCity staff." }, 401);
-        if (body.action === "staff-dismiss") {
-          const config = iveriConfigFromEnv(envGet);
-          if ("disabled" in config) return json({ error: "Card payments are off, so this attempt cannot be re-checked before dismiss." }, 503);
-          const reference = String(body.reference ?? "");
-          return json(await dismissForStaff(store, data.user.id, reference, (row) => recheckAttempt(store, config, row)));
-        }
-        return json({ rows: await queueForStaff(store, data.user.id) });
+      case "submit-buyer-return": {
+        const app = await buyer(store, db, req, body);
+        return json(await submitBuyerReturn(store, app, body));
       }
+      case "staff-queue":
+      case "staff-dismiss":
+      case "staff-agreements-queue":
+      case "staff-mark-dispatched":
+      case "staff-mark-prepaid-dhl-sent":
+      case "staff-mark-original-received":
+      case "staff-mark-countersigned":
+      case "staff-mark-action-required":
+        return json(await staffAction(db, store, req, body));
       default:
         return json({ error: "Unknown action." }, 400);
     }
@@ -108,3 +118,46 @@ serve(async (req) => {
     return json({ error: "Something went wrong. Please try again." }, 500);
   }
 });
+
+async function buyer(store: ReturnType<typeof createSupabaseStore>, db: ReturnType<typeof createClient>, req: Request, body: Record<string, unknown>) {
+  const portalUser = await portalUserFromRequest(store, db, req);
+  return requireAgreementBuyer(store, {
+    applicationId: body.applicationId ? String(body.applicationId) : undefined,
+    accessToken: body.accessToken ? String(body.accessToken) : undefined,
+    standNumber: body.standNumber ? String(body.standNumber) : undefined,
+    portalUser,
+  });
+}
+
+async function portalUserFromRequest(store: ReturnType<typeof createSupabaseStore>, db: ReturnType<typeof createClient>, req: Request) {
+  const token = (req.headers.get("Authorization") || "").replace("Bearer ", "").trim();
+  if (!token) return null;
+  const { data } = await db.auth.getUser(token);
+  if (!data.user) return null;
+  const profile = await store.profileByUserId(data.user.id);
+  return { id: data.user.id, standNumber: profile?.standNumber ?? null };
+}
+
+async function staffAction(db: ReturnType<typeof createClient>, store: ReturnType<typeof createSupabaseStore>, req: Request, body: Record<string, unknown>) {
+  const token = (req.headers.get("Authorization") || "").replace("Bearer ", "").trim();
+  const { data } = await db.auth.getUser(token);
+  if (!data.user) throw new SalesError(401, "Please sign in as LakeCity staff.", "staff_required");
+  const userId = data.user.id;
+  if (body.action === "staff-dismiss") {
+    const config = iveriConfigFromEnv(envGet);
+    if ("disabled" in config) throw new SalesError(503, "Card payments are off, so this attempt cannot be re-checked before dismiss.", "payments_off");
+    const reference = String(body.reference ?? "");
+    return dismissForStaff(store, userId, reference, (row) => recheckAttempt(store, config, row));
+  }
+  if (body.action === "staff-queue") return { rows: await queueForStaff(store, userId) };
+  if (body.action === "staff-agreements-queue") return { rows: await agreementsForStaff(store, userId) };
+  const applicationId = String(body.applicationId ?? "");
+  if (body.action === "staff-mark-dispatched") return staffMarkDispatched(store, userId, applicationId, String(body.tracking ?? ""));
+  if (body.action === "staff-mark-prepaid-dhl-sent") {
+    return staffMarkPrepaidDhlSent(store, userId, applicationId, { sent: body.sent === true, tracking: String(body.tracking ?? "") });
+  }
+  if (body.action === "staff-mark-original-received") return staffMarkOriginalReceived(store, userId, applicationId);
+  if (body.action === "staff-mark-countersigned") return staffMarkCountersigned(store, userId, applicationId);
+  if (body.action === "staff-mark-action-required") return staffMarkActionRequired(store, userId, applicationId, String(body.message ?? ""));
+  throw new SalesError(400, "Unknown action.", "unknown_action");
+}

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { PreviewBanner } from "@/components/stand-sales/PreviewBanner";
 import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { PriceBreakdown } from "@/components/stand-sales/PriceBreakdown";
 import { standSalesApi, type ApplicationView, type PaymentView } from "@/lib/stand-sales/api";
 import { formatMoney } from "@/lib/stand-sales/money";
 import { readStandSession } from "@/lib/stand-sales/session";
@@ -76,6 +77,11 @@ export default function StandWelcomePage() {
           <p className="lc-eyebrow">Stand reserved</p>
           <h1 className="mt-3 font-display text-4xl leading-tight sm:text-5xl">Welcome, {application.fullName.split(" ")[0]}. Stand {application.standNumber} is reserved for you.</h1>
           <p className="mx-auto mt-4 max-w-xl text-[var(--lc-soft)]">Thank you for your payment of {formatMoney(application.paymentAmountCents)}. A thank-you email is queued for preview and is not sent from this build.</p>
+          {application.quote && (
+            <div className="mx-auto mt-6 max-w-xl text-left" data-testid="welcome-price-breakdown">
+              <PriceBreakdown quote={application.quote} />
+            </div>
+          )}
           <dl className="mx-auto mt-8 max-w-md text-left text-sm">
             <div className="lc-row"><dt>Stand</dt><dd>{application.standNumber}</dd></div>
             <div className="lc-row"><dt>Reference</dt><dd>{application.paymentReference}</dd></div>

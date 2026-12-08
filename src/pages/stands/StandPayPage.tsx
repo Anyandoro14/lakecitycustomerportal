@@ -3,14 +3,13 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { Loader2 } from "lucide-react";
 import { PaymentPanel } from "@/components/stand-sales/PaymentPanel";
 import { PreviewBanner } from "@/components/stand-sales/PreviewBanner";
+import { PriceBreakdown } from "@/components/stand-sales/PriceBreakdown";
 import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { StandSalesApiError, standSalesApi, type ApplicationView, type PaymentView } from "@/lib/stand-sales/api";
 import { clearProofSent, readProofSent } from "@/lib/stand-sales/payment-options";
 import { readStandSession } from "@/lib/stand-sales/session";
 import { clearWizardDraft } from "@/lib/stand-sales/wizard-draft";
 import { wizardPreviewActive } from "@/lib/stand-sales/wizard-preview";
-
-const DUE = 225000;
 
 function postToGateway(action: string, fields: Record<string, string>) {
   const form = document.createElement("form");
@@ -130,7 +129,7 @@ export default function StandPayPage() {
   if (!session || session.standNumber !== standNumber) {
     return (
       <WizardFrame step={2} backdrop={WIZARD_BACKDROPS.pay}>
-        <p className="text-[var(--lc-soft)]">Start from the stand page so we can match this payment to your offer.</p>
+        <p className="text-[var(--lc-soft)]">Start from the stand page so we can match this payment to your reservation.</p>
         <ButtonLink standNumber={standNumber} />
       </WizardFrame>
     );
@@ -143,9 +142,11 @@ export default function StandPayPage() {
         Payments made towards a stand (deposit, legal fee, instalments) are not refundable, unless the agreement of sale is cancelled, in which case the terms of the cancelled agreement apply. Warwickshire PVT Ltd.
       </p>
       {loading ? <Loader2 className="h-6 w-6 animate-spin text-[var(--lc-gold-top)]" aria-label="Loading payment" /> : (
-        <PaymentPanel
+        <div className="space-y-6">
+          {application?.quote && <PriceBreakdown quote={application.quote} testId="pay-price-breakdown" />}
+          <PaymentPanel
           standNumber={standNumber}
-          amountCents={DUE}
+          amountCents={application?.quote?.dueNowCents ?? 0}
           paid={application?.stage === "paid"}
           paymentReference={application?.paymentReference}
           customer={{ name: application?.fullName, email: application?.email, phone: application?.phone }}
@@ -159,6 +160,7 @@ export default function StandPayPage() {
           onClear={() => { setResult(null); setError(null); }}
           onSimulate={(status) => void simulate(status)}
         />
+        </div>
       )}
     </WizardFrame>
   );
