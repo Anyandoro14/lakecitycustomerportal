@@ -19,3 +19,9 @@
 - [ ] Waiting on owner: approve `supabase/pending/agreement_printed.sql` so "I have printed" and the staff received/countersigned marks can be saved; staff buttons do not exist in this project yet.
 - [x] Owner-confirmed wording for customers who live in Zimbabwe replaces the placeholder in the wizard and portal.
 
+## Staff confirmation of EcoCash / bank / ZikiMall stand payments (draft only, no migration)
+- [x] Proposed SQL in `supabase/pending` only: audit table and staff confirm wrapper (syntax-checked, not run).
+- [x] Server: proof-sent request, staff pending list, confirm and reject, WhatsApp reply webhook.
+- [x] Screens: proof-sent call and staff pending list with confirmer-only buttons.
+- [x] Tests, type check, full suite and build.
+- [ ] Waiting on owner: apply `supabase/pending/stand_sales_staff_confirmed_payment.sql`, set the Twilio secrets and template, confirm Alex's WhatsApp number and Brenda's and Tapiwa's, decide on repointing the sender from Odoo.

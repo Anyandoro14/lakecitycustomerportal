@@ -71,6 +71,8 @@ const StandsPage = lazy(() => import("./pages/stands/StandsPage"));
 const StandDetailPage = lazy(() => import("./pages/stands/StandDetailPage"));
 const StandAgreementPage = lazy(() => import("./pages/stands/StandAgreementPage"));
 const StandPayPage = lazy(() => import("./pages/stands/StandPayPage"));
+const StandPayEcocashPage = lazy(() => import("./pages/stands/StandPayEcocashPage"));
+const StandPayBankDepositPage = lazy(() => import("./pages/stands/StandPayBankDepositPage"));
 const StandCardCheckoutPage = lazy(() => import("./pages/stands/StandCardCheckoutPage"));
 const StandCardReturnPage = lazy(() => import("./pages/stands/StandCardReturnPage"));
 const StandPayResultPage = lazy(() => import("./pages/stands/StandPayResultPage"));
@@ -121,6 +123,8 @@ const App = () => (
                   <Route path="/stands/:standNumber" element={<StandDetailPage />} />
                   <Route path="/stands/:standNumber/agreement" element={<StandAgreementPage />} />
                   <Route path="/stands/:standNumber/pay" element={<StandPayPage />} />
+                  <Route path="/stands/:standNumber/pay/ecocash" element={<StandPayEcocashPage />} />
+                  <Route path="/stands/:standNumber/pay/bank-deposit" element={<StandPayBankDepositPage />} />
                   <Route path="/stands/:standNumber/pay/card" element={<StandCardCheckoutPage />} />
                   <Route path="/stands/:standNumber/pay/card-return" element={<StandCardReturnPage />} />
                   <Route path="/stands/:standNumber/welcome" element={<StandWelcomePage />} />

@@ -5,6 +5,7 @@ import { PaymentPanel } from "@/components/stand-sales/PaymentPanel";
 import { PreviewBanner } from "@/components/stand-sales/PreviewBanner";
 import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { StandSalesApiError, standSalesApi, type ApplicationView, type PaymentView } from "@/lib/stand-sales/api";
+import { clearProofSent, readProofSent } from "@/lib/stand-sales/payment-options";
 import { readStandSession } from "@/lib/stand-sales/session";
 import { clearWizardDraft } from "@/lib/stand-sales/wizard-draft";
 import { wizardPreviewActive } from "@/lib/stand-sales/wizard-preview";
@@ -51,6 +52,7 @@ export default function StandPayPage() {
       setApplication(res.application);
       if (res.application.stage === "paid") {
         clearWizardDraft(standNumber);
+        clearProofSent(standNumber);
         standSalesApi.saveDraft(current.applicationId, current.accessToken, {}).catch(() => undefined);
       }
     }).catch((err) => setError(err instanceof Error ? err.message : "Could not load the application.")).finally(() => setLoading(false));
@@ -120,7 +122,7 @@ export default function StandPayPage() {
     return (
       <WizardFrame step={2} backdrop={WIZARD_BACKDROPS.pay}>
         <PreviewBanner />
-        <PaymentPanel standNumber={standNumber} amountCents={DUE} paid={false} result={null} error={null} busy={false} simulationAllowed={false} onPay={() => undefined} onCheck={() => undefined} onClear={() => undefined} />
+        <PaymentPanel standNumber={standNumber} amountCents={DUE} paid={false} customer={{ name: "Test Client" }} pendingConfirmation={Boolean(readProofSent(standNumber))} result={null} error={null} busy={false} simulationAllowed={false} onPay={() => undefined} onCheck={() => undefined} onClear={() => undefined} />
       </WizardFrame>
     );
   }
@@ -146,6 +148,8 @@ export default function StandPayPage() {
           amountCents={DUE}
           paid={application?.stage === "paid"}
           paymentReference={application?.paymentReference}
+          customer={{ name: application?.fullName, email: application?.email, phone: application?.phone }}
+          pendingConfirmation={application?.stage !== "paid" && Boolean(readProofSent(standNumber))}
           result={result}
           error={error}
           busy={busy}

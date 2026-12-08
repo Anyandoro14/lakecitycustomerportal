@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { AlertCircle, Check, CheckCircle2, Copy, ExternalLink, Loader2, Lock, RefreshCw } from "lucide-react";
-import { Link } from "react-router-dom";
+import { AlertCircle, Building2, Check, CheckCircle2, Clock, Copy, ExternalLink, Loader2, Lock, MessageCircle, RefreshCw, Smartphone } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,12 @@ import type { PaymentView } from "@/lib/stand-sales/api";
 import { formatMoney } from "@/lib/stand-sales/money";
 import { paymentIsHeld } from "@/lib/stand-sales/payment-state";
 import { amountDigits } from "@/lib/stand-sales/card-checkout";
+import {
+  ALTERNATE_PAYMENT_WHATSAPP_E164,
+  PENDING_CONFIRMATION_MESSAGE,
+  buildAlternatePaymentMessage,
+  buildWhatsAppUrl,
+} from "@/lib/stand-sales/payment-options";
 import { PROOF_OF_PAYMENT_EMAIL } from "@/lib/stand-sales/proof-of-payment";
 import {
   ZIKIMALL_REGION_NOTE,
@@ -32,6 +38,10 @@ export function PaymentPanel(props: {
   onCheck: () => void;
   onClear: () => void;
   onSimulate?: (status: number | null) => void;
+  /** Contact details from the buyer's application, used only to prefill the WhatsApp message. */
+  customer?: { name?: string | null; email?: string | null; phone?: string | null };
+  /** The buyer said they sent proof. Display only: it never changes `paid`. */
+  pendingConfirmation?: boolean;
 }) {
   const held = paymentIsHeld(props.result) || props.result?.result === "second_charge";
   const notApproved = props.result && props.result.result !== "approved";
@@ -51,6 +61,16 @@ export function PaymentPanel(props: {
 
   return (
     <div className="mx-auto grid max-w-[1040px] gap-6 lg:grid-cols-[440px_1fr] lg:items-start" data-testid="payment-panel">
+      {props.pendingConfirmation && (
+        <div
+          role="status"
+          data-testid="payment-pending-confirmation"
+          className="flex items-start gap-3 rounded-xl border border-[var(--lc-gold)] bg-[rgba(221,162,60,0.12)] p-4 text-sm text-[var(--lc-cream)] lg:col-span-2"
+        >
+          <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[var(--lc-gold-top)]" aria-hidden="true" />
+          <p>{PENDING_CONFIRMATION_MESSAGE}</p>
+        </div>
+      )}
       <OrderSummary standNumber={props.standNumber} amountCents={props.amountCents} />
       <section className="lc-glass lc-fade-up lc-stagger-1 space-y-5 p-6 sm:p-8" aria-labelledby="choose-how-to-pay">
         <h2 id="choose-how-to-pay" className="font-display text-3xl">Choose how to pay</h2>
@@ -99,6 +119,7 @@ export function PaymentPanel(props: {
           </div>
         </div>
         <ZikiMallOption standNumber={props.standNumber} amountCents={props.amountCents} />
+        <OtherWaysToPay standNumber={props.standNumber} customer={props.customer} />
         {props.simulationAllowed && props.onSimulate && (
           <div className="rounded-xl border border-[var(--lc-input)] bg-[var(--lc-raised)] p-4" data-testid="mock-iveri">
             <p className="text-sm font-medium">iVeri TEST simulation</p>
@@ -155,6 +176,40 @@ function OrderSummary({ standNumber, amountCents }: { standNumber: string; amoun
       </dl>
       <p className="mt-4 text-xs text-[var(--lc-muted)]">Balance paid over {TERM_MONTHS} monthly instalments after this payment.</p>
     </aside>
+  );
+}
+
+function OtherWaysToPay({ standNumber, customer }: { standNumber: string; customer?: { name?: string | null; email?: string | null; phone?: string | null } }) {
+  const { search } = useLocation();
+  const alternateUrl = buildWhatsAppUrl(
+    ALTERNATE_PAYMENT_WHATSAPP_E164,
+    buildAlternatePaymentMessage({ name: customer?.name, standNumber, email: customer?.email, phone: customer?.phone }),
+  );
+  return (
+    <section className="space-y-3 border-t border-[rgba(250,248,245,0.12)] pt-5" aria-labelledby="other-ways-to-pay" data-testid="other-ways-to-pay">
+      <h3 id="other-ways-to-pay" className="font-display text-2xl">Other ways to pay</h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Button asChild variant="outline" className="lc-btn-outline h-14 justify-start px-4 text-base">
+          <Link to={`/stands/${standNumber}/pay/ecocash${search}`} data-testid="pay-ecocash">
+            <Smartphone className="mr-2 h-5 w-5 shrink-0 text-[var(--lc-gold-top)]" aria-hidden="true" />
+            Pay via EcoCash
+          </Link>
+        </Button>
+        <Button asChild variant="outline" className="lc-btn-outline h-14 justify-start px-4 text-base">
+          <Link to={`/stands/${standNumber}/pay/bank-deposit${search}`} data-testid="pay-local-bank">
+            <Building2 className="mr-2 h-5 w-5 shrink-0 text-[var(--lc-gold-top)]" aria-hidden="true" />
+            Local payment in Zimbabwe
+          </Link>
+        </Button>
+      </div>
+      <Button asChild variant="outline" className="lc-btn-outline h-auto min-h-14 w-full justify-start whitespace-normal px-4 py-3 text-left text-base">
+        <a href={alternateUrl} target="_blank" rel="noopener noreferrer" data-testid="pay-alternate-whatsapp">
+          <MessageCircle className="mr-2 h-5 w-5 shrink-0 text-[var(--lc-gold-top)]" aria-hidden="true" />
+          I need an alternate method of payment
+        </a>
+      </Button>
+      <p className="text-xs text-[var(--lc-muted)]">Opens WhatsApp so our accounts team can help you pay another way.</p>
+    </section>
   );
 }
 
