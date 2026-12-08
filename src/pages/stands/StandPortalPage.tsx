@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PortalHowToVideo } from "@/components/PortalHowToVideo";
 import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { supabase } from "@/integrations/supabase/client";
 import { standSalesApi, type ApplicationView } from "@/lib/stand-sales/api";
@@ -145,6 +146,7 @@ export default function StandPortalPage() {
         <h1 className="font-display text-4xl">Your LakeCity portal</h1>
         {preview && <p>Stand {standNumber} · Sample</p>}
         {application?.stage === "paid" && <p>Stand {application.standNumber} · {application.fullName}</p>}
+        <PortalHowToVideo tone="wizard" />
         {info && <p className="text-sm">{info}</p>}
         {error && <p className="text-sm text-[#f3a29d]">{error}</p>}
         {!preview && !application && session?.standNumber === standNumber && <Loader2 className="h-6 w-6 animate-spin" aria-label="Loading portal" />}

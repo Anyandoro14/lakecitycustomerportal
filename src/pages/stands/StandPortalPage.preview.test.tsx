@@ -31,6 +31,7 @@ describe("portal preview safety", () => {
     fireEvent.change(screen.getByLabelText("Verification code"), { target: { value: "123456" } });
     fireEvent.submit(screen.getByTestId("portal-2fa"));
     expect(screen.getByTestId("portal-ready")).toBeInTheDocument();
+    expect(screen.getByTestId("portal-how-to-video")).toHaveTextContent("Watch: how to use the Customer Portal");
     expect(standSalesApi.get).not.toHaveBeenCalled();
     expect(standSalesApi.createPortalLogin).not.toHaveBeenCalled();
     expect(supabase.functions.invoke).not.toHaveBeenCalled();

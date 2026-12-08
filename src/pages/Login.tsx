@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { RefreshCw, Phone, Mail, MessageSquare } from "lucide-react";
+import { PortalHowToVideo } from "@/components/PortalHowToVideo";
 import { 
   verificationCodeSchema,
   standNumberSchema,
@@ -653,6 +654,7 @@ const Login = () => {
             <CardTitle className="text-xl">Sign in to your LakeCity account</CardTitle>
             <CardDescription className="mt-2">Access your stand details, payments, and documents</CardDescription>
           </div>
+          <PortalHowToVideo tone="portal" align="center" />
         </CardHeader>
         <CardContent>
           <form onSubmit={handleLogin} className="space-y-4 ph-no-capture">
