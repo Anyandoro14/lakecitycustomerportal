@@ -12,6 +12,7 @@ import { readStandSession } from "@/lib/stand-sales/session";
 import { clearWizardDraft } from "@/lib/stand-sales/wizard-draft";
 import { wizardPreviewActive, wizardPreviewHostAllowed } from "@/lib/stand-sales/wizard-preview";
 import { sectionTitle } from "@/lib/stand-sales/kumvura-map";
+import standGrid from "@/assets/stand-sales/luxe/real-green-season-stand-grid.jpg";
 
 export default function StandWelcomePage() {
   const { standNumber = "" } = useParams();
@@ -43,7 +44,10 @@ export default function StandWelcomePage() {
     return (
       <WizardFrame step={3} backdrop={WIZARD_BACKDROPS.welcome}>
         <PreviewBanner />
-        <section className="lc-glass lc-fade-up mx-auto max-w-2xl px-6 py-12 text-center sm:px-12" data-testid="welcome">
+        <section className="lc-glass lc-fade-up relative mx-auto max-w-2xl overflow-hidden px-6 py-12 text-center sm:px-12" data-testid="welcome">
+          <img src={standGrid} alt="LakeCity stand grid, aerial, February 2026" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
+          <div className="absolute inset-0 bg-[rgba(7,38,28,0.88)]" aria-hidden="true" />
+          <div className="relative">
           <p className="lc-eyebrow">Stand reserved</p>
           <h1 className="mt-3 font-display text-4xl leading-tight sm:text-5xl">Welcome, Sample. Stand {standNumber} is reserved for you.</h1>
           <p className="mx-auto mt-4 max-w-xl text-[var(--lc-soft)]">Thank you for your sample payment. A thank-you email is queued for preview and is not sent from this build.</p>
@@ -57,6 +61,8 @@ export default function StandWelcomePage() {
             <Link to="/stands/0000/agreement" data-testid="welcome-agreement-cta">Continue to your agreement</Link>
           </Button>
           <p className="mt-4 text-sm"><Link className="text-[var(--lc-soft)] underline underline-offset-4" to={`/stands/${standNumber}/portal?preview=1`}>Set up your portal login later</Link></p>
+          <p className="mt-8 text-[0.68rem] tracking-[0.14em] text-[#faf8f5]" aria-hidden="true">LakeCity stand grid, aerial, February 2026</p>
+          </div>
         </section>
       </WizardFrame>
     );
@@ -73,7 +79,10 @@ export default function StandWelcomePage() {
       ) : application?.stage !== "paid" ? (
         <p>Your payment is not confirmed yet. <Link className="text-[var(--lc-cream)] underline decoration-[var(--lc-gold)] underline-offset-4" to={`/stands/${standNumber}/pay`}>Check payment status</Link>.{wizardPreviewHostAllowed(window.location.hostname, import.meta.env.VITE_WIZARD_PREVIEW) && (<> <Link className="text-[var(--lc-cream)] underline decoration-[var(--lc-gold)] underline-offset-4" to={`/stands/${standNumber}/welcome?preview=1`}>See a sample welcome page</Link>.</>)}</p>
       ) : (
-        <section className="lc-glass lc-fade-up mx-auto max-w-2xl px-6 py-12 text-center sm:px-12" data-testid="welcome">
+        <section className="lc-glass lc-fade-up relative mx-auto max-w-2xl overflow-hidden px-6 py-12 text-center sm:px-12" data-testid="welcome">
+          <img src={standGrid} alt="LakeCity stand grid, aerial, February 2026" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
+          <div className="absolute inset-0 bg-[rgba(7,38,28,0.88)]" aria-hidden="true" />
+          <div className="relative">
           <p className="lc-eyebrow">Stand reserved</p>
           <h1 className="mt-3 font-display text-4xl leading-tight sm:text-5xl">Welcome, {application.fullName.split(" ")[0]}. Stand {application.standNumber} is reserved for you.</h1>
           <p className="mx-auto mt-4 max-w-xl text-[var(--lc-soft)]">Thank you for your payment of {formatMoney(application.paymentAmountCents)}. A thank-you email is queued for preview and is not sent from this build.</p>
@@ -97,6 +106,8 @@ export default function StandWelcomePage() {
             <Link to={`/stands/${standNumber}/agreement`} data-testid="welcome-agreement-cta">Continue to your agreement</Link>
           </Button>
           <p className="mt-4 text-sm"><Link className="text-[var(--lc-soft)] underline underline-offset-4" to={`/stands/${standNumber}/portal`}>Set up your portal login later</Link></p>
+          <p className="mt-8 text-[0.68rem] tracking-[0.14em] text-[#faf8f5]" aria-hidden="true">LakeCity stand grid, aerial, February 2026</p>
+          </div>
         </section>
       )}
     </WizardFrame>

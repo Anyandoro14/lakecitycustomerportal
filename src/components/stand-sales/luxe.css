@@ -1,0 +1,65 @@
+/* Cream paper around the wizard. Dark glass cards keep their own light type. */
+
+.stand-sales-luxe.lc-wizard,
+.stand-sales-luxe.lc-agreement {
+  background-color: #f6f1e8;
+  color: #1c2b26;
+}
+
+.stand-sales-luxe.lc-wizard::before {
+  content: "";
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.055;
+  background-image: url("../../assets/stand-sales/luxe/texture-linen-stone.jpg");
+  background-size: 720px auto;
+}
+
+.stand-sales-luxe.lc-wizard > * {
+  position: relative;
+  z-index: 1;
+}
+
+.stand-sales-luxe.lc-wizard .text-\[var\(--lc-soft\)\],
+.stand-sales-luxe.lc-wizard .text-\[var\(--lc-cream\)\],
+.stand-sales-luxe.lc-wizard .text-\[var\(--lc-muted\)\] {
+  color: #3b544d;
+}
+
+.stand-sales-luxe .lc-glass,
+.stand-sales-luxe .lc-glass .text-\[var\(--lc-soft\)\],
+.stand-sales-luxe .lc-glass .text-\[var\(--lc-cream\)\],
+.stand-sales-luxe .lc-glass .text-\[var\(--lc-muted\)\] {
+  color: #faf8f5;
+}
+
+.stand-sales-luxe [data-testid="kumvura-site-map"] > h1,
+.stand-sales-luxe [data-testid="kumvura-site-map"] > h1 span {
+  color: #0d3d32;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stand-sales-step {
+    animation: stand-sales-arrive 360ms ease-out both;
+  }
+}
+
+@keyframes stand-sales-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.stand-sales-luxe-active *:not(.animate-spin) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
