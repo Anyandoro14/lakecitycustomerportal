@@ -18,6 +18,8 @@ export const PRICING = {
 export const VAT_NOTE = `incl. ${(VAT_RATE_BPS / 100).toFixed(1)}% VAT`;
 export const DUE_NOW_CENTS = DOWN_PAYMENT_CENTS + LEGAL_FEE_CENTS;
 export const DUE_AT_START_USD = DUE_NOW_CENTS / 100;
+/** Source for buyer-facing campaign prices. */
+export const SALE_PRICE_CITATION = "LC-SAL-POL-002, 4 December 2026";
 
 export interface StandQuote {
   sizeSqm: number;

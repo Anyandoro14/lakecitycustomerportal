@@ -279,8 +279,12 @@ describe("start payment uses the re-check", () => {
     let inserted = 0;
     let stage: "offer" | "paid" = "offer";
     const store = {
+      readPrimaryStand: async () => null,
       listStands: async () => [],
       standByNumber: async () => ({ id: "inv-1", standNumber: "3076", available: true, sizeSqm: 1622 }),
+      standForStart: async () => null,
+      findOpenContact: async () => null,
+      reuseContact: async () => undefined,
       insertApplication: async () => { throw new Error("unused"); },
       getApplication: async () => ({
         id: "app-1",
@@ -296,8 +300,12 @@ describe("start payment uses the re-check", () => {
         paymentAmountCents: null,
         portalUserId: null,
         accessTokenHash: hash,
+        wizardDraft: null,
       }),
       saveOffer: async () => undefined,
+      saveWizardDraft: async () => undefined,
+      clearWizardDraft: async () => undefined,
+      createSignedIdUpload: async () => ({ signedUrl: "", token: "", path: "" }),
       listAttempts: async () => attempts,
       getAttempt: async (reference: string) => attempts.find((row) => row.reference === reference) ?? null,
       holdReason: async () => null,

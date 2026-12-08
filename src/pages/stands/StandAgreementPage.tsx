@@ -1,5 +1,8 @@
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
+import { AgreementStep, type OfferMatchResult } from "@/components/stand-sales/AgreementStep";
+import { agreementFromReservation } from "../../../supabase/functions/_shared/sale-agreement-record";
+import { offerMismatches, type OfferMatchInput } from "../../../supabase/functions/_shared/offer-match";
 import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -7,9 +10,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PriceBreakdown } from "@/components/stand-sales/PriceBreakdown";
-import { WizardFrame } from "@/components/stand-sales/WizardFrame";
+import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { AGREEMENT_PRINT_CSS } from "@/lib/stand-sales/agreement-print";
-import { standSalesApi, type ApplicationView, type StandQuote } from "@/lib/stand-sales/api";
+import { standSalesApi, type AgreementPurchaser, type ApplicationView, type StandQuote } from "@/lib/stand-sales/api";
 import { AGREEMENT_STATUS_LABEL } from "@/lib/stand-sales/agreement-labels";
 import {
   AGREEMENT_DRAFT_BANNER,
@@ -23,7 +26,77 @@ import { SIGNING_PATH_LABEL, signingPathForResidentialCountry, type SigningPath 
 
 const docusignUi = import.meta.env.VITE_ENABLE_DOCUSIGN_EXECUTION === "true";
 
+/** Synthetic sample only. Never a customer record. */
+const SAMPLE = { standNumber: "0000", fullName: "Test Client", phone: "+263000000000", email: "test@example.test", offer: { idNumber: "TEST-ID-0000", nextOfKin: "Test Kin", signature: "Test Client", address: "1 Test Road, Harare, Zimbabwe", addressParts: { country: "ZW", line1: "1 Test Road", line2: "", city: "Harare", region: "", postalCode: "" }, submittedAt: "2026-12-02T10:00:00Z", quote: { sizeSqm: 500, priceCents: 2250000, depositCents: 175000, legalFeeCents: 50000, balanceCents: 2075000, monthlyCents: 43229, lastInstalmentCents: 43237, termMonths: 48, dueDay: 5, quotedAt: "2026-12-02T10:00:00Z" } } };
+
+function ReservationAgreementPage() {
+  const { standNumber = "" } = useParams();
+  const location = useLocation();
+  const sample = standNumber === "0000";
+  const [paid, setPaid] = useState(false);
+  const [purchaser, setPurchaser] = useState<AgreementPurchaser | undefined>();
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true); setError(null); setPaid(false); setPurchaser(undefined);
+    async function load() {
+      if (standNumber === "0000") {
+        setPaid(new URLSearchParams(location.search).get("paid") !== "0");
+        return;
+      }
+      const state = location.state as { purchaser?: AgreementPurchaser } | null;
+      if (state?.purchaser?.standNumber === standNumber) {
+        setPurchaser(state.purchaser);
+        setPaid(state.purchaser.paid === true);
+        return;
+      }
+      const session = readStandSession();
+      if (!session || session.standNumber !== standNumber) throw new Error("Open your agreement from your own reservation, or verify your purchaser details for this stand.");
+      const result = await standSalesApi.get(session.applicationId, session.accessToken);
+      if (cancelled) return;
+      if (result.application.standNumber !== standNumber) throw new Error("The saved offer for this stand is unavailable.");
+      setPaid(result.application.stage === "paid");
+    }
+    load().catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : "Could not load your agreement."); }).finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [standNumber, location.search, location.state]);
+  const onMatch = useCallback(async (typed: OfferMatchInput): Promise<OfferMatchResult> => {
+    if (sample) {
+      const mismatches = offerMismatches(SAMPLE.offer, typed);
+      return mismatches.length ? { mismatches } : { mismatches, agreement: agreementFromReservation(SAMPLE) };
+    }
+    if (purchaser) {
+      const result = await standSalesApi.resumeSold({ standNumber, firstName: purchaser.firstName, surname: purchaser.surname, idNumber: purchaser.idNumber, phone: purchaser.phone ?? "", email: purchaser.email ?? "", address: purchaser.address ?? "", match: typed });
+      if (result.kind !== "agreement") return { mismatches: ["The saved offer for this stand is unavailable."] };
+      return { mismatches: result.mismatches ?? [], agreement: result.purchaser.agreement };
+    }
+    const session = readStandSession();
+    if (!session || session.standNumber !== standNumber) return { mismatches: ["Open your agreement from your own reservation."] };
+    return standSalesApi.matchOffer(session.applicationId, session.accessToken, typed);
+  }, [sample, purchaser, standNumber]);
+  return (
+    <WizardFrame step={4} agreement backdrop={WIZARD_BACKDROPS.offer}>
+      {sample && <p className="mx-auto mb-6 max-w-4xl border-l-2 border-border pl-4 text-sm">Sample agreement · Stand 0000 · Test Client · No customer records are used. Sample offer to retype: ID TEST-ID-0000 · 1 Test Road · Harare · Zimbabwe · next of kin Test Kin · full name Test Client.</p>}
+      {loading ? <Loader2 className="mx-auto h-6 w-6 animate-spin" aria-label="Loading agreement" /> : error ? <div className="mx-auto max-w-3xl space-y-4"><p role="alert">{error}</p><Link className="underline" to={`/stands/${standNumber}`}>Return to purchaser details</Link></div> : <AgreementStep key={standNumber} standNumber={standNumber} paid={paid} onMatch={onMatch} idNumber={purchaser?.idNumber} />}
+    </WizardFrame>
+  );
+}
+
 export default function StandAgreementPage() {
+  const { standNumber = "" } = useParams();
+  const location = useLocation();
+  const purchaser = (location.state as { purchaser?: AgreementPurchaser } | null)?.purchaser;
+  const session = readStandSession();
+  // A sold-stand resume carries the verified purchaser and uses the retype-and-print sheet.
+  // Stand 0000 without a wizard session is the public sample of that same sheet.
+  // A saved wizard session keeps the wet-signature path, quote, and prepaid DHL step.
+  if (purchaser?.standNumber === standNumber) return <ReservationAgreementPage />;
+  if (standNumber === "0000" && session?.standNumber !== standNumber) return <ReservationAgreementPage />;
+  return <WizardSigningAgreementPage />;
+}
+
+function WizardSigningAgreementPage() {
   const { standNumber = "" } = useParams();
   const [application, setApplication] = useState<ApplicationView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -130,7 +203,7 @@ export default function StandAgreementPage() {
     && (status === "dispatched" || status === "action_required");
 
   return (
-    <WizardFrame step={5}>
+    <WizardFrame step={4} agreement backdrop={WIZARD_BACKDROPS.offer}>
       <div className="mx-auto max-w-3xl space-y-4" data-testid="agreement-page">
         <div className="no-print space-y-4">
           <Link to={`/stands/${standNumber}/portal`} className="text-sm text-muted-foreground">Back to portal</Link>

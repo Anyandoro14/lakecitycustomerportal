@@ -12,9 +12,14 @@ import {
   createApplication,
   createPortalLogin,
   dismissForStaff,
+  matchOfferForAgreement,
+  portalAgreement,
+  prepareIdUpload,
   queueForStaff,
   recheckAttempt,
   requireAgreementBuyer,
+  resumeSoldPurchaser,
+  saveWizardDraft,
   staffMarkActionRequired,
   staffMarkCountersigned,
   staffMarkDispatched,
@@ -42,8 +47,22 @@ serve(async (req) => {
         return json({ application: toBuyerPayload(await buyer(store, db, req, body)) });
       case "start":
         return json(await createApplication(store, body));
+      case "resume-sold":
+        return json(await resumeSoldPurchaser(store, body));
+      case "match-offer":
+        return json(await matchOfferForAgreement(store, { applicationId: String(body.applicationId ?? ""), accessToken: String(body.accessToken ?? ""), match: body.match }));
+      case "portal-agreement": {
+        const token = (req.headers.get("Authorization") || "").replace("Bearer ", "").trim();
+        const { data } = await db.auth.getUser(token);
+        if (!data.user) return json({ error: "Please sign in to see your agreement." }, 401);
+        return json(await portalAgreement(store, data.user.id));
+      }
       case "submit-offer":
         return json(await submitOffer(store, { applicationId: body.applicationId, accessToken: body.accessToken, offer: body.offer ?? {} }));
+      case "save-draft":
+        return json(await saveWizardDraft(store, { applicationId: body.applicationId, accessToken: body.accessToken, draft: body.draft ?? {}, contact: body.contact }));
+      case "prepare-id-upload":
+        return json(await prepareIdUpload(store, body));
       case "create-portal-login":
         return json(await createPortalLogin(store, body));
       case "acknowledge-and-request-agreement": {

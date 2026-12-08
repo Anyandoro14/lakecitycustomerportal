@@ -1,21 +1,24 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { Loader2 } from "lucide-react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { WizardFrame } from "@/components/stand-sales/WizardFrame";
+import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { supabase } from "@/integrations/supabase/client";
 import { standSalesApi, type ApplicationView } from "@/lib/stand-sales/api";
 import { AGREEMENT_STATUS_LABEL } from "@/lib/stand-sales/agreement-labels";
 import { readStandSession } from "@/lib/stand-sales/session";
+import { wizardPreviewActive } from "@/lib/stand-sales/wizard-preview";
 
 type Phase = "create" | "login" | "code" | "ready";
 
 export default function StandPortalPage() {
   const { standNumber = "" } = useParams();
+  const [search] = useSearchParams();
+  const preview = wizardPreviewActive({ host: window.location.hostname, search: search.toString(), flag: import.meta.env.VITE_WIZARD_PREVIEW });
   const session = readStandSession();
   const [application, setApplication] = useState<ApplicationView | null>(null);
   const [phase, setPhase] = useState<Phase>("create");
@@ -30,16 +33,23 @@ export default function StandPortalPage() {
   const [info, setInfo] = useState<string | null>(null);
 
   useEffect(() => {
+    if (preview) return;
     const current = readStandSession();
     if (!current || current.standNumber !== standNumber) return;
     standSalesApi.get(current.applicationId, current.accessToken).then((res) => {
       setApplication(res.application);
       if (res.application.portalReady) setPhase("login");
     }).catch((err) => setError(err instanceof Error ? err.message : "Could not load your application."));
-  }, [standNumber]);
+  }, [standNumber, preview]);
 
   async function createLogin(event: React.FormEvent) {
     event.preventDefault();
+    if (preview) {
+      setLoginPassword(password);
+      setPhase("login");
+      setInfo("Preview only — no account was created.");
+      return;
+    }
     if (!session) return;
     setBusy(true);
     setError(null);
@@ -57,6 +67,11 @@ export default function StandPortalPage() {
 
   async function signIn(event: React.FormEvent) {
     event.preventDefault();
+    if (preview) {
+      setPhase("code");
+      setInfo("Preview only — no verification code was sent.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -88,6 +103,11 @@ export default function StandPortalPage() {
 
   async function verify(event: React.FormEvent) {
     event.preventDefault();
+    if (preview) {
+      setPhase("ready");
+      setInfo("Preview only — you have not signed in to a real account.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -111,16 +131,25 @@ export default function StandPortalPage() {
   }
 
   return (
-    <WizardFrame step={4}>
-      <div className="mx-auto max-w-lg space-y-4" data-testid="buyer-portal">
-        <p className="text-sm text-muted-foreground">Signed up · Paid · Portal. Sign in with your stand number, password, and a verification code.</p>
-        <h1 className="font-display text-3xl">Your LakeCity portal</h1>
+    <WizardFrame backdrop={WIZARD_BACKDROPS.portal}>
+      <div className="mb-6">
+        <Button asChild variant="ghost" className="group h-11 gap-3 border border-primary/30 bg-background/60 px-4 font-body text-primary backdrop-blur-sm hover:border-primary hover:bg-secondary hover:text-primary">
+          <Link to={`/stands/${standNumber}/welcome${preview ? "?preview=1" : ""}`}>
+            <ArrowLeft aria-hidden="true" className="transition-transform motion-safe:group-hover:-translate-x-1 motion-reduce:transition-none" />
+            Back
+          </Link>
+        </Button>
+      </div>
+      <div className="lc-fade-up mx-auto max-w-lg space-y-4" data-testid="buyer-portal">
+        <p className="font-display text-lg leading-[1.8] text-[var(--lc-soft)]">Access your property account securely with your stand number, password and verification code.</p>
+        <h1 className="font-display text-4xl">Your LakeCity portal</h1>
+        {preview && <p>Stand {standNumber} · Sample</p>}
         {application?.stage === "paid" && <p>Stand {application.standNumber} · {application.fullName}</p>}
         {info && <p className="text-sm">{info}</p>}
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        {!application && session?.standNumber === standNumber && <Loader2 className="h-6 w-6 animate-spin" aria-label="Loading portal" />}
-        {phase === "create" && application?.stage === "paid" && !application.portalReady && (
-          <Card>
+        {error && <p className="text-sm text-[#f3a29d]">{error}</p>}
+        {!preview && !application && session?.standNumber === standNumber && <Loader2 className="h-6 w-6 animate-spin" aria-label="Loading portal" />}
+        {phase === "create" && (preview || (application?.stage === "paid" && !application.portalReady)) && (
+          <Card className="lc-glass">
             <CardContent className="space-y-4 p-6">
               <form onSubmit={createLogin} className="space-y-4" data-testid="create-portal-login">
                 <div className="space-y-2">
@@ -131,13 +160,13 @@ export default function StandPortalPage() {
                   <Label htmlFor="portal-password">Choose a password</Label>
                   <Input id="portal-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={8} required />
                 </div>
-                <Button type="submit" disabled={busy}>Save password and continue to sign-in</Button>
+                <Button type="submit" className="lc-btn-gold h-12 w-full" disabled={busy}>Save password and continue to sign-in</Button>
               </form>
             </CardContent>
           </Card>
         )}
         {phase === "login" && (
-          <Card>
+          <Card className="lc-glass">
             <CardContent className="p-6">
               <form onSubmit={signIn} className="space-y-4" data-testid="portal-login">
                 <div className="space-y-2">
@@ -148,30 +177,30 @@ export default function StandPortalPage() {
                   <Label htmlFor="login-password">Password</Label>
                   <Input id="login-password" type="password" value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} required />
                 </div>
-                <Button type="submit" disabled={busy}>Continue to verification</Button>
+                <Button type="submit" className="lc-btn-gold h-12 w-full" disabled={busy}>Continue to verification</Button>
               </form>
             </CardContent>
           </Card>
         )}
         {phase === "code" && (
-          <Card>
+          <Card className="lc-glass">
             <CardContent className="p-6">
               <form onSubmit={verify} className="space-y-4" data-testid="portal-2fa">
                 <div className="space-y-2">
                   <Label htmlFor="otp">Verification code</Label>
                   <Input id="otp" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} required />
                 </div>
-                <Button type="submit" disabled={busy}>Verify and open portal</Button>
+                <Button type="submit" className="lc-btn-gold h-12 w-full" disabled={busy}>Verify and open portal</Button>
               </form>
             </CardContent>
           </Card>
         )}
         {phase === "ready" && (
-          <Card data-testid="portal-ready">
+          <Card className="lc-glass" data-testid="portal-ready">
             <CardContent className="space-y-3 p-6">
               <h2 className="font-display text-2xl">You are signed in</h2>
               <p>Stand {standNumber}. Your collection schedule is prepared as a preview only. Nothing was written to Odoo, and no customer email or WhatsApp was sent.</p>
-              <p className="text-sm text-muted-foreground">Balance after the down payment is collected over 48 months, due on the 5th. The last instalment absorbs rounding.</p>
+              <p className="text-sm text-[var(--lc-soft)]">Balance after the down payment is collected over 48 months, due on the 5th. The last instalment absorbs rounding.</p>
               <Badge variant="outline" data-testid="agreement-status">{AGREEMENT_STATUS_LABEL[application?.agreementStatus ?? "pending_review"]}</Badge>
               <Button asChild data-testid="agreement-cta">
                 <Link to={`/stands/${standNumber}/agreement`}>Review & complete Agreement of Sale</Link>

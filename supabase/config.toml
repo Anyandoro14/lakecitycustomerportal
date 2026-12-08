@@ -131,6 +131,9 @@ verify_jwt = true
 [functions.stand-sales]
 verify_jwt = false
 
+[functions.sync-kumvura-inventory-sheet]
+verify_jwt = false
+
 [functions.iveri-init]
 verify_jwt = false
 

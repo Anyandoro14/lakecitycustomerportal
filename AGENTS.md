@@ -38,3 +38,17 @@ Use `fuse-overlayfs` storage driver and `iptables-legacy` when running Docker in
 ### Cloud Supabase fallback
 
 Without Docker, `npm run dev` still serves the UI using the publishable anon key and URL baked into `vite.config.ts` (hosted project). Dashboard flows that need Edge Functions require either local `test:env:serve-functions` or deployed functions on that project.
+
+### Stand-sales wizard theme
+- The dark luxury look is scoped to the `.lc-wizard` wrapper in `WizardFrame` (tokens + `.lc-glass`/`.lc-btn-gold` in `src/index.css`); dialogs portal outside it, so their content adds `lc-wizard` too. Why: keeps staff/portal screens on the light theme.
+- Wizard media lives in `public/media/wizard/` and plays through `AmbientVideo` (lazy, muted, poster-only for reduced motion/data saver). Why: owner-specified paths and no autoplay cost off-screen.
+- Portal preview reuses the customer forms with local-only phase transitions guarded before API calls. Why: previews show the real fields without creating accounts or sending verification codes.
+- Sold purchaser resume uses a fresh primary-only read before any listing/start call, returns only agreement identity on success, and never issues an application/payment token. Why: listing synchronizes storage and payment tokens must not be minted for read-only agreement access.
+- Agreement printing clones only the agreement article into an isolated A4 print document. Why: excludes site navigation and payment content without altering the portal's print styling.
+- Sale agreements use the shared legal renderer and a validated saved-offer quote, never current inventory pricing; missing snapshots remain blank. Why: the on-screen and printed contract must reflect that reservation without retroactively changing its terms.
+- Stand 0000 agreement is an always-accessible synthetic sample that never reads a reservation; all other stand agreements retain reservation verification. Why: sample navigation must work without exposing customer data or requiring preview query parameters.
+- Agreement views use a scoped monochrome document theme without wizard media, while print clones only the legal article. Why: agreements must read like paper documents without affecting other portal screens or printing editable controls.
+- Starting an application (`start`) reads one `stand_inventory` row and reuses an open same-email contact row; sheet sync stays on the listing and card-payment paths. Why: sheet reads on `start` left the browser waiting and retries created duplicate contact rows.
+- The agreement sheet is rendered only for a paid application after the server-side exact offer retype (`_shared/offer-match.ts`); the saved offer is never sent to the agreement page beforehand. Why: nothing may be printable before payment and a mismatch must not reveal stored values.
+- `supabase/pending/*.sql` holds proposed, unapplied schema changes; code must work without them (e.g. `agreement_status` is read only when present). Why: the owner approves database changes before they run.
+

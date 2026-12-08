@@ -12,6 +12,7 @@ import { TenantProvider } from "@/contexts/TenantContext";
 import MaintenanceGate, { MaintenanceRibbon } from "@/components/MaintenanceGate";
 import PortalShell from "@/components/PortalShell";
 import SupabaseConfigMissing from "@/components/SupabaseConfigMissing";
+import { KumvuraPromoSeo } from "@/components/stand-sales/KumvuraPromoSeo";
 import { isSupabaseConfigured } from "@/integrations/supabase/client";
 
 // Critical path - loaded immediately
@@ -29,6 +30,7 @@ const AccountManagement = lazy(() => import("./pages/AccountManagement"));
 const Guide = lazy(() => import("./pages/Guide"));
 const SupportRequest = lazy(() => import("./pages/SupportRequest"));
 const StandLedgerLanding = lazy(() => import("./pages/StandLedgerLanding"));
+const LandDeveloperTools = lazy(() => import("./pages/LandDeveloperTools"));
 const InternalPortal = lazy(() => import("./pages/InternalPortal"));
 const InternalLogin = lazy(() => import("./pages/InternalLogin"));
 const InternalSignUp = lazy(() => import("./pages/InternalSignUp"));
@@ -67,11 +69,13 @@ const Pay = lazy(() => import("./pages/Pay"));
 const PayReturn = lazy(() => import("./pages/PayReturn"));
 const StandsPage = lazy(() => import("./pages/stands/StandsPage"));
 const StandDetailPage = lazy(() => import("./pages/stands/StandDetailPage"));
+const StandAgreementPage = lazy(() => import("./pages/stands/StandAgreementPage"));
 const StandPayPage = lazy(() => import("./pages/stands/StandPayPage"));
+const StandCardCheckoutPage = lazy(() => import("./pages/stands/StandCardCheckoutPage"));
+const StandCardReturnPage = lazy(() => import("./pages/stands/StandCardReturnPage"));
 const StandPayResultPage = lazy(() => import("./pages/stands/StandPayResultPage"));
 const StandWelcomePage = lazy(() => import("./pages/stands/StandWelcomePage"));
 const StandPortalPage = lazy(() => import("./pages/stands/StandPortalPage"));
-const StandAgreementPage = lazy(() => import("./pages/stands/StandAgreementPage"));
 const StandSalesDashboard = lazy(() => import("./pages/internal/StandSalesDashboard"));
 
 const queryClient = new QueryClient();
@@ -95,6 +99,7 @@ const App = () => (
           <Toaster />
           <Sonner />
           <BrowserRouter>
+            <KumvuraPromoSeo />
             <MaintenanceRibbon />
             <MaintenanceGate>
               <PortalShell>
@@ -102,6 +107,8 @@ const App = () => (
                 <Routes>
                   <Route path="/" element={<Login />} />
                   <Route path="/landing" element={<StandLedgerLanding />} />
+                  <Route path="/landdevelopertools" element={<LandDeveloperTools />} />
+                  <Route path="/land-developer-tools" element={<LandDeveloperTools />} />
                   <Route path="/index" element={<Index />} />
                   <Route path="/login" element={<Login />} />
                   <Route path="/signup" element={<SignUp />} />
@@ -112,10 +119,12 @@ const App = () => (
                   <Route path="/stands" element={<StandsPage />} />
                   <Route path="/stands/pay/result" element={<StandPayResultPage />} />
                   <Route path="/stands/:standNumber" element={<StandDetailPage />} />
+                  <Route path="/stands/:standNumber/agreement" element={<StandAgreementPage />} />
                   <Route path="/stands/:standNumber/pay" element={<StandPayPage />} />
+                  <Route path="/stands/:standNumber/pay/card" element={<StandCardCheckoutPage />} />
+                  <Route path="/stands/:standNumber/pay/card-return" element={<StandCardReturnPage />} />
                   <Route path="/stands/:standNumber/welcome" element={<StandWelcomePage />} />
                   <Route path="/stands/:standNumber/portal" element={<StandPortalPage />} />
-                  <Route path="/stands/:standNumber/agreement" element={<StandAgreementPage />} />
                   <Route path="/internal/stand-sales" element={<StandSalesDashboard />} />
                   <Route path="/monthly-statements" element={<MonthlyStatements />} />
                   <Route path="/agreement-of-sale" element={<AgreementOfSaleDocuments />} />

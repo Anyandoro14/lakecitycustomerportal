@@ -180,3 +180,335 @@ All colors MUST be HSL.
   min-height: 44px;
   min-width: 44px;
 }
+
+/* Agreement is a monochrome document, independent of the wizard and portal theme. */
+@layer components {
+  .lc-agreement {
+    --background: 0 0% 96%;
+    --foreground: 0 0% 0%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 0%;
+    --primary: 0 0% 0%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 0% 92%;
+    --secondary-foreground: 0 0% 0%;
+    --accent: 0 0% 90%;
+    --accent-foreground: 0 0% 0%;
+    --muted: 0 0% 94%;
+    --muted-foreground: 0 0% 30%;
+    --border: 0 0% 75%;
+    --input: 0 0% 60%;
+    --ring: 0 0% 0%;
+  }
+  .lc-agreement .agreement-paper {
+    font-family: Georgia, "Times New Roman", serif;
+  }
+  .agreement-title { font-family: Georgia, "Times New Roman", serif; font-size: 30px; font-weight: 700; line-height: 1.25; text-align: center; letter-spacing: 0; }
+  .agreement-ink-instruction { font-family: Inter, system-ui, sans-serif; font-size: 12px; line-height: 1.7; text-align: center; color: hsl(var(--muted-foreground)); }
+  .agreement-body { font-size: 15px; line-height: 1.8; overflow-wrap: anywhere; letter-spacing: 0; }
+  .agreement-block { margin-top: 20px; }
+  .agreement-block p { margin: 0; }
+  .agreement-block p + p { margin-top: 4px; }
+  .agreement-section-heading { font-family: Georgia, "Times New Roman", serif; font-size: 17px; font-weight: 700; line-height: 1.4; margin: 32px 0 10px; padding-bottom: 8px; border-bottom: 1px solid hsl(var(--border)); break-after: avoid; }
+  .agreement-subtitle { font-family: Inter, system-ui, sans-serif; font-size: 12px; font-weight: 600; text-align: center; }
+  .agreement-divider { font-size: 13px; font-weight: 700; margin-top: 24px; }
+  .agreement-signature-date { font-weight: 700; margin-top: 32px; break-after: avoid; }
+}
+
+/* ---------- Stand-sales wizard: dark luxury theme (scoped to .lc-wizard) ---------- */
+@layer components {
+  .lc-wizard {
+    --background: 161 69% 9%;
+    --foreground: 36 33% 97%;
+    --card: 159 59% 11%;
+    --card-foreground: 36 33% 97%;
+    --popover: 159 59% 11%;
+    --popover-foreground: 36 33% 97%;
+    --primary: 38 70% 55%;
+    --primary-foreground: 161 69% 9%;
+    --secondary: 159 53% 15%;
+    --secondary-foreground: 36 33% 97%;
+    --muted: 159 53% 15%;
+    --muted-foreground: 156 19% 68%;
+    --accent: 159 53% 15%;
+    --accent-foreground: 36 33% 97%;
+    --destructive: 3 70% 62%;
+    --destructive-foreground: 161 69% 9%;
+    --border: 157 19% 51%;
+    --input: 157 19% 51%;
+    --ring: 39 76% 62%;
+    --lc-page: #07261c;
+    --lc-surface: #0c2e22;
+    --lc-raised: #123a2c;
+    --lc-brand: #0b412f;
+    --lc-gold: #dda23c;
+    --lc-gold-top: #e8b556;
+    --lc-cream: #faf8f5;
+    --lc-soft: #b2ccc3;
+    --lc-muted: #9fbdb1;
+    --lc-input: #6b9a88;
+    color: var(--lc-cream);
+    font-family: Inter, system-ui, sans-serif;
+  }
+  .lc-wizard input:not([type="checkbox"]):not([type="radio"]) {
+    height: 3rem;
+    font-size: 16px;
+    background: var(--lc-surface);
+    border-color: var(--lc-input);
+    color: var(--lc-cream);
+    border-radius: 0.75rem;
+  }
+  .lc-wizard input::placeholder { color: var(--lc-muted); }
+  .lc-wizard input:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--lc-page), 0 0 0 4px var(--lc-gold-top);
+  }
+  /* Visually hidden, still in tab order. Wins the wizard input height rule (same specificity, later). */
+  .lc-wizard input.lc-file-native[type="file"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  .lc-wizard input.lc-file-native[type="file"]:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+  .lc-wizard input.lc-file-native[type="file"]:focus-visible + .lc-upload {
+    box-shadow: 0 0 0 2px var(--lc-page), 0 0 0 4px var(--lc-gold-top);
+  }
+  .lc-wizard .lc-upload {
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    min-height: 3rem;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: 0.75rem;
+    border: 1px dashed var(--lc-input);
+    background: var(--lc-surface);
+    color: var(--lc-cream);
+    padding: 0.75rem 1rem;
+  }
+  .lc-wizard .lc-upload.is-invalid {
+    border-style: solid;
+    border-color: hsl(var(--destructive));
+  }
+  .lc-wizard input[type="checkbox"] { accent-color: var(--lc-gold); width: 1.125rem; height: 1.125rem; margin-top: 0.125rem; }
+  .lc-wizard label { color: var(--lc-soft); }
+
+  .lc-glass, .lc-wizard .lc-glass {
+    position: relative;
+    background: rgba(12, 46, 34, 0.62);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(250, 248, 245, 0.14);
+    border-radius: 1rem;
+    box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.6);
+    color: var(--lc-cream);
+  }
+  .lc-glass::before {
+    content: "";
+    position: absolute;
+    left: 1.5rem;
+    right: 1.5rem;
+    top: -1px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--lc-gold-top), transparent);
+    pointer-events: none;
+  }
+  .lc-btn-gold {
+    background: linear-gradient(180deg, #e8b556, #dda23c);
+    color: #07261c;
+    border-radius: 12px;
+    font-weight: 600;
+    box-shadow: 0 10px 24px -12px rgba(221, 162, 60, 0.7);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+  }
+  .lc-btn-gold:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.04); box-shadow: 0 14px 28px -12px rgba(221, 162, 60, 0.8); }
+  .lc-btn-gold:disabled { opacity: 0.55; }
+  .lc-btn-outline {
+    background: transparent;
+    color: var(--lc-cream);
+    border: 1px solid var(--lc-input);
+    border-radius: 12px;
+    transition: transform 0.18s ease, border-color 0.18s ease;
+  }
+  .lc-btn-outline:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--lc-gold-top); background: rgba(250, 248, 245, 0.04); }
+  .lc-eyebrow { font-size: 0.75rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--lc-gold-top); font-weight: 600; }
+  .lc-wizard .lc-availability-label {
+    display: inline-flex;
+    box-sizing: border-box;
+    max-width: 100%;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.65rem;
+    row-gap: 0.25rem;
+    border: 1px solid rgba(232, 181, 86, 0.35);
+    border-radius: 4px;
+    background: rgba(7, 38, 28, 0.55);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    padding: 0.5rem 0.9rem;
+    color: var(--lc-cream);
+    font-family: Inter, system-ui, sans-serif;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    line-height: 1.5;
+    text-align: left;
+    text-transform: uppercase;
+  }
+  .lc-wizard .lc-availability-label__estate {
+    white-space: nowrap;
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 1.15rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+  .lc-wizard .lc-availability-label__status {
+    min-width: 0;
+    white-space: normal;
+  }
+  .lc-wizard .lc-availability-label__separator {
+    --lc-availability-divider: rgba(232, 181, 86, 0.45);
+    align-self: center;
+    flex: 0 0 1px;
+    width: 1px;
+    height: 16px;
+    background: var(--lc-availability-divider);
+  }
+  .lc-wizard .lc-availability-label__count {
+    color: var(--lc-gold-top);
+    font-size: 1.2rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    letter-spacing: normal;
+    line-height: 1;
+  }
+  @media (min-width: 640px) {
+    .lc-wizard .lc-availability-label { font-size: 0.8125rem; }
+  }
+  .lc-row { display: flex; justify-content: space-between; gap: 1rem; padding: 0.75rem 0; border-top: 1px solid rgba(250, 248, 245, 0.1); color: var(--lc-soft); }
+  .lc-row dd { color: var(--lc-cream); font-weight: 600; }
+  .lc-fade-up { animation: lc-fade-up 450ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .lc-stagger-1 { animation-delay: 80ms; }
+  .lc-stagger-2 { animation-delay: 160ms; }
+  .lc-stagger-3 { animation-delay: 240ms; }
+}
+@keyframes lc-fade-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .lc-fade-up { animation: none; }
+  .lc-btn-gold, .lc-btn-outline, .lc-stepper-fill { transition: none !important; }
+  .lc-btn-gold:hover, .lc-btn-outline:hover { transform: none !important; }
+}
+
+/* ---------- Public Land Developer Tools funnel (scoped, no portal overrides) ---------- */
+.ldt-page {
+  --background: 150 21% 5%;
+  --foreground: 40 30% 97%;
+  --card: 150 20% 8%;
+  --card-foreground: 40 30% 97%;
+  --muted: 150 15% 14%;
+  --muted-foreground: 140 8% 68%;
+  --border: 40 20% 90%;
+  --primary: 38 70% 55%;
+  --primary-foreground: 150 21% 5%;
+  --accent: 152 45% 28%;
+  --accent-foreground: 40 30% 97%;
+  isolation: isolate;
+}
+
+.ldt-page ::selection {
+  color: hsl(var(--foreground));
+  background: hsl(var(--sl-gold) / 0.28);
+}
+
+.ldt-nav {
+  background: hsl(var(--background) / 0.84);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
+.ldt-hero-shade {
+  background:
+    linear-gradient(90deg, hsl(var(--background) / 0.97) 0%, hsl(var(--background) / 0.86) 42%, hsl(var(--background) / 0.34) 76%, hsl(var(--background) / 0.5) 100%),
+    linear-gradient(0deg, hsl(var(--background)) 0%, hsl(var(--background) / 0.32) 42%, hsl(var(--background) / 0.42) 100%);
+}
+
+.ldt-gold-glow {
+  pointer-events: none;
+  border-radius: 9999px;
+  background: radial-gradient(circle, hsl(var(--sl-gold) / 0.14) 0%, hsl(var(--sl-gold) / 0.035) 42%, transparent 72%);
+  filter: blur(24px);
+}
+
+.ldt-green-glow {
+  pointer-events: none;
+  border-radius: 9999px;
+  background: radial-gradient(circle, hsl(var(--sl-green) / 0.2) 0%, hsl(var(--sl-green) / 0.04) 46%, transparent 72%);
+  filter: blur(30px);
+}
+
+.ldt-after-card {
+  box-shadow: 0 24px 80px -40px hsl(var(--sl-gold) / 0.28);
+}
+
+.ldt-screenshot {
+  box-shadow: 0 28px 80px -38px hsl(var(--background) / 0.95), 0 0 0 1px hsl(var(--sl-gold) / 0.035);
+}
+
+.ldt-reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 700ms cubic-bezier(0.2, 0.7, 0.2, 1), transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.ldt-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.ldt-hero-enter {
+  animation: ldt-hero-enter 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.ldt-delay-1 { animation-delay: 80ms; }
+.ldt-delay-2 { animation-delay: 160ms; }
+.ldt-delay-3 { animation-delay: 240ms; }
+.ldt-delay-4 { animation-delay: 320ms; }
+
+@keyframes ldt-hero-enter {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 640px) {
+  .ldt-hero-shade {
+    background:
+      linear-gradient(0deg, hsl(var(--background)) 0%, hsl(var(--background) / 0.82) 54%, hsl(var(--background) / 0.44) 100%),
+      linear-gradient(90deg, hsl(var(--background) / 0.7), hsl(var(--background) / 0.25));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ldt-reveal,
+  .ldt-reveal.is-visible {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .ldt-hero-enter { animation: none; }
+  .ldt-page a,
+  .ldt-page img { transition: none !important; }
+}

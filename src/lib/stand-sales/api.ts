@@ -1,4 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
+import type { OfferMatchInput } from "../../../supabase/functions/_shared/offer-match";
+import type { SaleAgreementInput } from "../../../supabase/functions/_shared/sale-agreement";
 import type { StandQuote } from "../../../supabase/functions/_shared/stand-pricing.ts";
 
 export type { StandQuote };
@@ -31,6 +33,20 @@ export interface StandCard {
   band: "A" | "B" | "C" | null;
   available: boolean;
   quote?: StandQuote | null;
+  status?: string | null;
+}
+
+export interface AgreementPurchaser {
+  standNumber: string;
+  firstName: string;
+  surname: string;
+  idNumber: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  sizeSqm?: number | null;
+  paid?: boolean;
+  agreement?: SaleAgreementInput;
 }
 
 export type AgreementStatus =
@@ -50,6 +66,7 @@ export interface ApplicationView {
   phone: string;
   stage: "contact" | "offer" | "paid";
   offer: Record<string, unknown> | null;
+  draft?: Record<string, unknown> | null;
   paidAt: string | null;
   paymentReference: string | null;
   paymentAmountCents: number | null;
@@ -99,8 +116,8 @@ export interface AgreementStaffRow {
   prepaidDhlTracking: string | null;
 }
 
-async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke(name, { body });
+async function invoke<T>(name: string, body: Record<string, unknown>, timeout?: number): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(name, timeout ? { body, timeout } : { body });
   if (error) {
     let payload: { error?: string; code?: string; outcome?: PaymentView | null } | null = null;
     try {
@@ -108,18 +125,30 @@ async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T
     } catch {
       payload = null;
     }
-    throw new StandSalesApiError(payload?.error || error.message || "Request failed", payload?.code, payload?.outcome);
+    // No response within the limit: say so plainly so the form can be submitted again.
+    const timedOut = Boolean(timeout) && !payload && error.name === "FunctionsFetchError";
+    throw new StandSalesApiError(timedOut ? "That took too long. Please try again." : payload?.error || error.message || "Request failed", payload?.code, payload?.outcome);
   }
   if (data?.error) throw new StandSalesApiError(data.error, data.code, data.outcome);
   return data as T;
 }
 
 export const standSalesApi = {
+  resumeSold: (input: { standNumber: string; firstName: string; surname: string; idNumber: string; phone: string; email: string; address: string; match?: OfferMatchInput }) =>
+    invoke<{ kind: "agreement"; purchaser: AgreementPurchaser; mismatches?: string[] } | { kind: "new-buyer" }>("stand-sales", { action: "resume-sold", ...input }),
   listStands: () => invoke<{ stands: StandCard[] }>("stand-sales", { action: "list-stands" }),
   start: (input: { standNumber: string; fullName: string; email: string; phone: string }) =>
-    invoke<{ applicationId: string; accessToken: string; standNumber: string }>("stand-sales", { action: "start", ...input }),
+    invoke<{ applicationId: string; accessToken: string; standNumber: string }>("stand-sales", { action: "start", ...input }, 20000),
+  matchOffer: (applicationId: string, accessToken: string, match: OfferMatchInput) =>
+    invoke<{ mismatches: string[]; agreement?: SaleAgreementInput }>("stand-sales", { action: "match-offer", applicationId, accessToken, match }),
+  portalAgreement: () =>
+    invoke<{ found: boolean; standNumber?: string; stage?: string; agreementStatus?: string | null; agreement?: SaleAgreementInput | null }>("stand-sales", { action: "portal-agreement" }),
   submitOffer: (applicationId: string, accessToken: string, offer: Record<string, unknown>) =>
     invoke<{ ok: boolean }>("stand-sales", { action: "submit-offer", applicationId, accessToken, offer }),
+  saveDraft: (applicationId: string, accessToken: string, draft: object, contact?: { fullName: string; email: string; phone: string }) =>
+    invoke<{ ok: boolean; cleared?: boolean }>("stand-sales", { action: "save-draft", applicationId, accessToken, draft, contact }),
+  prepareIdUpload: (applicationId: string, accessToken: string, file: { personIndex: number; fileName: string; contentType: string; byteSize: number }) =>
+    invoke<{ path: string; token: string; signedUrl: string }>("stand-sales", { action: "prepare-id-upload", applicationId, accessToken, ...file }),
   get: (applicationId: string, accessToken: string) =>
     invoke<{ application: ApplicationView }>("stand-sales", { action: "get", applicationId, accessToken }),
   getForPortal: (standNumber: string) =>

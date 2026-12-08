@@ -6,6 +6,8 @@
 import { HARE_OFFICE_ADDRESS } from "./stand-sales-office.ts";
 import { formatUsd, type StandQuote } from "./stand-pricing.ts";
 
+export type { StandQuote };
+
 export const SALE_AGREEMENT_YEAR = 2026;
 export const SALE_AGREEMENT_MONTHS = 48;
 export const SELLER_NAME = "WARWICKSHIRE (PRIVATE) LIMITED";
@@ -22,6 +24,7 @@ export interface SaleAgreementInput {
   quote: StandQuote | null;
   /** Offer submission time. Falls back to quote.quotedAt. */
   offerSubmittedAt?: string | null;
+  purchaser2?: { name: string; phone?: string; email?: string; address?: string } | null;
 }
 
 function blank(value: string | null | undefined, missing: string): string {
@@ -48,6 +51,8 @@ function calendarParts(iso: string | null | undefined): { year: number; month: n
   const month = Number(match[2]);
   const date = Number(match[3]);
   if (month < 1 || month > 12 || date < 1 || date > 31) return null;
+  const utc = new Date(Date.UTC(year, month - 1, date));
+  if (utc.getUTCFullYear() !== year || utc.getUTCMonth() !== month - 1 || utc.getUTCDate() !== date) return null;
   return { year, month, day: date };
 }
 
@@ -75,7 +80,7 @@ export function firstInstalmentDate(iso: string | null | undefined): string | nu
 function instalmentClause(quote: StandQuote | null, offerSubmittedAt: string | null | undefined): string {
   const start = firstInstalmentDate(offerSubmittedAt ?? quote?.quotedAt) ?? String(SALE_AGREEMENT_YEAR);
   if (!quote) {
-    return `Balance of USD ____________ to be paid in installments of USD ____________ each over FORTY EIGHT (${SALE_AGREEMENT_MONTHS}) months, due on the 5th of each month, with effect from ${start}.`;
+    return `Balance of USD ____________ to be paid in installments of USD ____________ each over FORTY EIGHT (${SALE_AGREEMENT_MONTHS}) months, due on the 5th of each month, with effect from ${start}. The last instalment is USD ____________.`;
   }
   return `Balance of ${formatUsd(quote.balanceCents)} to be paid in installments of ${formatUsd(quote.monthlyCents)} each over FORTY EIGHT (${SALE_AGREEMENT_MONTHS}) months, due on the 5th of each month, with effect from ${start}. The last instalment is ${formatUsd(quote.lastInstalmentCents)}.`;
 }
@@ -118,7 +123,12 @@ export function renderSaleAgreement(input: SaleAgreementInput): string {
     `CONTACT NO: ${phone}`,
     `EMAIL ADDRESS: ${email}`,
     "",
-    "PURCHASER 2: Not applicable",
+    ...(input.purchaser2?.name?.trim() ? [
+      `PURCHASER 2: ${input.purchaser2.name.trim()}`,
+      `ADDRESS: ${blank(input.purchaser2.address, "____________")}`,
+      `CONTACT NO: ${blank(input.purchaser2.phone, "____________")}`,
+      `EMAIL ADDRESS: ${blank(input.purchaser2.email, "____________")}`,
+    ] : ["PURCHASER 2: Not applicable"]),
     "",
     "Henceforth referred to as the Purchaser",
     "",
@@ -218,8 +228,8 @@ export function renderSaleAgreement(input: SaleAgreementInput): string {
     "For and On Behalf of the SELLER",
     "",
     "AS WITNESSES",
-    witnessLines[0],
-    witnessLines[1],
+    `1. ${witnessLines[0]}  Signature: _______________________`,
+    `2. ${witnessLines[1]}  Signature: _______________________`,
     "",
     `THUS DONE AND SIGNED AT ____________________ THIS _____ DAY OF ____________ ${SALE_AGREEMENT_YEAR}.`,
     "",
@@ -228,7 +238,8 @@ export function renderSaleAgreement(input: SaleAgreementInput): string {
     "Signature: _______________________",
     "",
     "AS WITNESSES",
-    `1. ${witnessLines[0]}`,
-    `2. ${witnessLines[1]}`,
+    `1. ${witnessLines[0]}  Signature: _______________________`,
+    `2. ${witnessLines[1]}  Signature: _______________________`,
+    ...(input.purchaser2?.name?.trim() ? ["", input.purchaser2.name.trim(), "PURCHASER 2 Signature: _______________________"] : []),
   ].join("\n");
 }

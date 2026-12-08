@@ -27,6 +27,8 @@ export default defineConfig(({ mode }) => {
     server: {
       host: "::",
       port: 8080,
+      // Dev previews via Cloudflare quick tunnel (Host header is *.trycloudflare.com).
+      allowedHosts: true,
     },
     define: {
       "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(supabaseUrl),

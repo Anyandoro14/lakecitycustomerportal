@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     
     <!-- Primary Meta Tags -->
-    <title>LakeCity Portal – Manage Your Stand & Payments</title>
-    <meta name="title" content="LakeCity Portal – Manage Your Stand & Payments" />
-    <meta name="description" content="Sign in to your LakeCity account to view stand details, track payments, and access important documents. Secure, mobile-friendly customer portal." />
+    <title>Kumvura Estate Release – Select Your Stand | LakeCity</title>
+    <meta name="title" content="Kumvura Estate Release – Select Your Stand | LakeCity" />
+    <meta name="description" content="Kumvura Estate Release by LakeCity. Browse available stands, pick yours and reserve it online." />
     <meta name="author" content="LakeCity" />
     <meta name="keywords" content="LakeCity, property payments, stand management, customer portal, Zimbabwe real estate" />
     
@@ -17,21 +17,21 @@
     <!-- Open Graph / Facebook / WhatsApp -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://lakecity.standledger.io" />
-    <meta property="og:title" content="LakeCity Portal – Manage Your Stand & Payments" />
-    <meta property="og:description" content="Access your LakeCity account to view stand information, payment schedules, and documents. Trusted by property owners." />
+    <meta property="og:title" content="Kumvura Estate Release – Select Your Stand | LakeCity" />
+    <meta property="og:description" content="Kumvura Estate Release by LakeCity. Browse available stands, pick yours and reserve it online." />
     <meta property="og:site_name" content="LakeCity Portal" />
     <meta property="og:locale" content="en_US" />
-    <meta property="og:image" content="https://lakecity.standledger.io/og-image.png" />
+    <meta property="og:image" content="https://lakecity.standledger.io/og-kumvura-estate-release.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:type" content="image/jpeg" />
     
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="https://lakecity.standledger.io/og-image.png" />
+    <meta name="twitter:image" content="https://lakecity.standledger.io/og-kumvura-estate-release.jpg" />
     <meta name="twitter:url" content="https://lakecity.standledger.io" />
-    <meta name="twitter:title" content="LakeCity Portal – Manage Your Stand & Payments" />
-    <meta name="twitter:description" content="Access your LakeCity account to view stand information, payment schedules, and documents. Trusted by property owners." />
+    <meta name="twitter:title" content="Kumvura Estate Release – Select Your Stand | LakeCity" />
+    <meta name="twitter:description" content="Kumvura Estate Release by LakeCity. Browse available stands, pick yours and reserve it online." />
     
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="/lakecity-logo.svg" />
@@ -49,6 +49,43 @@
     <!-- Microsoft Tiles -->
     <meta name="msapplication-TileColor" content="#0d3d32" />
     <meta name="msapplication-TileImage" content="/icons/icon-144x144.png" />
+
+    <!-- Kumvura promo sharing tags for the map and four-digit stand pages only. -->
+    <script>
+      (function () {
+        var path = location.pathname.replace(/\/+$/, "") || "/";
+        var isMap = path === "/stands";
+        var stand = /^\/stands\/(\d{4})$/.exec(path);
+        if (!isMap && !stand) return;
+
+        var origin = "https://lakecity.standledger.io";
+        var canonical = isMap ? "/stands/" : "/stands/" + stand[1];
+        var title = "Kumvura Estate Release – Select Your Stand | LakeCity";
+        var description = "Kumvura Estate Release by LakeCity. Browse available stands, pick yours and reserve it online.";
+        var image = origin + "/og-kumvura-estate-release.jpg";
+        var url = origin + canonical;
+
+        function set(selector, content, attribute) {
+          var element = document.head.querySelector(selector);
+          if (element) element.setAttribute(attribute || "content", content);
+        }
+
+        document.title = title;
+        set('meta[name="title"]', title);
+        set('meta[name="description"]', description);
+        set('link[rel="canonical"]', url, "href");
+        set('meta[property="og:url"]', url);
+        set('meta[property="og:title"]', title);
+        set('meta[property="og:description"]', description);
+        set('meta[property="og:site_name"]', "LakeCity");
+        set('meta[property="og:image"]', image);
+        set('meta[property="og:image:type"]', "image/jpeg");
+        set('meta[name="twitter:url"]', url);
+        set('meta[name="twitter:title"]', title);
+        set('meta[name="twitter:description"]', description);
+        set('meta[name="twitter:image"]', image);
+      })();
+    </script>
   </head>
 
   <body>
