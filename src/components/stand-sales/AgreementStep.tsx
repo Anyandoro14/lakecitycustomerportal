@@ -6,6 +6,7 @@ import { printAgreement } from "@/lib/stand-sales/agreement-print";
 import { Label } from "@/components/ui/label";
 import { COUNTRIES } from "@/components/stand-sales/OfferStepForm";
 import type { OfferMatchInput } from "../../../supabase/functions/_shared/offer-match";
+import { MAX_OFFER_PEOPLE, RETYPE_ID_FORMAT_HELP } from "../../../supabase/functions/_shared/offer-validation";
 import { renderSaleAgreement, type SaleAgreementInput } from "../../../supabase/functions/_shared/sale-agreement";
 
 export const INK_INSTRUCTION = "Sign this agreement in ink. Two witnesses sign in ink beside you. The portal does not sign it.";
@@ -54,9 +55,10 @@ AgreementDocument.displayName = "AgreementDocument";
 
 export type OfferMatchResult = { mismatches: string[]; agreement?: SaleAgreementInput };
 
-const EMPTY: OfferMatchInput = { idNumber: "", line1: "", line2: "", city: "", region: "", postalCode: "", country: "", nextOfKin: "", signature: "" };
-const FIELDS: Array<[keyof OfferMatchInput, string]> = [
-  ["idNumber", "ID or passport"], ["line1", "Residential address line 1"], ["line2", "Residential address line 2"],
+type TypedOffer = Omit<OfferMatchInput, "idNumbers">;
+const EMPTY: TypedOffer = { idNumber: "", line1: "", line2: "", city: "", region: "", postalCode: "", country: "", nextOfKin: "", signature: "" };
+const FIELDS: Array<[keyof TypedOffer, string]> = [
+  ["line1", "Residential address line 1"], ["line2", "Residential address line 2"],
   ["city", "City or town"], ["region", "Province, state or region"], ["postalCode", "Postal code"],
 ];
 const INPUT = "flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
@@ -74,14 +76,15 @@ export function AgreementStep({ standNumber, paid, onMatch, idNumber }: {
   const [busy, setBusy] = useState(false);
   const [witnesses, setWitnesses] = useState(["", ""]);
   const [printed, setPrinted] = useState(false);
-  const set = (key: keyof OfferMatchInput, value: string) => setTyped((current) => ({ ...current, [key]: value }));
+  const [idNumbers, setIdNumbers] = useState<string[]>(() => Array.from({ length: MAX_OFFER_PEOPLE }, () => ""));
+  const set = (key: keyof TypedOffer, value: string) => setTyped((current) => ({ ...current, [key]: value }));
 
   async function check(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     setMismatches([]);
     try {
-      const result = await onMatch(typed);
+      const result = await onMatch({ ...typed, idNumber: idNumbers[0], idNumbers });
       if (result.mismatches.length === 0 && result.agreement) {
         setWitnesses([0, 1].map((index) => result.agreement?.witnesses[index] ?? ""));
         setAgreement(result.agreement);
@@ -109,8 +112,13 @@ export function AgreementStep({ standNumber, paid, onMatch, idNumber }: {
       <AgreementInstructions />
       {!agreement ? (
         <form onSubmit={check} className="space-y-4" data-testid="offer-match" autoComplete="off">
-          <p className="text-sm">To open the print view, retype the details from the offer you submitted, exactly as you entered them.</p>
+          <p className="text-sm">To open the print view, retype the details from the offer you submitted. Enter each ID or passport in the format saved on your offer, and the other details exactly as you entered them.</p>
           <div className="grid gap-4 sm:grid-cols-2">
+            {idNumbers.map((value, index) => <div key={index} className="space-y-2">
+              <Label htmlFor={`match-idNumber-${index + 1}`}>ID or passport (person {index + 1})</Label>
+              <input id={`match-idNumber-${index + 1}`} className={INPUT} value={value} maxLength={200} aria-describedby={`match-idNumber-${index + 1}-help`} onChange={(event) => setIdNumbers((current) => current.map((entry, i) => i === index ? event.target.value : entry))} />
+              <p id={`match-idNumber-${index + 1}-help`} className="text-xs text-muted-foreground" data-testid={index === 0 ? "match-id-help" : undefined}>{index === 0 ? RETYPE_ID_FORMAT_HELP : "Only if this person was on your offer."}</p>
+            </div>)}
             {FIELDS.map(([key, label]) => <div key={key} className="space-y-2">
               <Label htmlFor={`match-${key}`}>{label}</Label>
               <input id={`match-${key}`} className={INPUT} value={typed[key]} maxLength={200} onChange={(event) => set(key, event.target.value)} />

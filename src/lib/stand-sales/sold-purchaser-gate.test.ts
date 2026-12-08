@@ -115,11 +115,14 @@ describe("primary Sold purchaser gate", () => {
     const unmatched = await resumeSoldPurchaser(store, buyer);
     expect(unmatched.purchaser?.paid).toBe(true);
     expect(unmatched.purchaser).not.toHaveProperty("agreement");
-    const wrong = await resumeSoldPurchaser(store, { ...buyer, match: { line1: "2 Wrong Road" } });
+    const wrong = await resumeSoldPurchaser(store, { ...buyer, match: { idNumber: cells[2], line1: "2 Wrong Road" } });
     expect(wrong.mismatches).toEqual(["Residential address does not match the offer you submitted."]);
     expect(wrong.purchaser).not.toHaveProperty("agreement");
-    const result = await resumeSoldPurchaser(store, { ...buyer, match: { line1: cells[5] } });
+    const result = await resumeSoldPurchaser(store, { ...buyer, match: { idNumber: cells[2], idNumbers: [cells[2]], line1: cells[5] } });
     expect(result.kind).toBe("agreement");
+    const spaced = await resumeSoldPurchaser(store, { ...buyer, match: { idNumber: "63 123456 A 12", line1: cells[5] } });
+    expect(spaced.mismatches?.[0]).toMatch(/^ID or passport for person 1 does not match the offer you submitted\. Use the format saved on your offer/);
+    expect(spaced.purchaser).not.toHaveProperty("agreement");
     expect(result.purchaser?.agreement?.quote?.priceCents).toBe(900000);
     expect(result.purchaser?.agreement?.purchaserEmail).toBe(cells[4]);
     expect(store.applicationsForStand).toHaveBeenCalledWith("3033");

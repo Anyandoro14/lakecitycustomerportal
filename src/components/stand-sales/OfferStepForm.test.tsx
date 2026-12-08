@@ -55,6 +55,27 @@ describe("offer step people", () => {
     expect(document.body.innerHTML).not.toMatch(/id="[^"]*pass/i);
   }, 20000);
 
+  it("shows the saved format under every person's ID field and refuses a spaced ID", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<Harness onSubmit={onSubmit} />);
+    await user.click(screen.getByRole("radio", { name: "2" }));
+    const zimbabwe = "Format: 63-123456-A-12 (use dashes, capital letter, no spaces).";
+    expect(screen.getByTestId("personIdNumber_1-help")).toHaveTextContent(zimbabwe);
+    expect(screen.getByTestId("personIdNumber_2-help")).toHaveTextContent(zimbabwe);
+    const ids = screen.getAllByLabelText("ID or passport number");
+    expect(ids[0]).toHaveAccessibleDescription(zimbabwe);
+    await user.selectOptions(screen.getAllByLabelText("Document")[1], "passport");
+    expect(screen.getByTestId("personIdNumber_2-help")).toHaveTextContent("Passport format: capital letters and digits only, no spaces or dashes, e.g. AB123456.");
+    await user.type(ids[0], "63 123456 A 12");
+    expect(ids[0]).toHaveValue("63 123456 A 12");
+    expect(screen.getByText("Enter your Zimbabwe national ID in this format: 63-123456-A-12 (digits, capital letter, dashes, no spaces).")).toBeInTheDocument();
+    await user.type(ids[1], "AB 123456");
+    expect(screen.getByText("Enter your passport number in capital letters and digits only, with no spaces or dashes, up to 9 characters, e.g. AB123456.")).toBeInTheDocument();
+    expect(screen.getByTestId("continue-to-payment")).toBeDisabled();
+    expect(onSubmit).not.toHaveBeenCalled();
+  }, 20000);
+
   it("shows the styled upload, then one file error, then the chosen file", async () => {
     const user = userEvent.setup();
     render(<Harness onSubmit={vi.fn()} />);

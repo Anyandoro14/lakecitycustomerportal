@@ -27,10 +27,14 @@ import {
   staffMarkPrepaidDhlSent,
   submitBuyerReturn,
   submitOffer,
+  sha256Hex,
   toBuyerPayload,
 } from "../_shared/stand-sales-service.ts";
 import { corsHeaders, envGet, json } from "../_shared/stand-sales-http.ts";
-import { createSupabaseStore, lakecityTenantId } from "../_shared/stand-sales-store.ts";
+import { createSupabaseStore, lakecityTenantId, rowApp } from "../_shared/stand-sales-store.ts";
+import { confirmFromPortal, createStaffNotifier, pendingForStaff, recordProofSent, rejectFromPortal } from "../_shared/stand-payment-confirm.ts";
+import { createConfirmStore, type ConfirmDb } from "../_shared/stand-payment-confirm-store.ts";
+import { resolveTwilioCredentials } from "../_shared/stand-payment-staff.ts";
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -38,7 +42,8 @@ serve(async (req) => {
   try {
     const body = await req.json().catch(() => ({}));
     const db = createClient(envGet("SUPABASE_URL") ?? "", envGet("SUPABASE_SERVICE_ROLE_KEY") ?? "");
-    const store = createSupabaseStore(db, await lakecityTenantId(db));
+    const tenantId = await lakecityTenantId(db);
+    const store = createSupabaseStore(db, tenantId);
     const docusignEnabled = docusignExecutionEnabled(envGet("ENABLE_DOCUSIGN_EXECUTION"));
     switch (body.action) {
       case "list-stands":
@@ -68,6 +73,28 @@ serve(async (req) => {
       case "acknowledge-and-request-agreement": {
         const app = await buyer(store, db, req, body);
         return json(await acknowledgeAndRequestAgreement(store, app, body, { docusignEnabled }));
+      }
+      case "proof-sent": {
+        // The buyer asks staff to review a payment made outside the card flow. This never marks anything paid.
+        const app = await store.getApplication(String(body.applicationId ?? ""));
+        if (!app || (await sha256Hex(String(body.accessToken ?? ""))) !== app.accessTokenHash) {
+          return json({ error: "This application link is not valid." }, 403);
+        }
+        const confirmStore = createConfirmStore(db as unknown as ConfirmDb, tenantId, store, rowApp);
+        const notify = createStaffNotifier({ credentials: resolveTwilioCredentials(envGet), contentSid: envGet("TWILIO_PAYMENT_REVIEW_CONTENT_SID") });
+        return json(await recordProofSent(confirmStore, notify, app, body.method));
+      }
+      case "staff-pending":
+      case "staff-confirm":
+      case "staff-reject": {
+        const token = (req.headers.get("Authorization") || "").replace("Bearer ", "").trim();
+        const { data } = await db.auth.getUser(token);
+        if (!data.user) return json({ error: "Please sign in as LakeCity staff." }, 401);
+        const staff = { id: data.user.id, email: data.user.email ?? null };
+        const confirmStore = createConfirmStore(db as unknown as ConfirmDb, tenantId, store, rowApp);
+        if (body.action === "staff-confirm") return json(await confirmFromPortal(confirmStore, staff, body));
+        if (body.action === "staff-reject") return json(await rejectFromPortal(confirmStore, staff, body));
+        return json(await pendingForStaff(confirmStore, staff));
       }
       case "submit-buyer-return": {
         const app = await buyer(store, db, req, body);

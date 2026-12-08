@@ -74,14 +74,36 @@ function clean(value: unknown): string {
   return String(value ?? "").trim();
 }
 
-export function normalizePassportNumber(value: string): string {
-  return value.toUpperCase().replace(/[\s-]+/g, "");
+/** Loose reading of a Zimbabwe national ID, used only to recognise one typed in the wrong format. */
+function looseZwNationalId(value: string): boolean {
+  return /^\d{2}[\s-]*\d{6,7}[\s-]*[A-Za-z][\s-]*\d{2}$/.test(value.trim());
 }
 
-export function normalizeZwNationalId(value: string): string | null {
-  const match = value.trim().toUpperCase().match(/^(\d{2})[\s-]*(\d{6,7})[\s-]*([A-Z])[\s-]*(\d{2})$/);
-  if (!match) return null;
-  return `${match[1]}-${match[2]}-${match[3]}-${match[4]}`;
+// Canonical saved formats. An ID is stored exactly as typed, so only these are accepted.
+const ZW_NATIONAL_ID = /^\d{2}-\d{6,7}-[A-Z]-\d{2}$/;
+const PASSPORT = /^[A-Z0-9]{1,9}$/;
+const ZA_NATIONAL_ID = /^\d{13}$/;
+const OTHER_NATIONAL_ID = /^[A-Za-z0-9-]{4,20}$/;
+
+export const ZW_ID_FORMAT_ERROR = "Enter your Zimbabwe national ID in this format: 63-123456-A-12 (digits, capital letter, dashes, no spaces).";
+export const PASSPORT_FORMAT_ERROR = "Enter your passport number in capital letters and digits only, with no spaces or dashes, up to 9 characters, e.g. AB123456.";
+export const RETYPE_ID_FORMAT_HELP = "Enter your ID or passport in the format saved on your offer. Zimbabwe national ID: 63-123456-A-12. Passport: capital letters and digits only, no spaces, e.g. AB123456.";
+
+/** Helper text shown under an ID field on the offer form. */
+export function idFormatHelp(person: { documentType: string; issuingCountry: string }): string {
+  const country = clean(person.issuingCountry).toUpperCase();
+  if (person.documentType === "passport") return "Passport format: capital letters and digits only, no spaces or dashes, e.g. AB123456.";
+  if (country === "ZW") return "Format: 63-123456-A-12 (use dashes, capital letter, no spaces).";
+  if (country === "ZA") return "Format: 13 digits, no spaces, e.g. 8001015009087.";
+  return "Format: letters, digits or dashes only, no spaces.";
+}
+
+/** True when a retyped ID is in one of the saved formats. The document type is not known at retype. */
+export function isSavedIdFormat(value: string): boolean {
+  const raw = clean(value);
+  if (ZW_NATIONAL_ID.test(raw)) return true;
+  if (looseZwNationalId(raw)) return false;
+  return PASSPORT.test(raw) || ZA_NATIONAL_ID.test(raw) || OTHER_NATIONAL_ID.test(raw);
 }
 
 export function luhnValid(digits: string): boolean {
@@ -119,38 +141,16 @@ export function identityError(person: { documentType: string; issuingCountry: st
   if (kind !== "national_id" && kind !== "passport") return "Choose National ID or Passport.";
   const raw = clean(person.idNumber);
   if (!raw) return kind === "passport" ? "Enter the passport number." : "Enter the ID or passport number.";
-  if (kind === "passport") {
-    const normalized = normalizePassportNumber(raw);
-    if (!/^[A-Z0-9]{1,9}$/.test(normalized)) {
-      return "Enter a passport number using letters and digits only, up to 9 characters.";
-    }
-    return null;
-  }
-  if (country === "ZW") {
-    if (!normalizeZwNationalId(raw)) return "Enter a Zimbabwe national ID like 63-123456-A-12.";
-    return null;
-  }
+  if (kind === "passport") return PASSPORT.test(raw) ? null : PASSPORT_FORMAT_ERROR;
+  if (country === "ZW") return ZW_NATIONAL_ID.test(raw) ? null : ZW_ID_FORMAT_ERROR;
   if (country === "ZA") {
-    const digits = raw.replace(/\s/g, "");
-    if (!/^\d{13}$/.test(digits)) return "Enter a 13-digit South African ID number.";
-    if (!validSaBirthDate(digits.slice(0, 6))) return "That South African ID number does not contain a real date of birth.";
-    if (!luhnValid(digits)) return "That South African ID number does not look valid. Check the digits.";
+    if (!ZA_NATIONAL_ID.test(raw)) return "Enter your South African ID as 13 digits with no spaces.";
+    if (!validSaBirthDate(raw.slice(0, 6))) return "That South African ID number does not contain a real date of birth.";
+    if (!luhnValid(raw)) return "That South African ID number does not look valid. Check the digits.";
     return null;
   }
-  const compact = raw.replace(/\s/g, "");
-  if (!/^[A-Za-z0-9-]{4,20}$/.test(compact)) {
-    return "Enter the ID number using letters, digits, or dashes (4 to 20 characters).";
-  }
+  if (!OTHER_NATIONAL_ID.test(raw)) return "Enter the ID number using letters, digits or dashes only, with no spaces (4 to 20 characters).";
   return null;
-}
-
-export function normalizedIdentityNumber(person: { documentType: string; issuingCountry: string; idNumber: string }): string {
-  const country = clean(person.issuingCountry).toUpperCase();
-  const raw = clean(person.idNumber);
-  if (person.documentType === "passport") return normalizePassportNumber(raw);
-  if (country === "ZW") return normalizeZwNationalId(raw) ?? raw;
-  if (country === "ZA") return raw.replace(/\s/g, "");
-  return raw.replace(/\s/g, "");
 }
 
 export function postalCodeError(country: string, postalCode: string): string | null {
@@ -321,7 +321,8 @@ export function buildStoredOffer(input: Record<string, unknown>, purchaserName: 
     fullName: clean(person.fullName),
     documentType: person.documentType,
     issuingCountry: clean(person.issuingCountry).toUpperCase(),
-    idNumber: normalizedIdentityNumber(person),
+    // Validation only passes the saved format, so the typed value is stored as it is.
+    idNumber: clean(person.idNumber),
     nextOfKin: clean(person.nextOfKin),
     idDocument: person.idDocument
       ? {

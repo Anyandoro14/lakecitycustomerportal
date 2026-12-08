@@ -52,7 +52,7 @@ interface Db {
   };
 }
 
-function rowApp(row: Record<string, unknown>): SalesApplication {
+export function rowApp(row: Record<string, unknown>): SalesApplication {
   return {
     id: String(row.id),
     standNumber: String(row.stand_number),

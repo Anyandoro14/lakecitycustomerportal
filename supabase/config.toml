@@ -131,6 +131,11 @@ verify_jwt = true
 [functions.stand-sales]
 verify_jwt = false
 
+# Twilio incoming WhatsApp for staff payment confirmation. Twilio sends no JWT:
+# the X-Twilio-Signature check inside the function is the authentication.
+[functions.stand-payment-whatsapp-webhook]
+verify_jwt = false
+
 [functions.sync-kumvura-inventory-sheet]
 verify_jwt = false
 

@@ -58,6 +58,20 @@ export type AgreementStatus =
   | "countersigned"
   | "action_required";
 
+export type StaffPaymentMethod = "ecocash" | "bank_deposit" | "zikimall";
+
+export interface PendingSaleRow {
+  applicationId: string;
+  standNumber: string;
+  fullName: string;
+  amountDueCents: number;
+  proofSentAt: string | null;
+  method: StaffPaymentMethod | null;
+  rejectedNote: string | null;
+  rejectedAt: string | null;
+  rejectedBy: string | null;
+}
+
 export interface ApplicationView {
   id: string;
   standNumber: string;
@@ -198,4 +212,12 @@ export const standSalesApi = {
     invoke<{ ok: boolean }>("stand-sales", { action: "staff-mark-countersigned", applicationId }),
   staffMarkActionRequired: (applicationId: string, message: string) =>
     invoke<{ ok: boolean }>("stand-sales", { action: "staff-mark-action-required", applicationId, message }),
+  /** Asks staff to review a payment made outside the card flow. It can never mark the sale paid. */
+  proofSent: (applicationId: string, accessToken: string, method: StaffPaymentMethod) =>
+    invoke<{ recorded: boolean; alreadyRecorded: boolean; stage: string }>("stand-sales", { action: "proof-sent", applicationId, accessToken, method }),
+  staffPending: () => invoke<{ canConfirm: boolean; rows: PendingSaleRow[] }>("stand-sales", { action: "staff-pending" }),
+  staffConfirm: (input: { applicationId: string; amount: string; method: StaffPaymentMethod; reference: string }) =>
+    invoke<{ result: "confirmed" | "already_confirmed" | "mismatch" | "not_awaiting" | "failed"; standNumber: string; amountDueCents?: number }>("stand-sales", { action: "staff-confirm", ...input }),
+  staffReject: (input: { applicationId: string; note: string }) =>
+    invoke<{ result: "rejected" | "already_confirmed"; standNumber: string }>("stand-sales", { action: "staff-reject", ...input }),
 };

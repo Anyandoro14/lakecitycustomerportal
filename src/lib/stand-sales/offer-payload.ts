@@ -1,7 +1,6 @@
 import {
   countryName,
   formatAddress,
-  normalizedIdentityNumber,
   slicePeople,
   type OfferPersonInput,
   type StructuredAddress,
@@ -20,7 +19,6 @@ export function offerPayload(value: OfferStepValue) {
   const people = slicePeople(value.people, value.peopleCount).map((person, index) => ({
     ...person,
     fullName: index === 0 ? value.purchaserName : person.fullName,
-    idNumber: normalizedIdentityNumber(person),
   }));
   return {
     peopleCount: people.length,
