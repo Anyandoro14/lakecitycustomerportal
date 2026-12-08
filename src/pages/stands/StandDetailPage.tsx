@@ -6,8 +6,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { OfferStepForm } from "@/components/stand-sales/OfferStepForm";
 import { offerPayload, type OfferStepValue } from "@/lib/stand-sales/offer-payload";
+import { AmbientVideo } from "@/components/stand-sales/AmbientVideo";
 import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
-import spineRoad from "@/assets/stand-sales/luxe/hero-real-spine-road-aerial.jpg";
 import { textFieldGuard } from "@/lib/stand-sales/field-guard";
 import { stripLocationMetadata } from "@/lib/stand-sales/id-file";
 import { standSalesApi, type StandCard } from "@/lib/stand-sales/api";
@@ -192,9 +192,8 @@ export default function StandDetailPage() {
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,440px)_1fr] lg:items-start">
           <Card className="lc-glass lc-fade-up overflow-hidden" data-testid="stand-summary">
             <div className="relative h-[200px] overflow-hidden rounded-t-2xl">
-              <img src={spineRoad} alt="LakeCity aerial, February 2026" className="h-full w-full object-cover" />
-              <div className="absolute inset-0 bg-gradient-to-b from-[rgba(7,38,28,0.2)] to-[rgba(7,38,28,0.82)]" aria-hidden="true" />
-              <p className="absolute bottom-3 left-4 text-[0.68rem] tracking-[0.14em] text-[#faf8f5]" aria-hidden="true">LakeCity aerial, February 2026</p>
+              <AmbientVideo src="/media/wizard/step2-offer-roads-runway.mp4" poster="/media/wizard/step2-offer-roads-runway-poster.jpg" className="h-full w-full" />
+              <div className="absolute inset-0 bg-gradient-to-b from-transparent to-[rgba(12,46,34,0.85)]" aria-hidden="true" />
             </div>
             <CardContent className="space-y-2 p-6 [&>p]:text-[var(--lc-soft)]">
               <p className="lc-eyebrow !text-[var(--lc-gold-top)]">Your stand</p>
