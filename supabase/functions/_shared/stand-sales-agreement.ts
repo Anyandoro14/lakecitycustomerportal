@@ -1,6 +1,8 @@
 // Agreement of Sale state machine for the stand-sales wizard.
-// Pure functions: no database, no DocuSign HTTP, no email delivery.
+// Pure functions: no database, no DocuSign HTTP, no email delivery, no DHL API.
 // Follow-up days are for the staff badge only. This module does not send mail.
+
+import { signingPathForResidentialCountry, type SigningPath } from "./stand-sales-signing-path.ts";
 
 export const AGREEMENT_STATUSES = [
   "pending_review",
@@ -71,6 +73,8 @@ export interface AgreementState {
   domicilium: Domicilium | null;
   docusignEnvelopeId: string | null;
   docusignStatus: string | null;
+  prepaidDhlSentAt: string | null;
+  prepaidDhlTracking: string | null;
 }
 
 export interface PlannedEmail {
@@ -124,6 +128,8 @@ export function blankAgreement(): AgreementState {
     domicilium: null,
     docusignEnvelopeId: null,
     docusignStatus: null,
+    prepaidDhlSentAt: null,
+    prepaidDhlTracking: null,
   };
 }
 
@@ -177,21 +183,6 @@ function parseWitnesses(value: unknown): Witness[] {
   });
 }
 
-function parseCourier(value: unknown): CourierDetails {
-  const record = asRecord(value);
-  const recipientName = String(record?.recipientName ?? "").trim();
-  const phone = String(record?.phone ?? "").trim();
-  const address = String(record?.address ?? "").trim();
-  const city = String(record?.city ?? "").trim();
-  const country = String(record?.country ?? "").trim();
-  const region = String(record?.region ?? "").trim();
-  if (recipientName.length < 3) fail("invalid_agreement", "Enter the name for the courier delivery.");
-  if (phone.replace(/\D/g, "").length < 9) fail("invalid_agreement", "Enter a phone number for the courier delivery.");
-  if (address.length < 5 || city.length < 2 || country.length < 2) fail("invalid_agreement", "Enter the courier delivery address.");
-  if (region !== "domestic" && region !== "diaspora") fail("invalid_agreement", "Say whether the courier address is in Zimbabwe or abroad.");
-  return { recipientName, phone, address, city, country, region };
-}
-
 function guardDocuSign(input: Record<string, unknown>, enabled: boolean) {
   const method = String(input.executionMethod ?? "");
   if (method === "docusign" || input.envelopeId != null || input.docusignEnvelopeId != null) rejectDocuSign(enabled);
@@ -204,13 +195,16 @@ export function planAcknowledge(state: AgreementState, input: Record<string, unk
   if (state.dispatchedAt || state.originalReceivedAt) fail("illegal_transition", "This agreement has already moved past review.", 409);
   if (status !== "pending_review" && status !== "action_required") fail("illegal_transition", "The agreement cannot be requested from this step.", 409);
   if (input.accepted !== true) fail("invalid_agreement", "Please confirm you have reviewed the agreement.");
-  const method = String(input.executionMethod ?? "");
-  if (method !== "courier" && method !== "in_person") fail("invalid_agreement", "Choose courier or signing in person.");
+  const path = signingPathForResidentialCountry(input.residentialCountry);
+  if (path === "country_required") {
+    fail("country_required", "Country required. The residential country is missing or unknown, so the signing path is not set.");
+  }
+  const method: ExecutionMethod = path === "print_return" ? "courier" : "in_person";
+  const region: BuyerRegion = path === "print_return" ? "diaspora" : "domestic";
   const witnesses = parseWitnesses(input.witnesses);
   const domiciliumAddress = String(input.domiciliumAddress ?? "").trim();
   if (domiciliumAddress.length < 5) fail("invalid_agreement", "Enter the address where notices can reach you.");
-  const courier = method === "courier" ? parseCourier(input.courier) : null;
-  const region: BuyerRegion = courier ? courier.region : "domestic";
+  const courier = null;
   const day = nowIso.slice(0, 10);
   return {
     state: {
@@ -291,8 +285,15 @@ export function planOriginalReceived(state: AgreementState, nowIso: string): Tra
   const status = assertKnownStatus(state.status);
   if (state.executionMethod === "docusign") rejectDocuSign(false);
   const inPersonReady = state.executionMethod === "in_person" && (status === "acknowledged" || status === "action_required") && !state.originalReceivedAt;
-  const courierReady = state.executionMethod === "courier" && (status === "dispatched" || status === "return_submitted" || (status === "action_required" && Boolean(state.dispatchedAt)));
-  if (!inPersonReady && !courierReady) fail("illegal_transition", "The original cannot be marked received from this step.", 409);
+  const printReturnReady = state.executionMethod === "courier"
+    && state.region === "diaspora"
+    && Boolean(state.prepaidDhlSentAt)
+    && (status === "acknowledged" || status === "dispatched" || status === "return_submitted" || status === "action_required");
+  const courierReady = state.executionMethod === "courier" && state.region !== "diaspora" && (status === "dispatched" || status === "return_submitted" || (status === "action_required" && Boolean(state.dispatchedAt)));
+  if (state.executionMethod === "courier" && state.region === "diaspora" && !state.prepaidDhlSentAt) {
+    fail("dhl_envelope_required", "Record that the prepaid DHL return envelope was sent before the signed original can be received.", 409);
+  }
+  if (!inPersonReady && !printReturnReady && !courierReady) fail("illegal_transition", "The original cannot be marked received from this step.", 409);
   return {
     state: {
       ...state,
@@ -321,6 +322,36 @@ export function planCountersigned(state: AgreementState, nowIso: string): Transi
     wizardStatus: "signed",
     emails: [{ template: "agreement_countersigned_complete", audience: "buyer" }],
     signedOn: nowIso.slice(0, 10),
+  };
+}
+
+/** Records the staff prepaid DHL return envelope. Does not change agreement status and does not call DHL. Tracking is optional. */
+export function planRecordPrepaidDhl(state: AgreementState, input: Record<string, unknown>, nowIso: string, path: SigningPath): TransitionResult {
+  if (state.executionMethod === "docusign") rejectDocuSign(false);
+  if (path === "country_required") {
+    fail("country_required", "Country required. The residential country is missing or unknown, so the signing path is not set.", 409);
+  }
+  if (path !== "print_return") {
+    fail("illegal_transition", "A prepaid DHL return envelope is only recorded when the residential address is outside Zimbabwe.", 409);
+  }
+  if (assertKnownStatus(state.status) === "countersigned" || state.countersignedAt) {
+    fail("illegal_transition", "This agreement is already complete.", 409);
+  }
+  if (input.sent !== true && !state.prepaidDhlSentAt) {
+    fail("invalid_agreement", "Confirm that the prepaid DHL return envelope was sent.");
+  }
+  const tracking = String(input.tracking ?? "").trim();
+  if (tracking && (tracking.length < 4 || tracking.length > 64)) {
+    fail("invalid_agreement", "Enter the full DHL tracking number, or leave it blank.");
+  }
+  return {
+    state: {
+      ...state,
+      prepaidDhlSentAt: state.prepaidDhlSentAt ?? nowIso,
+      prepaidDhlTracking: tracking || null,
+    },
+    wizardStatus: null,
+    emails: [],
   };
 }
 
@@ -368,11 +399,13 @@ export function agreementFromRow(row: Record<string, unknown>): AgreementState {
     domicilium: storedDomicilium(row.agreement_domicilium),
     docusignEnvelopeId: null,
     docusignStatus: null,
+    prepaidDhlSentAt: row.agreement_prepaid_dhl_sent_at ? String(row.agreement_prepaid_dhl_sent_at) : null,
+    prepaidDhlTracking: row.agreement_prepaid_dhl_tracking ? String(row.agreement_prepaid_dhl_tracking) : null,
   };
 }
 
 export function agreementToColumns(state: AgreementState): Record<string, unknown> {
-  return {
+  const columns: Record<string, unknown> = {
     agreement_status: state.status,
     agreement_execution_method: state.executionMethod,
     agreement_region: state.region,
@@ -394,6 +427,12 @@ export function agreementToColumns(state: AgreementState): Record<string, unknow
     docusign_status: null,
     docusign_sent_at: null,
   };
+  // Omit until a prepaid envelope is recorded so agreement saves still work before the new migration.
+  if (state.prepaidDhlSentAt !== null || state.prepaidDhlTracking !== null) {
+    columns.agreement_prepaid_dhl_sent_at = state.prepaidDhlSentAt;
+    columns.agreement_prepaid_dhl_tracking = state.prepaidDhlTracking;
+  }
+  return columns;
 }
 
 function storedWitnesses(value: unknown): Witness[] {

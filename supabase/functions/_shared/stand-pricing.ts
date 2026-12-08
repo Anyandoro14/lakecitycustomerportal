@@ -1,19 +1,153 @@
-// LakeCity stand campaign pricing. Price = USD 45 x m², including 15.5% VAT.
-// The card step always charges USD 2,250 (1,750 down payment + 500 legal fee) = 225000 cents.
+// LakeCity stand campaign pricing. One quoteStand() in integer cents.
+// Price = round(m² × 45 × 100) cents, VAT inclusive. Deposit and legal fee are fixed.
+// The legal fee is added to the amount due now and is not taken off the balance.
+
+export const VAT_RATE_BPS = 1550;
+export const DOWN_PAYMENT_CENTS = 175000;
+export const LEGAL_FEE_CENTS = 50000;
+export const TERM_MONTHS = 48;
+export const DUE_DAY = 5;
+export const PRICE_PER_SQM_CENTS = 4500;
 
 export const PRICING = {
-  pricePerSqmUsd: 45,
-  downPaymentUsd: 1750,
-  legalFeeUsd: 500,
+  pricePerSqmUsd: PRICE_PER_SQM_CENTS / 100,
+  downPaymentUsd: DOWN_PAYMENT_CENTS / 100,
+  legalFeeUsd: LEGAL_FEE_CENTS / 100,
 } as const;
 
-export const VAT_NOTE = "incl. 15.5% VAT";
-export const DUE_AT_START_USD = PRICING.downPaymentUsd + PRICING.legalFeeUsd;
-export const DUE_NOW_CENTS = DUE_AT_START_USD * 100;
-export const TERM_MONTHS = 48;
+export const VAT_NOTE = `incl. ${(VAT_RATE_BPS / 100).toFixed(1)}% VAT`;
+export const DUE_NOW_CENTS = DOWN_PAYMENT_CENTS + LEGAL_FEE_CENTS;
+export const DUE_AT_START_USD = DUE_NOW_CENTS / 100;
+/** Source for buyer-facing campaign prices. */
+export const SALE_PRICE_CITATION = "LC-SAL-POL-002, 4 December 2026";
+
+export interface StandQuote {
+  sizeSqm: number;
+  pricePerSqmCents: number;
+  vatRateBps: number;
+  priceCents: number;
+  netCents: number;
+  vatCents: number;
+  depositCents: number;
+  legalFeeCents: number;
+  dueNowCents: number;
+  balanceCents: number;
+  termMonths: number;
+  monthlyCents: number;
+  lastInstalmentCents: number;
+  dueDay: number;
+  quotedAt?: string;
+}
+
+export function quoteStand(sizeSqm: number): StandQuote {
+  const price = Math.round(sizeSqm * 45 * 100);
+  const net = Math.round(price * 1000 / 1155);
+  const vat = price - net;
+  const deposit = DOWN_PAYMENT_CENTS;
+  const legalFee = LEGAL_FEE_CENTS;
+  const dueNow = deposit + legalFee;
+  const balance = price - deposit;
+  const monthly = Math.round(balance / TERM_MONTHS);
+  const lastInstalment = balance - monthly * (TERM_MONTHS - 1);
+  return {
+    sizeSqm,
+    pricePerSqmCents: PRICE_PER_SQM_CENTS,
+    vatRateBps: VAT_RATE_BPS,
+    priceCents: price,
+    netCents: net,
+    vatCents: vat,
+    depositCents: deposit,
+    legalFeeCents: legalFee,
+    dueNowCents: dueNow,
+    balanceCents: balance,
+    termMonths: TERM_MONTHS,
+    monthlyCents: monthly,
+    lastInstalmentCents: lastInstalment,
+    dueDay: DUE_DAY,
+  };
+}
 
 export function standPriceCents(sizeSqm: number): number {
-  return Math.round(sizeSqm * PRICING.pricePerSqmUsd * 100);
+  return quoteStand(sizeSqm).priceCents;
+}
+
+const QUOTE_CENTS = [
+  "priceCents",
+  "netCents",
+  "vatCents",
+  "depositCents",
+  "legalFeeCents",
+  "dueNowCents",
+  "balanceCents",
+  "monthlyCents",
+  "lastInstalmentCents",
+  "pricePerSqmCents",
+] as const;
+
+export function quoteFromOffer(offer: unknown): StandQuote | null {
+  if (!offer || typeof offer !== "object" || Array.isArray(offer)) return null;
+  const quote = (offer as Record<string, unknown>).quote;
+  if (!quote || typeof quote !== "object" || Array.isArray(quote)) return null;
+  const row = quote as Record<string, unknown>;
+  for (const key of QUOTE_CENTS) {
+    if (typeof row[key] !== "number" || !Number.isInteger(row[key])) return null;
+  }
+  if (typeof row.sizeSqm !== "number" || typeof row.termMonths !== "number" || typeof row.dueDay !== "number" || typeof row.vatRateBps !== "number") return null;
+  return {
+    sizeSqm: row.sizeSqm,
+    pricePerSqmCents: row.pricePerSqmCents as number,
+    vatRateBps: row.vatRateBps,
+    priceCents: row.priceCents as number,
+    netCents: row.netCents as number,
+    vatCents: row.vatCents as number,
+    depositCents: row.depositCents as number,
+    legalFeeCents: row.legalFeeCents as number,
+    dueNowCents: row.dueNowCents as number,
+    balanceCents: row.balanceCents as number,
+    termMonths: row.termMonths,
+    monthlyCents: row.monthlyCents as number,
+    lastInstalmentCents: row.lastInstalmentCents as number,
+    dueDay: row.dueDay,
+    quotedAt: typeof row.quotedAt === "string" ? row.quotedAt : undefined,
+  };
+}
+
+export interface PriceTermRow {
+  label: string;
+  value: string;
+}
+
+export function priceTermRows(quote: StandQuote): PriceTermRow[] {
+  const rate = (quote.vatRateBps / 100).toFixed(1);
+  const schedule = quote.lastInstalmentCents === quote.monthlyCents
+    ? `${quote.termMonths} monthly instalments of ${formatUsd(quote.monthlyCents)} due on the ${quote.dueDay}th.`
+    : `${quote.termMonths} monthly instalments of ${formatUsd(quote.monthlyCents)} due on the ${quote.dueDay}th. The last instalment is ${formatUsd(quote.lastInstalmentCents)}.`;
+  return [
+    { label: "Stand price incl. VAT", value: formatUsd(quote.priceCents) },
+    { label: `of which VAT at ${rate}%`, value: formatUsd(quote.vatCents) },
+    { label: "Price excl. VAT", value: formatUsd(quote.netCents) },
+    { label: "Deposit", value: formatUsd(quote.depositCents) },
+    { label: "Agreement of Sale legal fee", value: formatUsd(quote.legalFeeCents) },
+    { label: "Due now", value: formatUsd(quote.dueNowCents) },
+    { label: "Balance", value: formatUsd(quote.balanceCents) },
+    { label: "Instalments", value: schedule },
+    { label: "Transfer and conveyancing costs", value: "TBC" },
+  ];
+}
+
+/** Placeholder agreement text. Not an issued contract. Built from the saved quote only. */
+export function buildAgreementDocument(input: { standNumber: string; purchaser: string; quote: StandQuote }): string {
+  const rows = priceTermRows(input.quote).map((row) => `${row.label}: ${row.value}`).join("\n");
+  const fixed = input.quote.quotedAt ? `Price fixed on ${input.quote.quotedAt.slice(0, 10)}.` : "Price fixed on the reservation.";
+  return [
+    "Agreement document TBC (OI-144)",
+    "DRAFT. This is not a signed Agreement of Sale.",
+    `Stand ${input.standNumber}. Purchaser ${input.purchaser}.`,
+    "Price and payment terms",
+    rows,
+    fixed,
+    "No Agreement of Sale has been issued. This text is a draft placeholder.",
+  ].join("\n");
 }
 
 export function formatUsd(cents: number): string {
@@ -41,18 +175,15 @@ export function bandOf(priceCents: number, bands: PriceBands): PriceBandKey {
 }
 
 export function quoteBalance(sizeSqm: number) {
-  const priceCents = standPriceCents(sizeSqm);
-  const downCents = PRICING.downPaymentUsd * 100;
-  const balanceCents = Math.max(0, priceCents - downCents);
-  const monthlyCents = Math.round(balanceCents / TERM_MONTHS);
+  const quote = quoteStand(sizeSqm);
   return {
-    priceCents,
-    downCents,
-    legalFeeCents: PRICING.legalFeeUsd * 100,
-    dueNowCents: DUE_NOW_CENTS,
-    balanceCents,
-    monthlyCents,
-    finalMonthlyCents: balanceCents - monthlyCents * (TERM_MONTHS - 1),
-    termMonths: TERM_MONTHS,
+    priceCents: quote.priceCents,
+    downCents: quote.depositCents,
+    legalFeeCents: quote.legalFeeCents,
+    dueNowCents: quote.dueNowCents,
+    balanceCents: quote.balanceCents,
+    monthlyCents: quote.monthlyCents,
+    finalMonthlyCents: quote.lastInstalmentCents,
+    termMonths: quote.termMonths,
   };
 }

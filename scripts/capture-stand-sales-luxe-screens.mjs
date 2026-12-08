@@ -40,6 +40,25 @@ const minCents = Math.min(...priced.map((stand) => stand.priceCents));
 const maxCents = Math.max(...priced.map((stand) => stand.priceCents));
 const stands = priced.map((stand) => ({ ...stand, band: bandOf(stand.priceCents, minCents, maxCents) }));
 
+function quoteStand(sizeSqm) {
+  const price = Math.round(sizeSqm * 45 * 100);
+  const net = Math.round(price * 1000 / 1155);
+  const vat = price - net;
+  const deposit = 175000;
+  const legalFee = 50000;
+  const dueNow = deposit + legalFee;
+  const balance = price - deposit;
+  const monthly = Math.round(balance / 48);
+  const lastInstalment = balance - monthly * 47;
+  return {
+    sizeSqm, pricePerSqmCents: 4500, vatRateBps: 1550, priceCents: price, netCents: net, vatCents: vat,
+    depositCents: deposit, legalFeeCents: legalFee, dueNowCents: dueNow, balanceCents: balance,
+    termMonths: 48, monthlyCents: monthly, lastInstalmentCents: lastInstalment, dueDay: 5,
+  };
+}
+
+const quote = quoteStand(1622);
+
 const paidApplication = {
   id: "app-placeholder",
   standNumber: "3076",
@@ -54,6 +73,8 @@ const paidApplication = {
   portalReady: false,
   agreementStatus: "pending_review",
   executionMethod: null,
+  residentialCountry: "Zimbabwe",
+  quote,
   documentUrl: "https://example.invalid/agreement-of-sale-placeholder",
   documentLabel: "Agreement of Sale (placeholder for review)",
   inPersonLine: "Sign in person at the LakeCity Harare office at 128 Domboshava Road, Borrowdale, Harare",
@@ -80,7 +101,9 @@ function mockBody(request) {
   if (action === "get") {
     const application = mode === "pay"
       ? { ...paidApplication, stage: "offer", paidAt: null, paymentReference: null, paymentAmountCents: null }
-      : paidApplication;
+      : mode === "agreement-uk"
+        ? { ...paidApplication, residentialCountry: "United Kingdom" }
+        : paidApplication;
     return { application };
   }
   return { ok: true };
@@ -129,33 +152,28 @@ async function captureWidth(browser, width, height) {
 
   mode = "stands";
   await page.goto(`${baseURL}/stands`, { waitUntil: "domcontentloaded" });
-  await page.getByTestId("stands-hero").waitFor();
-  await page.getByTestId("stand-3076").waitFor();
+  await page.getByTestId("kumvura-site-map").waitFor();
   await settle(page);
   await shot(page, "stands", width);
 
   mode = "detail";
   await page.goto(`${baseURL}/stands/3076`, { waitUntil: "domcontentloaded" });
   await page.getByTestId("stand-summary").waitFor();
-  await page.getByRole("heading", { name: "Your details, to begin." }).waitFor({ timeout: 1000 }).catch(() =>
-    page.getByRole("heading", { name: "Your details" }).waitFor(),
-  );
+  await page.getByRole("heading", { name: "Your details" }).waitFor();
   await settle(page);
   await shot(page, "stand-detail", width);
 
   await page.getByLabel("Full name").fill("Tariro Moyo");
   await page.getByLabel("Email").fill("tariro@example.com");
   await page.getByLabel("Phone").fill("0770000000");
-  await page.getByRole("button", { name: "Continue to reserve" }).click();
-  await page.getByText("Purchaser Tariro Moyo. Your details reserve this stand while you complete your initial payment.").waitFor();
+  await page.getByRole("button", { name: "Continue to the offer" }).click();
+  await page.getByTestId("offer-form").waitFor();
   await settle(page);
   await shot(page, "reserve", width);
 
   mode = "pay";
   await page.goto(`${baseURL}/stands/3076/pay`, { waitUntil: "domcontentloaded" });
   await page.getByTestId("payment-panel").waitFor();
-  await page.getByTestId("pay-by-card").click();
-  await page.getByTestId("mock-iveri").waitFor();
   await settle(page);
   await shot(page, "pay", width);
 
@@ -172,16 +190,17 @@ async function captureWidth(browser, width, height) {
   await settle(page);
   await shot(page, "portal", width);
 
-  mode = "agreement";
+  mode = "agreement-uk";
   await page.goto(`${baseURL}/stands/3076/agreement`, { waitUntil: "domcontentloaded" });
-  await page.getByTestId("agreement-review").waitFor();
-  await page.getByText("This is a placeholder for review. It is not your signed Agreement of Sale.").waitFor();
+  await page.getByTestId("agreement-page").waitFor();
+  await page.getByTestId("prepaid-dhl-return").waitFor();
   await settle(page);
   await shot(page, "agreement-review", width);
   await shot(page, "agreement-choice-courier", width);
 
-  await page.getByText("Sign in person", { exact: true }).click();
-  await page.getByTestId("in-person-choice").waitFor();
+  mode = "agreement";
+  await page.goto(`${baseURL}/stands/3076/agreement`, { waitUntil: "domcontentloaded" });
+  await page.getByTestId("in-person-lawyers").waitFor();
   await settle(page);
   await shot(page, "agreement-choice-in-person", width);
   await context.close();

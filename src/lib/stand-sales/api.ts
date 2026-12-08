@@ -1,4 +1,9 @@
 import { supabase } from "@/integrations/supabase/client";
+import type { OfferMatchInput } from "../../../supabase/functions/_shared/offer-match";
+import type { SaleAgreementInput } from "../../../supabase/functions/_shared/sale-agreement";
+import type { StandQuote } from "../../../supabase/functions/_shared/stand-pricing.ts";
+
+export type { StandQuote };
 
 export class StandSalesApiError extends Error {
   code?: string;
@@ -27,6 +32,21 @@ export interface StandCard {
   priceCents: number | null;
   band: "A" | "B" | "C" | null;
   available: boolean;
+  quote?: StandQuote | null;
+  status?: string | null;
+}
+
+export interface AgreementPurchaser {
+  standNumber: string;
+  firstName: string;
+  surname: string;
+  idNumber: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  sizeSqm?: number | null;
+  paid?: boolean;
+  agreement?: SaleAgreementInput;
 }
 
 export type AgreementStatus =
@@ -38,6 +58,20 @@ export type AgreementStatus =
   | "countersigned"
   | "action_required";
 
+export type StaffPaymentMethod = "ecocash" | "bank_deposit" | "zikimall";
+
+export interface PendingSaleRow {
+  applicationId: string;
+  standNumber: string;
+  fullName: string;
+  amountDueCents: number;
+  proofSentAt: string | null;
+  method: StaffPaymentMethod | null;
+  rejectedNote: string | null;
+  rejectedAt: string | null;
+  rejectedBy: string | null;
+}
+
 export interface ApplicationView {
   id: string;
   standNumber: string;
@@ -46,6 +80,7 @@ export interface ApplicationView {
   phone: string;
   stage: "contact" | "offer" | "paid";
   offer: Record<string, unknown> | null;
+  draft?: Record<string, unknown> | null;
   paidAt: string | null;
   paymentReference: string | null;
   paymentAmountCents: number | null;
@@ -65,6 +100,12 @@ export interface ApplicationView {
   documentUrl?: string;
   documentLabel?: string;
   inPersonLine?: string;
+  residentialCountry?: string | null;
+  signingPath?: "print_return" | "in_person_lawyers" | "country_required";
+  prepaidDhlSentAt?: string | null;
+  prepaidDhlTracking?: string | null;
+  quote?: StandQuote | null;
+  agreementDocument?: string | null;
 }
 
 export interface AgreementStaffRow {
@@ -83,10 +124,14 @@ export interface AgreementStaffRow {
   followUp: { due: boolean; limitDays: number; overdueDays: number } | null;
   witnesses: Array<{ name: string; idNumber: string }>;
   domiciliumAddress: string | null;
+  residentialCountry: string | null;
+  signingPath: "print_return" | "in_person_lawyers" | "country_required";
+  prepaidDhlSentAt: string | null;
+  prepaidDhlTracking: string | null;
 }
 
-async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke(name, { body });
+async function invoke<T>(name: string, body: Record<string, unknown>, timeout?: number): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(name, timeout ? { body, timeout } : { body });
   if (error) {
     let payload: { error?: string; code?: string; outcome?: PaymentView | null } | null = null;
     try {
@@ -94,18 +139,30 @@ async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T
     } catch {
       payload = null;
     }
-    throw new StandSalesApiError(payload?.error || error.message || "Request failed", payload?.code, payload?.outcome);
+    // No response within the limit: say so plainly so the form can be submitted again.
+    const timedOut = Boolean(timeout) && !payload && error.name === "FunctionsFetchError";
+    throw new StandSalesApiError(timedOut ? "That took too long. Please try again." : payload?.error || error.message || "Request failed", payload?.code, payload?.outcome);
   }
   if (data?.error) throw new StandSalesApiError(data.error, data.code, data.outcome);
   return data as T;
 }
 
 export const standSalesApi = {
+  resumeSold: (input: { standNumber: string; firstName: string; surname: string; idNumber: string; phone: string; email: string; address: string; match?: OfferMatchInput }) =>
+    invoke<{ kind: "agreement"; purchaser: AgreementPurchaser; mismatches?: string[] } | { kind: "new-buyer" }>("stand-sales", { action: "resume-sold", ...input }),
   listStands: () => invoke<{ stands: StandCard[] }>("stand-sales", { action: "list-stands" }),
   start: (input: { standNumber: string; fullName: string; email: string; phone: string }) =>
-    invoke<{ applicationId: string; accessToken: string; standNumber: string }>("stand-sales", { action: "start", ...input }),
+    invoke<{ applicationId: string; accessToken: string; standNumber: string }>("stand-sales", { action: "start", ...input }, 20000),
+  matchOffer: (applicationId: string, accessToken: string, match: OfferMatchInput) =>
+    invoke<{ mismatches: string[]; agreement?: SaleAgreementInput }>("stand-sales", { action: "match-offer", applicationId, accessToken, match }),
+  portalAgreement: () =>
+    invoke<{ found: boolean; standNumber?: string; stage?: string; agreementStatus?: string | null; agreement?: SaleAgreementInput | null }>("stand-sales", { action: "portal-agreement" }),
   submitOffer: (applicationId: string, accessToken: string, offer: Record<string, unknown>) =>
     invoke<{ ok: boolean }>("stand-sales", { action: "submit-offer", applicationId, accessToken, offer }),
+  saveDraft: (applicationId: string, accessToken: string, draft: object, contact?: { fullName: string; email: string; phone: string }) =>
+    invoke<{ ok: boolean; cleared?: boolean }>("stand-sales", { action: "save-draft", applicationId, accessToken, draft, contact }),
+  prepareIdUpload: (applicationId: string, accessToken: string, file: { personIndex: number; fileName: string; contentType: string; byteSize: number }) =>
+    invoke<{ path: string; token: string; signedUrl: string }>("stand-sales", { action: "prepare-id-upload", applicationId, accessToken, ...file }),
   get: (applicationId: string, accessToken: string) =>
     invoke<{ application: ApplicationView }>("stand-sales", { action: "get", applicationId, accessToken }),
   getForPortal: (standNumber: string) =>
@@ -115,10 +172,8 @@ export const standSalesApi = {
     accessToken?: string;
     standNumber: string;
     accepted: boolean;
-    executionMethod: "courier" | "in_person";
     domiciliumAddress: string;
     witnesses: Array<{ name: string; idNumber: string }>;
-    courier?: Record<string, string>;
   }) => invoke<{ ok: boolean; agreementStatus: string }>("stand-sales", { action: "acknowledge-and-request-agreement", ...input }),
   submitBuyerReturn: (input: {
     applicationId?: string;
@@ -149,10 +204,20 @@ export const standSalesApi = {
   staffAgreements: () => invoke<{ rows: AgreementStaffRow[] }>("stand-sales", { action: "staff-agreements-queue" }),
   staffMarkDispatched: (applicationId: string, tracking: string) =>
     invoke<{ ok: boolean }>("stand-sales", { action: "staff-mark-dispatched", applicationId, tracking }),
+  staffMarkPrepaidDhlSent: (applicationId: string, sent: boolean, tracking: string) =>
+    invoke<{ ok: boolean }>("stand-sales", { action: "staff-mark-prepaid-dhl-sent", applicationId, sent, tracking }),
   staffMarkOriginalReceived: (applicationId: string) =>
     invoke<{ ok: boolean }>("stand-sales", { action: "staff-mark-original-received", applicationId }),
   staffMarkCountersigned: (applicationId: string) =>
     invoke<{ ok: boolean }>("stand-sales", { action: "staff-mark-countersigned", applicationId }),
   staffMarkActionRequired: (applicationId: string, message: string) =>
     invoke<{ ok: boolean }>("stand-sales", { action: "staff-mark-action-required", applicationId, message }),
+  /** Asks staff to review a payment made outside the card flow. It can never mark the sale paid. */
+  proofSent: (applicationId: string, accessToken: string, method: StaffPaymentMethod) =>
+    invoke<{ recorded: boolean; alreadyRecorded: boolean; stage: string }>("stand-sales", { action: "proof-sent", applicationId, accessToken, method }),
+  staffPending: () => invoke<{ canConfirm: boolean; rows: PendingSaleRow[] }>("stand-sales", { action: "staff-pending" }),
+  staffConfirm: (input: { applicationId: string; amount: string; method: StaffPaymentMethod; reference: string }) =>
+    invoke<{ result: "confirmed" | "already_confirmed" | "mismatch" | "not_awaiting" | "failed"; standNumber: string; amountDueCents?: number }>("stand-sales", { action: "staff-confirm", ...input }),
+  staffReject: (input: { applicationId: string; note: string }) =>
+    invoke<{ result: "rejected" | "already_confirmed"; standNumber: string }>("stand-sales", { action: "staff-reject", ...input }),
 };

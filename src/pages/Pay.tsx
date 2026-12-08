@@ -13,6 +13,7 @@ import {
   trackPaymentInstructionsViewed,
   trackZikimallRedirected,
 } from "@/lib/telemetry";
+import { PROOF_OF_PAYMENT_EMAIL, proofMailto } from "@/lib/stand-sales/proof-of-payment";
 
 const formatUsd = (value: unknown) => {
   const parsed = Number.parseFloat(String(value ?? "").replace(/[^0-9.-]/g, ""));
@@ -169,7 +170,7 @@ const Pay = () => {
 
         <section className="border-t border-border pt-5 text-sm text-foreground">
           <p className="font-semibold">After any payment, email your proof of payment to{" "}
-            <a href="mailto:admin@lakecity.co.zw" className="text-primary underline underline-offset-2 break-all">admin@lakecity.co.zw</a>.
+            <a href={proofMailto()} className="text-primary underline underline-offset-2 break-all">{PROOF_OF_PAYMENT_EMAIL}</a>.
           </p>
           <p className="mt-1 text-muted-foreground">Include your property reference so we can allocate the payment to your account.</p>
         </section>

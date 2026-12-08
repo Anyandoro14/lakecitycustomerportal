@@ -1,24 +1,26 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import { STEPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
+import { WizardFrame } from "./WizardFrame";
 
-describe("wizard stepper", () => {
-  it("uses six steps and keeps Welcome and Portal on their current indexes", () => {
-    expect(STEPS).toEqual(["Stand", "Reserve", "Pay", "Welcome", "Portal", "Agreement"]);
+describe("wizard progress", () => {
+  it("shows step 2 of 5 as 40 percent", () => {
     render(
       <MemoryRouter>
-        <WizardFrame step={5}>Agreement body</WizardFrame>
+        <WizardFrame step={1}>Reserve</WizardFrame>
       </MemoryRouter>,
     );
-    const progress = screen.getByRole("navigation", { name: "Reservation progress" });
-    expect(within(progress).getByText("1. Stand")).toBeInTheDocument();
-    expect(within(progress).getByText("2. Reserve")).toBeInTheDocument();
-    expect(within(progress).getByText("3. Pay")).toBeInTheDocument();
-    expect(within(progress).getByText("4. Welcome")).toBeInTheDocument();
-    expect(within(progress).getByText("5. Portal")).toBeInTheDocument();
-    expect(within(progress).getByText("6. Agreement")).toBeInTheDocument();
-    expect(within(progress).getByText("6. Agreement").closest("li")).toHaveAttribute("aria-current", "step");
-    expect(screen.queryByText(/Offer/)).not.toBeInTheDocument();
+    expect(screen.getByText("Step 2 of 5: Reserve")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "40");
+  });
+  it("orders the steps Stand, Reserve, Pay, Welcome, Agreement with no Portal step", () => {
+    render(<MemoryRouter><WizardFrame step={0}>x</WizardFrame></MemoryRouter>);
+    const labels = screen.getAllByRole("listitem").map((item) => item.textContent?.replace(/^\d+/, ""));
+    expect(labels).toEqual(["Stand", "Reserve", "Pay", "Welcome", "Agreement"]);
+  });
+  it("shows no numbered step on the optional portal screen", () => {
+    render(<MemoryRouter><WizardFrame>portal</WizardFrame></MemoryRouter>);
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
   });
 });

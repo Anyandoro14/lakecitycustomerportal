@@ -10,13 +10,23 @@ import {
   planCountersigned,
   planDispatch,
   planOriginalReceived,
+  planRecordPrepaidDhl,
   AgreementTransitionError,
   type AgreementState,
   type TransitionResult,
 } from "./stand-sales-agreement.ts";
 import { renderStandSalesEmail } from "./stand-sales-email.ts";
 import { AGREEMENT_REVIEW_DOCUMENT_LABEL, AGREEMENT_REVIEW_DOCUMENT_URL, inPersonSigningLine, STAFF_AGREEMENT_NOTIFY_EMAIL } from "./stand-sales-office.ts";
-import { DUE_NOW_CENTS, VAT_NOTE, bandOf, priceBands, standPriceCents } from "./stand-pricing.ts";
+import { residentialCountryFromBuyer, signingPathForResidentialCountry } from "./stand-sales-signing-path.ts";
+import { DUE_NOW_CENTS, VAT_NOTE, bandOf, priceBands, quoteFromOffer, quoteStand, standPriceCents, type StandQuote } from "./stand-pricing.ts";
+import { renderSaleAgreement } from "./sale-agreement.ts";
+import { buildStoredOffer, countryName, documentOwnedBy, idFileError, validateOfferRecord } from "./offer-validation.ts";
+import { writeKumvuraOfferToPrimarySheet } from "./kumvura-inventory-sheets.ts";
+import { kumvuraCustomerFromWizardApplication } from "./kumvura-sheet-customer.ts";
+import { agreementFromReservation } from "./sale-agreement-record.ts";
+import { offerMismatches, type OfferMatchInput } from "./offer-match.ts";
+import { matchesSoldPurchaser, PURCHASER_MISMATCH, type PurchaserIdentity } from "./sold-purchaser-gate.ts";
+import type { KumvuraSheetRow } from "./kumvura-inventory-sheets.ts";
 import {
   bracedApplicationId,
   buildLiteForm,
@@ -59,12 +69,15 @@ export interface SalesApplication {
   phone: string;
   stage: "contact" | "offer" | "paid";
   offer: Record<string, unknown> | null;
+  wizardDraft: Record<string, unknown> | null;
   paidAt: string | null;
   paymentReference: string | null;
   paymentAmountCents: number | null;
   portalUserId: string | null;
   accessTokenHash: string;
   agreement?: AgreementState;
+  /** Present only once the pending agreement_status column exists. */
+  agreementStatus?: string | null;
 }
 
 export interface StandListing {
@@ -76,6 +89,7 @@ export interface StandListing {
   band: "A" | "B" | "C" | null;
   available: boolean;
   status: string | null;
+  quote: StandQuote | null;
 }
 
 export interface StaffQueueRow {
@@ -89,6 +103,7 @@ export interface StaffQueueRow {
 }
 
 export interface SalesStore {
+  readPrimaryStand(standNumber: string): Promise<KumvuraSheetRow | null>;
   listStands(): Promise<StandListing[]>;
   standByNumber(standNumber: string): Promise<{ id: string; standNumber: string; available: boolean; sizeSqm: number | null } | null>;
   insertApplication(row: {
@@ -99,12 +114,21 @@ export interface SalesStore {
     phone: string;
     accessTokenHash: string;
   }): Promise<SalesApplication>;
+  /** One database row. Never reads or synchronizes the inventory sheets. */
+  standForStart(standNumber: string): Promise<{ id: string; standNumber: string; available: boolean; status: string | null } | null>;
+  findOpenContact(standNumber: string, email: string): Promise<SalesApplication | null>;
+  reuseContact(id: string, patch: { fullName: string; phone: string; accessTokenHash: string }): Promise<void>;
+  applicationForPortalUser?(userId: string): Promise<SalesApplication | null>;
   getApplication(id: string): Promise<SalesApplication | null>;
+  applicationsForStand?(standNumber: string): Promise<SalesApplication[]>;
   saveOffer(id: string, offer: Record<string, unknown>, submittedAt: string): Promise<void>;
+  saveWizardDraft(id: string, draft: Record<string, unknown>, contact?: { fullName: string; email: string; phone: string }): Promise<void>;
+  clearWizardDraft(id: string): Promise<void>;
+  createSignedIdUpload(path: string): Promise<{ signedUrl: string; token: string; path: string }>;
   listAttempts(applicationId: string): Promise<PaymentAttempt[]>;
   getAttempt(reference: string): Promise<PaymentAttempt | null>;
   holdReason(reference: string): Promise<string | null>;
-  insertAttempt(row: { reference: string; applicationId: string; standNumber: string; nonce: string }): Promise<void>;
+  insertAttempt(row: { reference: string; applicationId: string; standNumber: string; nonce: string; amountCents: number }): Promise<void>;
   markAttempt(reference: string, status: PaymentAttempt["status"], cardStatus: number | null): Promise<void>;
   applyPayment(input: ApplyPaymentInput): Promise<ApplyStatus>;
   queueEmail(applicationId: string, template: string, to: string, subject: string, html: string): Promise<void>;
@@ -210,18 +234,20 @@ export async function startCardPayment(input: {
   const authorise = input.authoriseInfo ?? ((reference: string) => authoriseFromGateway(input.config, reference, input.fetchImpl ?? fetch));
   const deps = withBuyerEmail(input.store, input.config, authorise, app);
   const review = await reviewBeforeStart(deps, attempts);
+  const savedDue = quoteFromOffer(app.offer)?.dueNowCents ?? null;
   if (review.kind === "stop") {
     if (review.code === "already_approved") {
-      return { alreadyApproved: true, outcome: review.outcome, amountCents: DUE_NOW_CENTS, simulationAllowed: input.config.simulations, vatNote: VAT_NOTE };
+      return { alreadyApproved: true, outcome: review.outcome, amountCents: savedDue ?? DUE_NOW_CENTS, simulationAllowed: input.config.simulations, vatNote: VAT_NOTE };
     }
     throw new SalesError(review.status, review.outcome.message, review.code, review.outcome);
   }
+  if (savedDue == null) throw new SalesError(409, "This reservation has no saved price.", "quote_missing");
   const reference = newMerchantReference(app.standNumber);
   const nonce = newNonce();
-  await input.store.insertAttempt({ reference, applicationId: app.id, standNumber: app.standNumber, nonce });
+  await input.store.insertAttempt({ reference, applicationId: app.id, standNumber: app.standNumber, nonce, amountCents: savedDue });
   const form = await buildLiteForm({
     config: input.config,
-    amountCents: DUE_NOW_CENTS,
+    amountCents: savedDue,
     email: app.email,
     reference,
     nonce,
@@ -230,7 +256,7 @@ export async function startCardPayment(input: {
   });
   return {
     reference,
-    amountCents: DUE_NOW_CENTS,
+    amountCents: savedDue,
     action: form.action,
     fields: form.fields,
     simulationAllowed: input.config.simulations,
@@ -307,35 +333,89 @@ export function validateContact(input: { fullName: string; email: string; phone:
 }
 
 export function validateOffer(input: Record<string, unknown>, fullName: string) {
-  const errors: Record<string, string> = {};
-  const idNumber = String(input.idNumber ?? "").trim();
-  const address = String(input.address ?? "").trim();
-  const nextOfKin = String(input.nextOfKin ?? "").trim();
-  const signature = String(input.signature ?? "").trim();
-  if (idNumber.length < 5) errors.idNumber = "Enter the ID or passport number.";
-  if (address.length < 5) errors.address = "Enter the purchaser address.";
-  if (nextOfKin.length < 3) errors.nextOfKin = "Enter a next of kin.";
-  if (input.accepted !== true) errors.accepted = "Please accept the conditions to continue.";
-  if (signature.toLowerCase() !== fullName.trim().toLowerCase()) errors.signature = "Type your full name as your signature.";
+  const errors = validateOfferRecord(input, fullName);
+  const parts = input.addressParts && typeof input.addressParts === "object" && !Array.isArray(input.addressParts)
+    ? String((input.addressParts as { country?: string }).country ?? "")
+    : input.address && typeof input.address === "object" && !Array.isArray(input.address)
+      ? String((input.address as { country?: string }).country ?? "")
+      : "";
+  const country = residentialCountryFromBuyer(input) || countryName(parts);
+  if (signingPathForResidentialCountry(country) === "country_required") {
+    errors.residentialCountry = "Enter the residential country. A missing or unknown country cannot choose a signing path.";
+  }
   return errors;
 }
 
+/** Start answers from the database only; the sheet sync stays on the listing and payment paths. */
 export async function createApplication(store: SalesStore, input: { standNumber: string; fullName: string; email: string; phone: string }) {
   const errors = validateContact(input);
   if (Object.keys(errors).length) throw new SalesError(400, Object.values(errors)[0], "invalid_contact");
-  const stand = await store.standByNumber(input.standNumber.trim());
+  const stand = await store.standForStart(String(input.standNumber ?? "").trim());
   if (!stand) throw new SalesError(404, "That stand is not in this campaign.", "stand_missing");
-  if (!stand.available) throw new SalesError(409, "Sorry, this stand is no longer available.", "stand_unavailable");
+  if (!stand.available) {
+    const sold = (stand.status ?? "").trim().toLowerCase() === "sold";
+    throw new SalesError(sold ? 200 : 409, sold ? PURCHASER_MISMATCH : "Sorry, this stand is no longer available.", "stand_unavailable");
+  }
   const accessToken = newAccessToken();
-  const app = await store.insertApplication({
-    standInventoryId: stand.id,
-    standNumber: stand.standNumber,
-    fullName: input.fullName.trim(),
-    email: input.email.trim(),
-    phone: input.phone.trim(),
-    accessTokenHash: await sha256Hex(accessToken),
-  });
+  const accessTokenHash = await sha256Hex(accessToken);
+  const fullName = input.fullName.trim(), email = input.email.trim(), phone = input.phone.trim();
+  // A retry by the same email continues its unfinished contact row instead of adding another.
+  const open = await store.findOpenContact(stand.standNumber, email);
+  if (open) {
+    await store.reuseContact(open.id, { fullName, phone, accessTokenHash });
+    return { applicationId: open.id, accessToken, standNumber: open.standNumber };
+  }
+  const app = await store.insertApplication({ standInventoryId: stand.id, standNumber: stand.standNumber, fullName, email, phone, accessTokenHash });
   return { applicationId: app.id, accessToken, standNumber: app.standNumber };
+}
+
+/** The agreement is released only for a paid application whose retyped offer matches exactly. */
+export async function matchOfferForAgreement(store: SalesStore, input: { applicationId: string; accessToken: string; match?: Partial<OfferMatchInput> }) {
+  const app = await requireBuyer(store, input.applicationId, input.accessToken);
+  if (app.stage !== "paid") throw new SalesError(409, "Your payment has not been confirmed yet.", "not_paid");
+  const mismatches = offerMismatches(app.offer, input.match);
+  return mismatches.length ? { mismatches } : { mismatches, agreement: agreementFromReservation(app) };
+}
+
+/** Signed-in portal view: status always, the document only once paid. */
+export async function portalAgreement(store: SalesStore, userId: string) {
+  const app = await store.applicationForPortalUser?.(userId) ?? null;
+  if (!app) return { found: false as const };
+  const paid = app.stage === "paid";
+  return { found: true as const, standNumber: app.standNumber, stage: app.stage, agreementStatus: app.agreementStatus ?? null, agreement: paid ? agreementFromReservation(app) : null };
+}
+
+/** Sold resume is read-only and never calls start, even when a browser has an old session. */
+export async function resumeSoldPurchaser(store: SalesStore, input: PurchaserIdentity & { standNumber: string; match?: Partial<OfferMatchInput> }) {
+  const standNumber = String(input.standNumber ?? "").trim();
+  const primary = await store.readPrimaryStand(standNumber);
+  const status = primary?.statusRaw.trim().toLowerCase();
+  if (status === "available") return { kind: "new-buyer" as const };
+  if (!primary || status !== "sold") {
+    return { error: "Sorry, this stand is no longer available.", code: "stand_unavailable" };
+  }
+  if (!matchesSoldPurchaser(primary.customerCells, input)) {
+    return { error: PURCHASER_MISMATCH, code: "purchaser_mismatch" };
+  }
+  const [firstName, surname, idNumber, phone, email, address] = primary.customerCells;
+  // Read only after primary identity verification. Do not mint tokens or use listing sync.
+  const candidates = await store.applicationsForStand?.(standNumber) ?? [];
+  const matching = candidates.filter((app) => {
+    const customer = kumvuraCustomerFromWizardApplication(app);
+    if (app.standNumber !== standNumber || !customer) return false;
+    // Stored offers have a full name, not separate given-name/surname fields.
+    const normalizeName = (value: string) => value.trim().toLowerCase().replace(/\s+/g, " ");
+    if (normalizeName(`${customer.firstName} ${customer.surname}`) !== normalizeName(`${firstName} ${surname}`)) return false;
+    return matchesSoldPurchaser(primary.customerCells, { ...customer, firstName, surname });
+  });
+  // Multiple reservations must not select an arbitrary buyer quote.
+  const reservation = matching.length === 1 ? matching[0] : null;
+  // Printing needs a confirmed payment and an exact retype of the saved offer.
+  const paid = reservation?.stage === "paid";
+  const mismatches = paid && input.match ? offerMismatches(reservation.offer, input.match) : null;
+  return { kind: "agreement" as const, mismatches: mismatches?.length ? mismatches : undefined, purchaser: { standNumber, firstName, surname, idNumber, phone, email, address, sizeSqm: primary.areaSqm, paid,
+    ...(reservation && mismatches && mismatches.length === 0 ? { agreement: agreementFromReservation(reservation) } : {}),
+  } };
 }
 
 export async function submitOffer(store: SalesStore, input: { applicationId: string; accessToken: string; offer: Record<string, unknown> }) {
@@ -343,19 +423,66 @@ export async function submitOffer(store: SalesStore, input: { applicationId: str
   if (app.stage === "paid") throw new SalesError(409, "The offer can no longer be changed.", "already_paid");
   const errors = validateOffer(input.offer, app.fullName);
   if (Object.keys(errors).length) throw new SalesError(400, Object.values(errors)[0], "invalid_offer");
+  const stand = await store.standByNumber(app.standNumber);
+  if (!stand?.sizeSqm || stand.sizeSqm <= 0) throw new SalesError(409, "This stand has no size, so a price cannot be saved.", "quote_missing");
   const submittedAt = new Date().toISOString();
-  const offer = {
-    idNumber: String(input.offer.idNumber).trim(),
-    address: String(input.offer.address).trim(),
-    nextOfKin: String(input.offer.nextOfKin).trim(),
-    signature: String(input.offer.signature).trim(),
-    accepted: true,
-    submittedAt,
-  };
+  const offer = buildStoredOffer(input.offer, app.fullName, submittedAt);
+  const quote = { ...quoteStand(stand.sizeSqm), quotedAt: submittedAt };
+  offer.quote = quote;
+  const storedCountry = offer.addressParts && typeof offer.addressParts === "object"
+    ? countryName(String((offer.addressParts as { country?: string }).country ?? ""))
+    : "";
+  offer.residentialCountry = residentialCountryFromBuyer(input.offer) || storedCountry;
+  const people = Array.isArray(offer.people) ? offer.people as Array<{ idDocument?: { storagePath?: string } | null }> : [];
+  people.forEach((person, index) => {
+    const path = person.idDocument?.storagePath ?? "";
+    if (path && !documentOwnedBy(app.id, index + 1, path)) {
+      throw new SalesError(400, `Add a photo of the ID or passport for person ${index + 1}.`, "invalid_offer");
+    }
+  });
   await store.saveOffer(app.id, offer, submittedAt);
-  const email = renderStandSalesEmail({ template: "offer_completed", to: app.email, standNumber: app.standNumber, fullName: app.fullName });
+  const customer = kumvuraCustomerFromWizardApplication({ ...app, offer });
+  if (customer) {
+    try {
+      await writeKumvuraOfferToPrimarySheet(app.standNumber, customer);
+    } catch (sheetError) {
+      console.error(
+        "[stand-sales] Kumvura primary sheet offer update failed",
+        sheetError instanceof Error ? sheetError.message : "unknown",
+      );
+    }
+  }
+  const email = renderStandSalesEmail({ template: "offer_completed", to: app.email, standNumber: app.standNumber, fullName: app.fullName, quote });
   await store.queueEmail(app.id, email.template, email.to, email.subject, email.html);
   return { ok: true };
+}
+
+export async function saveWizardDraft(store: SalesStore, input: { applicationId: string; accessToken: string; draft: Record<string, unknown>; contact?: { fullName?: string; email?: string; phone?: string } }) {
+  const app = await requireBuyer(store, input.applicationId, input.accessToken);
+  if (app.stage === "paid") {
+    await store.clearWizardDraft(app.id);
+    return { ok: true, cleared: true };
+  }
+  const contact = input.contact;
+  const named = contact?.fullName && contact.email && contact.phone
+    ? { fullName: contact.fullName.trim(), email: contact.email.trim(), phone: contact.phone.trim() }
+    : undefined;
+  await store.saveWizardDraft(app.id, input.draft ?? {}, named && Object.keys(validateContact(named)).length === 0 ? named : undefined);
+  return { ok: true, cleared: false };
+}
+
+export async function prepareIdUpload(store: SalesStore, input: { applicationId: string; accessToken: string; personIndex: number; fileName: string; contentType: string; byteSize: number }) {
+  const app = await requireBuyer(store, input.applicationId, input.accessToken);
+  if (app.stage === "paid") throw new SalesError(409, "The offer can no longer be changed.", "already_paid");
+  const personIndex = Number(input.personIndex);
+  if (!Number.isInteger(personIndex) || personIndex < 1 || personIndex > 4) {
+    throw new SalesError(400, "An offer can include at most 4 people.", "invalid_offer");
+  }
+  const problem = idFileError(String(input.fileName ?? ""), String(input.contentType ?? ""), Number(input.byteSize));
+  if (problem) throw new SalesError(400, problem, "invalid_file");
+  const path = `${app.id}/person-${personIndex}/${crypto.randomUUID()}`;
+  const signed = await store.createSignedIdUpload(path);
+  return { path: signed.path || path, token: signed.token, signedUrl: signed.signedUrl };
 }
 
 export async function createPortalLogin(store: SalesStore, input: { applicationId: string; accessToken: string; standNumber: string; password: string }) {
@@ -422,6 +549,20 @@ export function agreementOf(app: SalesApplication): AgreementState {
 
 export function toBuyerPayload(app: SalesApplication) {
   const agreement = agreementOf(app);
+  const quote = quoteFromOffer(app.offer);
+  const offerAddress = app.offer && typeof app.offer.address === "string" ? app.offer.address : "";
+  const offerSubmittedAt = app.offer && typeof app.offer.submittedAt === "string" ? app.offer.submittedAt : quote?.quotedAt ?? null;
+  const agreementDocument = renderSaleAgreement({
+    standNumber: app.standNumber,
+    purchaserName: app.fullName,
+    purchaserPhone: app.phone,
+    purchaserEmail: app.email,
+    purchaserAddress: offerAddress || agreement.domicilium?.address || "",
+    sizeSqm: quote?.sizeSqm ?? null,
+    witnesses: agreement.witnesses.map((witness) => witness.name),
+    quote,
+    offerSubmittedAt,
+  });
   return {
     id: app.id,
     standNumber: app.standNumber,
@@ -430,6 +571,7 @@ export function toBuyerPayload(app: SalesApplication) {
     phone: app.phone,
     stage: app.stage,
     offer: app.offer,
+    draft: app.wizardDraft,
     paidAt: app.paidAt,
     paymentReference: app.paymentReference,
     paymentAmountCents: app.paymentAmountCents,
@@ -449,6 +591,12 @@ export function toBuyerPayload(app: SalesApplication) {
     documentUrl: AGREEMENT_REVIEW_DOCUMENT_URL,
     documentLabel: AGREEMENT_REVIEW_DOCUMENT_LABEL,
     inPersonLine: inPersonSigningLine(),
+    residentialCountry: residentialCountryFromBuyer(app.offer) || null,
+    signingPath: signingPathForResidentialCountry(residentialCountryFromBuyer(app.offer)),
+    prepaidDhlSentAt: agreement.prepaidDhlSentAt,
+    prepaidDhlTracking: agreement.prepaidDhlTracking,
+    quote,
+    agreementDocument,
   };
 }
 
@@ -526,7 +674,13 @@ export async function acknowledgeAndRequestAgreement(
 ) {
   requirePaidStage(app);
   const now = options.now ?? new Date().toISOString();
-  const result = unwrapAgreement(() => planAcknowledge(agreementOf(app), input, now, options.docusignEnabled));
+  const residentialCountry = residentialCountryFromBuyer(app.offer);
+  const result = unwrapAgreement(() => planAcknowledge(
+    agreementOf(app),
+    { ...input, residentialCountry, executionMethod: input.executionMethod },
+    now,
+    options.docusignEnabled,
+  ));
   return applyAgreement(store, app, result);
 }
 
@@ -564,8 +718,25 @@ export async function agreementsForStaff(store: SalesStore, staffUserId: string,
       followUp: followUpReview(state, nowMs),
       witnesses: state.witnesses,
       domiciliumAddress: state.domicilium?.address ?? null,
+      residentialCountry: residentialCountryFromBuyer(app.offer) || null,
+      signingPath: signingPathForResidentialCountry(residentialCountryFromBuyer(app.offer)),
+      prepaidDhlSentAt: state.prepaidDhlSentAt,
+      prepaidDhlTracking: state.prepaidDhlTracking,
     };
   });
+}
+
+export async function staffMarkPrepaidDhlSent(
+  store: SalesStore,
+  staffUserId: string,
+  applicationId: string,
+  input: { sent?: boolean; tracking?: string },
+  now = new Date().toISOString(),
+) {
+  const app = await paidForStaff(store, staffUserId, applicationId);
+  const path = signingPathForResidentialCountry(residentialCountryFromBuyer(app.offer));
+  const result = unwrapAgreement(() => planRecordPrepaidDhl(agreementOf(app), input, now, path));
+  return applyAgreement(store, app, result);
 }
 
 export async function staffMarkDispatched(store: SalesStore, staffUserId: string, applicationId: string, tracking: string, now = new Date().toISOString()) {
@@ -592,22 +763,37 @@ export async function staffMarkActionRequired(store: SalesStore, staffUserId: st
   return applyAgreement(store, app, result);
 }
 
-export function decorateStands(rows: Array<{ standNumber: string; phase: string | null; landUse: string | null; sizeSqm: number | null; status: string | null; wizardSaleStatus: string | null; paid: boolean }>): StandListing[] {
+export function decorateStands(
+  rows: Array<{
+    standNumber: string;
+    phase: string | null;
+    landUse: string | null;
+    sizeSqm: number | null;
+    status: string | null;
+    wizardSaleStatus: string | null;
+    paid: boolean;
+    /** When set, Kumvura Google Sheet column K (source workbook) is authoritative for availability. */
+    sheetAvailable?: boolean | null;
+  }>,
+): StandListing[] {
   const prices = rows.filter((r) => r.sizeSqm && r.sizeSqm > 0).map((r) => standPriceCents(r.sizeSqm!));
   const bands = priceBands(prices);
   return rows.map((row) => {
-    const priceCents = row.sizeSqm && row.sizeSqm > 0 ? standPriceCents(row.sizeSqm) : null;
+    const quote = row.sizeSqm && row.sizeSqm > 0 ? quoteStand(row.sizeSqm) : null;
+    const priceCents = quote ? quote.priceCents : null;
     const official = (row.status ?? "").trim().toLowerCase();
     const marketable = official === "available";
     const wizardFree = !row.wizardSaleStatus || row.wizardSaleStatus === "available";
+    const sheetDriven = row.sheetAvailable === true || row.sheetAvailable === false;
     return {
       standNumber: row.standNumber,
       phase: row.phase,
       landUse: row.landUse,
       sizeSqm: row.sizeSqm,
       priceCents,
+      quote,
       band: priceCents !== null && bands ? bandOf(priceCents, bands) : null,
-      available: marketable && wizardFree && !row.paid,
+      available: sheetDriven ? row.sheetAvailable === true : marketable && wizardFree && !row.paid,
       status: row.status,
     };
   });

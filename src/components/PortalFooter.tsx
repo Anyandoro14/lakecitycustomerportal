@@ -8,7 +8,7 @@ export function PortalFooter() {
   return (
     <footer
       data-testid="portal-footer"
-      className="w-full border-t border-border bg-background px-4 py-6 text-center text-xs text-muted-foreground"
+      className="w-full border-t border-border bg-background px-4 py-6 text-center text-xs text-muted-foreground print:hidden"
     >
       <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-x-4 gap-y-1">
         <Link to="/privacy-analytics" className="hover:text-primary hover:underline">

@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { PaymentPanel } from "@/components/stand-sales/PaymentPanel";
-import { WizardFrame } from "@/components/stand-sales/WizardFrame";
+import { PreviewBanner } from "@/components/stand-sales/PreviewBanner";
+import { PriceBreakdown } from "@/components/stand-sales/PriceBreakdown";
+import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { StandSalesApiError, standSalesApi, type ApplicationView, type PaymentView } from "@/lib/stand-sales/api";
+import { clearProofSent, readProofSent } from "@/lib/stand-sales/payment-options";
 import { readStandSession } from "@/lib/stand-sales/session";
-
-const DUE = 225000;
+import { clearWizardDraft } from "@/lib/stand-sales/wizard-draft";
+import { wizardPreviewActive } from "@/lib/stand-sales/wizard-preview";
 
 function postToGateway(action: string, fields: Record<string, string>) {
   const form = document.createElement("form");
@@ -25,6 +28,8 @@ function postToGateway(action: string, fields: Record<string, string>) {
 
 export default function StandPayPage() {
   const { standNumber = "" } = useParams();
+  const [search] = useSearchParams();
+  const preview = wizardPreviewActive({ host: window.location.hostname, search: search.toString(), flag: import.meta.env.VITE_WIZARD_PREVIEW });
   const navigate = useNavigate();
   const session = readStandSession();
   const [application, setApplication] = useState<ApplicationView | null>(null);
@@ -33,16 +38,24 @@ export default function StandPayPage() {
   const [busy, setBusy] = useState(false);
   const [simulationAllowed, setSimulationAllowed] = useState(false);
   const [reference, setReference] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!preview);
 
   useEffect(() => {
+    if (preview) return;
     const current = readStandSession();
     if (!current || current.standNumber !== standNumber) {
       setLoading(false);
       return;
     }
-    standSalesApi.get(current.applicationId, current.accessToken).then((res) => setApplication(res.application)).catch((err) => setError(err instanceof Error ? err.message : "Could not load the application.")).finally(() => setLoading(false));
-  }, [standNumber]);
+    standSalesApi.get(current.applicationId, current.accessToken).then((res) => {
+      setApplication(res.application);
+      if (res.application.stage === "paid") {
+        clearWizardDraft(standNumber);
+        clearProofSent(standNumber);
+        standSalesApi.saveDraft(current.applicationId, current.accessToken, {}).catch(() => undefined);
+      }
+    }).catch((err) => setError(err instanceof Error ? err.message : "Could not load the application.")).finally(() => setLoading(false));
+  }, [standNumber, preview]);
 
   function show(view: PaymentView) {
     setResult(view);
@@ -104,26 +117,40 @@ export default function StandPayPage() {
     }
   }
 
+  if (preview) {
+    return (
+      <WizardFrame step={2} backdrop={WIZARD_BACKDROPS.pay}>
+        <PreviewBanner />
+        <PaymentPanel standNumber={standNumber} amountCents={DUE} paid={false} customer={{ name: "Test Client" }} pendingConfirmation={Boolean(readProofSent(standNumber))} result={null} error={null} busy={false} simulationAllowed={false} onPay={() => undefined} onCheck={() => undefined} onClear={() => undefined} />
+      </WizardFrame>
+    );
+  }
+
   if (!session || session.standNumber !== standNumber) {
     return (
-      <WizardFrame step={2}>
-        <div className="mx-auto max-w-xl space-y-4">
-          <p>Start from the stand page so we can match this payment to your reservation.</p>
-          <ButtonLink standNumber={standNumber} />
-        </div>
+      <WizardFrame step={2} backdrop={WIZARD_BACKDROPS.pay}>
+        <p className="text-[var(--lc-soft)]">Start from the stand page so we can match this payment to your reservation.</p>
+        <ButtonLink standNumber={standNumber} />
       </WizardFrame>
     );
   }
 
   return (
-    <WizardFrame step={2}>
-      {loading ? <Loader2 className="h-6 w-6 animate-spin" aria-label="Loading payment" /> : (
-        <div className="mx-auto max-w-2xl rounded-2xl border border-border/80 bg-card px-5 py-8 shadow-sm md:px-10 md:py-12">
-        <PaymentPanel
+    <WizardFrame step={2} backdrop={WIZARD_BACKDROPS.pay}>
+      {application?.stage !== "paid" && <p className="mb-4"><Link className="text-sm text-[var(--lc-soft)] underline" to={`/stands/${standNumber}`}>Back</Link></p>}
+      <p className="mb-4 text-sm text-[var(--lc-soft)]" data-testid="stand-sale-refund">
+        Payments made towards a stand (deposit, legal fee, instalments) are not refundable, unless the agreement of sale is cancelled, in which case the terms of the cancelled agreement apply. Warwickshire PVT Ltd.
+      </p>
+      {loading ? <Loader2 className="h-6 w-6 animate-spin text-[var(--lc-gold-top)]" aria-label="Loading payment" /> : (
+        <div className="space-y-6">
+          {application?.quote && <PriceBreakdown quote={application.quote} testId="pay-price-breakdown" />}
+          <PaymentPanel
           standNumber={standNumber}
-          amountCents={DUE}
+          amountCents={application?.quote?.dueNowCents ?? 0}
           paid={application?.stage === "paid"}
           paymentReference={application?.paymentReference}
+          customer={{ name: application?.fullName, email: application?.email, phone: application?.phone }}
+          pendingConfirmation={application?.stage !== "paid" && Boolean(readProofSent(standNumber))}
           result={result}
           error={error}
           busy={busy}
@@ -140,5 +167,5 @@ export default function StandPayPage() {
 }
 
 function ButtonLink({ standNumber }: { standNumber: string }) {
-  return <Link className="mt-4 inline-block underline" to={`/stands/${standNumber}`}>Back to stand {standNumber}</Link>;
+  return <Link className="mt-4 inline-block text-[var(--lc-cream)] underline decoration-[var(--lc-gold)] underline-offset-4" to={`/stands/${standNumber}`}>Back to stand {standNumber}</Link>;
 }

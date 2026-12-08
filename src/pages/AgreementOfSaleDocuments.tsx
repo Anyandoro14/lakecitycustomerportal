@@ -1,20 +1,28 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import CustomerHeader from "@/components/CustomerHeader";
 import BottomNav from "@/components/BottomNav";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { FileText, Download, ArrowLeft, CheckCircle2, Circle, Loader2, ExternalLink } from "lucide-react";
+import { FileText, Download, ArrowLeft, CheckCircle2, Circle, Loader2, ExternalLink, Printer } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { AgreementDocument, AgreementInstructions } from "@/components/stand-sales/AgreementStep";
+import { standSalesApi } from "@/lib/stand-sales/api";
+import { printAgreement } from "@/lib/stand-sales/agreement-print";
+import { agreementStatusPhrase } from "@/lib/stand-sales/agreement-status";
 
 const AgreementOfSaleDocuments = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [standData, setStandData] = useState<any>(null);
 
+  const [wizard, setWizard] = useState<Awaited<ReturnType<typeof standSalesApi.portalAgreement>> | null>(null);
+  const printSheet = useRef<HTMLElement>(null);
+
   useEffect(() => {
     fetchStandData();
+    standSalesApi.portalAgreement().then(setWizard).catch(() => setWizard(null));
   }, []);
 
   const fetchStandData = async () => {
@@ -109,6 +117,22 @@ const AgreementOfSaleDocuments = () => {
             </div>
           </div>
         </Card>
+
+        {wizard?.found && (
+          <Card className="p-4 shadow-sm mb-4 space-y-3" data-testid="agreement-print-status">
+            <h3 className="text-sm font-semibold text-foreground">Printed agreement · Stand {wizard.standNumber}</h3>
+            <p className="text-sm" data-testid="agreement-status">{agreementStatusPhrase(wizard.stage, wizard.agreementStatus)}</p>
+            <AgreementInstructions />
+            {wizard.stage === "paid" && wizard.agreement && (
+              <>
+                <Button className="h-11 w-full gap-2" onClick={() => { if (printSheet.current) printAgreement(printSheet.current); }}>
+                  <Printer className="h-4 w-4" aria-hidden="true" />Print agreement
+                </Button>
+                <div hidden><AgreementDocument ref={printSheet} data={wizard.agreement} /></div>
+              </>
+            )}
+          </Card>
+        )}
 
         <h2 className="text-lg font-semibold text-foreground mb-3">Your Document</h2>
 

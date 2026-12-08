@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import InternalNav from "@/components/InternalNav";
@@ -10,10 +10,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
-import { standSalesApi, type AgreementStaffRow, type AgreementStatus } from "@/lib/stand-sales/api";
+import { standSalesApi, type AgreementStaffRow, type AgreementStatus, type PendingSaleRow, type StaffPaymentMethod } from "@/lib/stand-sales/api";
 import { AGREEMENT_STATUS_LABEL } from "@/lib/stand-sales/agreement-labels";
-import { agreementReturnLine } from "@/lib/stand-sales/office";
+import { formatMoney } from "@/lib/stand-sales/money";
+import { inPersonSigningLine, prepaidDhlStaffLine } from "@/lib/stand-sales/office";
+import { SIGNING_PATH_LABEL, type SigningPath } from "@/lib/stand-sales/signing-path";
+import { format, parseISO } from "date-fns";
 
 interface QueueRow {
   reference: string;
@@ -26,6 +30,177 @@ interface QueueRow {
 }
 
 const STATUS_FILTERS: Array<AgreementStatus | "all"> = ["all", "pending_review", "acknowledged", "dispatched", "return_submitted", "original_received", "countersigned", "action_required"];
+const METHOD_LABELS: Record<StaffPaymentMethod, string> = { ecocash: "EcoCash", bank_deposit: "Bank deposit", zikimall: "ZikiMall" };
+const CONFIRMERS_ONLY = "Only payment confirmers can confirm";
+
+function day(value: string | null) {
+  if (!value) return "";
+  try {
+    return format(parseISO(value), "d MMM yyyy");
+  } catch {
+    return "";
+  }
+}
+
+function PendingConfirmations({ onChanged }: { onChanged: () => void }) {
+  const [rows, setRows] = useState<PendingSaleRow[] | null>(null);
+  const [canConfirm, setCanConfirm] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [active, setActive] = useState<{ row: PendingSaleRow; mode: "confirm" | "reject" } | null>(null);
+  const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState<StaffPaymentMethod | "">("");
+  const [reference, setReference] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    try {
+      const res = await standSalesApi.staffPending();
+      setRows(res.rows ?? []);
+      setCanConfirm(Boolean(res.canConfirm));
+      setError(null);
+    } catch (err) {
+      setRows([]);
+      setError(err instanceof Error ? err.message : "Could not load payments awaiting confirmation.");
+    }
+  }
+
+  useEffect(() => { void load(); }, []);
+
+  function open(row: PendingSaleRow, mode: "confirm" | "reject") {
+    setActive({ row, mode });
+    setAmount("");
+    setMethod(row.method ?? "");
+    setReference("");
+    setNote("");
+    setNotice(null);
+    setError(null);
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!active || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (active.mode === "confirm") {
+        if (!method) throw new Error("Choose how the payment was made.");
+        const res = await standSalesApi.staffConfirm({ applicationId: active.row.applicationId, amount, method, reference });
+        if (res.result === "confirmed") setNotice(`Stand ${res.standNumber} is confirmed as paid. The buyer's welcome page and agreement are unlocked.`);
+        else if (res.result === "already_confirmed") setNotice(`Stand ${res.standNumber} was already confirmed. Nothing was changed.`);
+        else if (res.result === "mismatch") throw new Error(`That is not the amount due (${formatMoney(res.amountDueCents ?? active.row.amountDueCents)}). Nothing was confirmed.`);
+        else throw new Error("This sale could not be marked paid. Nothing was confirmed.");
+      } else {
+        const res = await standSalesApi.staffReject({ applicationId: active.row.applicationId, note });
+        setNotice(res.result === "rejected" ? `Stand ${res.standNumber} stays pending. Your note is saved.` : `Stand ${res.standNumber} was already confirmed.`);
+      }
+      setActive(null);
+      await load();
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That did not go through.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="space-y-3" aria-labelledby="pending-confirmation-heading" data-testid="pending-confirmations">
+      <div>
+        <h2 id="pending-confirmation-heading" className="font-display text-2xl">Payments awaiting confirmation</h2>
+        <p className="text-sm text-muted-foreground">
+          EcoCash, bank deposit and ZikiMall payments. Confirm only after you have seen the money. Confirming unlocks the buyer's welcome page and agreement and sends them the payment thank-you email.
+        </p>
+        {rows !== null && !canConfirm && <p className="mt-1 text-sm text-muted-foreground" data-testid="confirmers-only">{CONFIRMERS_ONLY}.</p>}
+      </div>
+      {error && <p role="alert" className="text-sm text-destructive" data-testid="pending-error">{error}</p>}
+      {notice && <p role="status" className="text-sm" data-testid="pending-notice">{notice}</p>}
+      <Card>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Stand</TableHead>
+                <TableHead>Buyer</TableHead>
+                <TableHead>Amount due</TableHead>
+                <TableHead>Proof of payment</TableHead>
+                <TableHead>Staff note</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows === null && <TableRow><TableCell colSpan={6}>Loading…</TableCell></TableRow>}
+              {rows !== null && rows.length === 0 && <TableRow><TableCell colSpan={6}>No payments are waiting for confirmation.</TableCell></TableRow>}
+              {(rows ?? []).map((row) => (
+                <TableRow key={row.applicationId} data-testid={`pending-row-${row.standNumber}`}>
+                  <TableCell>{row.standNumber}</TableCell>
+                  <TableCell>{row.fullName}</TableCell>
+                  <TableCell>{formatMoney(row.amountDueCents)}</TableCell>
+                  <TableCell>{row.proofSentAt ? `Buyer says sent ${day(row.proofSentAt)}${row.method ? ` · ${METHOD_LABELS[row.method]}` : ""}` : "Not reported by the buyer"}</TableCell>
+                  <TableCell>{row.rejectedNote ? `Not received (${[row.rejectedBy, day(row.rejectedAt)].filter(Boolean).join(", ")}): ${row.rejectedNote}` : "—"}</TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <Button size="sm" disabled={!canConfirm} title={canConfirm ? undefined : CONFIRMERS_ONLY} onClick={() => open(row, "confirm")}>Confirm payment</Button>
+                      <Button size="sm" variant="outline" disabled={!canConfirm} title={canConfirm ? undefined : CONFIRMERS_ONLY} onClick={() => open(row, "reject")}>Reject / not received</Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+      {active && (
+        <Card>
+          <CardContent className="p-6">
+            <form className="space-y-4" onSubmit={(event) => void submit(event)} data-testid={`${active.mode}-form`}>
+              <h3 className="font-display text-xl">
+                {active.mode === "confirm" ? "Confirm payment" : "Reject / not received"}: stand {active.row.standNumber}, {active.row.fullName}
+              </h3>
+              {active.mode === "confirm" ? (
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="confirm-amount">Amount received (USD)</Label>
+                    <Input id="confirm-amount" inputMode="decimal" required value={amount} onChange={(event) => setAmount(event.target.value)} />
+                    <p className="text-xs text-muted-foreground">Must equal the amount due, {formatMoney(active.row.amountDueCents)}.</p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="confirm-method">Method</Label>
+                    <select
+                      id="confirm-method"
+                      required
+                      value={method}
+                      onChange={(event) => setMethod(event.target.value as StaffPaymentMethod | "")}
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    >
+                      <option value="">Choose…</option>
+                      {(Object.keys(METHOD_LABELS) as StaffPaymentMethod[]).map((key) => <option key={key} value={key}>{METHOD_LABELS[key]}</option>)}
+                    </select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="confirm-reference">Reference</Label>
+                    <Input id="confirm-reference" required value={reference} onChange={(event) => setReference(event.target.value)} />
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label htmlFor="reject-note">Note for staff</Label>
+                  <Textarea id="reject-note" required value={note} onChange={(event) => setNote(event.target.value)} />
+                  <p className="text-xs text-muted-foreground">The sale stays pending. The buyer does not see this note.</p>
+                </div>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" disabled={busy}>{busy ? "Saving…" : active.mode === "confirm" ? "Confirm payment" : "Save note"}</Button>
+                <Button type="button" variant="outline" onClick={() => setActive(null)}>Cancel</Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+    </section>
+  );
+}
 
 export default function StandSalesDashboard() {
   const navigate = useNavigate();
@@ -35,11 +210,12 @@ export default function StandSalesDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [statusFilter, setStatusFilter] = useState<AgreementStatus | "all">("all");
-  const [methodFilter, setMethodFilter] = useState<"all" | "courier" | "in_person">("all");
+  const [pathFilter, setPathFilter] = useState<SigningPath | "all">("all");
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [selected, setSelected] = useState<AgreementStaffRow | null>(null);
-  const [tracking, setTracking] = useState("");
   const [note, setNote] = useState("");
+  const [dhlSent, setDhlSent] = useState(false);
+  const [dhlTracking, setDhlTracking] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function loadPayments() {
@@ -83,6 +259,13 @@ export default function StandSalesDashboard() {
     })();
   }, [navigate]);
 
+  function openAgreement(row: AgreementStaffRow) {
+    setSelected(row);
+    setNote("");
+    setDhlSent(Boolean(row.prepaidDhlSentAt));
+    setDhlTracking(row.prepaidDhlTracking ?? "");
+  }
+
   async function dismiss(reference: string) {
     setError(null);
     try {
@@ -100,8 +283,9 @@ export default function StandSalesDashboard() {
     try {
       await action();
       setSelected(null);
-      setTracking("");
       setNote("");
+      setDhlSent(false);
+      setDhlTracking("");
       await loadAgreements();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update that agreement.");
@@ -113,11 +297,11 @@ export default function StandSalesDashboard() {
   const visibleAgreements = useMemo(() => {
     return (agreements ?? []).filter((row) => {
       if (statusFilter !== "all" && row.status !== statusFilter) return false;
-      if (methodFilter !== "all" && row.executionMethod !== methodFilter) return false;
+      if (pathFilter !== "all" && row.signingPath !== pathFilter) return false;
       if (overdueOnly && !row.followUp?.due) return false;
       return true;
     });
-  }, [agreements, statusFilter, methodFilter, overdueOnly]);
+  }, [agreements, statusFilter, pathFilter, overdueOnly]);
 
   if (!ready) return <div className="grid min-h-screen place-items-center"><Loader2 className="h-6 w-6 animate-spin" aria-label="Checking staff access" /></div>;
 
@@ -129,6 +313,8 @@ export default function StandSalesDashboard() {
           <h1 className="font-display text-3xl">Stand sales</h1>
           <p className="text-sm text-muted-foreground">Signed in as {email}. Dismiss releases a buyer blocked by a held payment. Approved payments stay. Agreement alerts are queued for preview only.</p>
         </div>
+        <PendingConfirmations onChanged={() => { void loadPayments(); void loadAgreements(); }} />
+        <h2 className="font-display text-2xl">Card payments needing attention</h2>
         {error && <p className="text-sm text-destructive">{error}</p>}
         <Tabs defaultValue="payments">
           <TabsList>
@@ -183,11 +369,12 @@ export default function StandSalesDashboard() {
                 </select>
               </label>
               <label className="space-y-1">
-                <span className="block text-muted-foreground">Method</span>
-                <select className="h-10 rounded-md border bg-background px-2" value={methodFilter} onChange={(event) => setMethodFilter(event.target.value as "all" | "courier" | "in_person")}>
-                  <option value="all">All methods</option>
-                  <option value="courier">Courier</option>
-                  <option value="in_person">In person</option>
+                <span className="block text-muted-foreground">Signing path</span>
+                <select className="h-10 rounded-md border bg-background px-2" value={pathFilter} onChange={(event) => setPathFilter(event.target.value as SigningPath | "all")}>
+                  <option value="all">All paths</option>
+                  <option value="print_return">Print, sign and return</option>
+                  <option value="in_person_lawyers">In person at the lawyers</option>
+                  <option value="country_required">Country required</option>
                 </select>
               </label>
               <label className="flex items-center gap-2 pt-6">
@@ -202,9 +389,10 @@ export default function StandSalesDashboard() {
                   <CardContent className="space-y-2 p-4 text-sm">
                     <p className="font-medium">Stand {row.standNumber} · {row.fullName}</p>
                     <p>{AGREEMENT_STATUS_LABEL[row.status]}</p>
-                    <p>{row.executionMethod === "in_person" ? "In person" : row.executionMethod === "courier" ? "Courier" : "—"}</p>
+                    <p>{SIGNING_PATH_LABEL[row.signingPath]}</p>
+                    {row.signingPath === "print_return" && <p>{row.prepaidDhlSentAt ? "Prepaid DHL envelope sent" : "Prepaid DHL envelope required"}</p>}
                     {row.followUp?.due ? <Badge variant="destructive">{row.followUp.overdueDays}d past {row.followUp.limitDays}d</Badge> : row.followUp ? <p>{row.followUp.limitDays} day watch</p> : null}
-                    <Button size="sm" variant="outline" onClick={() => setSelected(row)}>Update</Button>
+                    <Button size="sm" variant="outline" onClick={() => openAgreement(row)}>Update</Button>
                   </CardContent>
                 </Card>
               ))}
@@ -217,7 +405,7 @@ export default function StandSalesDashboard() {
                       <TableHead>Stand</TableHead>
                       <TableHead>Purchaser</TableHead>
                       <TableHead>Status</TableHead>
-                      <TableHead>Method</TableHead>
+                      <TableHead>Signing path</TableHead>
                       <TableHead>Follow-up</TableHead>
                       <TableHead />
                     </TableRow>
@@ -233,12 +421,12 @@ export default function StandSalesDashboard() {
                         <TableCell>{row.standNumber}</TableCell>
                         <TableCell>{row.fullName}</TableCell>
                         <TableCell>{AGREEMENT_STATUS_LABEL[row.status]}</TableCell>
-                        <TableCell>{row.executionMethod === "in_person" ? "In person" : row.executionMethod === "courier" ? "Courier" : "—"}</TableCell>
+                        <TableCell>{SIGNING_PATH_LABEL[row.signingPath]}{row.signingPath === "print_return" ? (row.prepaidDhlSentAt ? " · DHL sent" : " · DHL required") : ""}</TableCell>
                         <TableCell>
                           {row.followUp?.due ? <Badge variant="destructive">{row.followUp.overdueDays}d past {row.followUp.limitDays}d</Badge> : row.followUp ? `${row.followUp.limitDays} day watch` : "—"}
                         </TableCell>
                         <TableCell>
-                          <Button size="sm" variant="outline" onClick={() => setSelected(row)}>Update</Button>
+                          <Button size="sm" variant="outline" onClick={() => openAgreement(row)}>Update</Button>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -255,8 +443,34 @@ export default function StandSalesDashboard() {
               <DialogDescription>{selected ? `${selected.fullName} · ${AGREEMENT_STATUS_LABEL[selected.status]}` : ""}</DialogDescription>
             </DialogHeader>
             {selected && (
-              <div className="space-y-4">
-                {selected.executionMethod === "courier" && <p className="text-sm">{agreementReturnLine()}</p>}
+              <div className="space-y-4" data-testid="agreement-staff-dialog">
+                <p className="text-sm" data-testid="staff-signing-path">
+                  Residential country: {selected.residentialCountry || "not on the buyer record"}. {SIGNING_PATH_LABEL[selected.signingPath]}.
+                </p>
+                {selected.signingPath === "country_required" && (
+                  <p className="text-sm" data-testid="country-required">Country required. The residential country is missing or unknown, so the signing path is not set.</p>
+                )}
+                {selected.signingPath === "in_person_lawyers" && (
+                  <p className="text-sm" data-testid="staff-lawyers">{inPersonSigningLine()} There is no print-and-courier step for a residential address in Zimbabwe.</p>
+                )}
+                {selected.signingPath === "print_return" && (
+                  <div className="space-y-3" data-testid="prepaid-dhl-step">
+                    <p className="text-sm">{prepaidDhlStaffLine()}</p>
+                    <p className="text-sm">This step is required for every residential address outside Zimbabwe. The tracking number is optional.</p>
+                    {selected.prepaidDhlSentAt && <p className="text-sm">Envelope sent {selected.prepaidDhlSentAt.slice(0, 16).replace("T", " ")} UTC.</p>}
+                    <label className="flex items-start gap-2 text-sm">
+                      <input type="checkbox" checked={dhlSent} onChange={(event) => setDhlSent(event.target.checked)} disabled={Boolean(selected.prepaidDhlSentAt)} />
+                      Prepaid DHL return envelope sent (required)
+                    </label>
+                    <div className="space-y-2">
+                      <Label htmlFor="dhl-tracking">DHL tracking number (optional)</Label>
+                      <Input id="dhl-tracking" value={dhlTracking} onChange={(event) => setDhlTracking(event.target.value)} />
+                    </div>
+                    <Button disabled={busy} onClick={() => void runStaff(() => standSalesApi.staffMarkPrepaidDhlSent(selected.applicationId, dhlSent || Boolean(selected.prepaidDhlSentAt), dhlTracking))}>
+                      Record prepaid DHL envelope
+                    </Button>
+                  </div>
+                )}
                 {selected.domiciliumAddress && <p className="text-sm">Notices: {selected.domiciliumAddress}</p>}
                 {selected.dispatchTracking && <p className="text-sm">Outbound tracking: {selected.dispatchTracking}</p>}
                 {selected.returnTracking && <p className="text-sm">Return tracking: {selected.returnTracking} via {selected.returnCourier}</p>}
@@ -265,12 +479,8 @@ export default function StandSalesDashboard() {
                     {selected.witnesses.map((witness) => <li key={witness.name}>{witness.name}</li>)}
                   </ul>
                 )}
-                {selected.status === "acknowledged" && selected.executionMethod === "courier" && (
-                  <div className="space-y-2">
-                    <Label htmlFor="dispatch-tracking">Outbound tracking</Label>
-                    <Input id="dispatch-tracking" value={tracking} onChange={(event) => setTracking(event.target.value)} />
-                    <Button disabled={busy} onClick={() => void runStaff(() => standSalesApi.staffMarkDispatched(selected.applicationId, tracking))}>Mark dispatched</Button>
-                  </div>
+                {selected.signingPath === "print_return" && !selected.prepaidDhlSentAt && (
+                  <p className="text-sm">Record the prepaid DHL return envelope before the signed original can be marked received.</p>
                 )}
                 {canReceive(selected) && (
                   <Button disabled={busy} onClick={() => void runStaff(() => standSalesApi.staffMarkOriginalReceived(selected.applicationId))}>Mark original received</Button>
@@ -295,8 +505,10 @@ export default function StandSalesDashboard() {
 }
 
 function canReceive(row: AgreementStaffRow) {
+  if (row.signingPath === "country_required") return false;
+  if (row.signingPath === "print_return" && !row.prepaidDhlSentAt) return false;
   if (row.status === "countersigned" || row.status === "original_received" || row.status === "pending_review") return false;
-  if (row.executionMethod === "in_person") return row.status === "acknowledged" || row.status === "action_required";
-  if (row.executionMethod === "courier") return row.status === "dispatched" || row.status === "return_submitted" || (row.status === "action_required" && Boolean(row.dispatchedAt));
+  if (row.signingPath === "in_person_lawyers") return row.status === "acknowledged" || row.status === "action_required";
+  if (row.signingPath === "print_return") return row.status === "acknowledged" || row.status === "dispatched" || row.status === "return_submitted" || (row.status === "action_required" && Boolean(row.dispatchedAt || row.prepaidDhlSentAt));
   return false;
 }

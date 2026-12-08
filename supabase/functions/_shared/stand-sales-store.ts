@@ -2,6 +2,16 @@
 
 import { agreementFromRow, agreementToColumns } from "./stand-sales-agreement.ts";
 import { OUTBOX_STATUS } from "./stand-sales-email.ts";
+import {
+  applyKumvuraPaidCustomerToSheets,
+  isKumvuraSheetAvailable,
+  markKumvuraStandSoldInSheets,
+  normalizeKumvuraSheetStatus,
+  readKumvuraPrimaryStand,
+  syncKumvuraInventorySheets,
+  type KumvuraSheetRow,
+} from "./kumvura-inventory-sheets.ts";
+import { kumvuraCustomerFromWizardApplication } from "./kumvura-sheet-customer.ts";
 import { decorateStands, staffRowFromAttempt, type PaymentAttempt, type SalesApplication, type SalesStore } from "./stand-sales-service.ts";
 import type { ApplyPaymentInput, ApplyStatus } from "./iveri.ts";
 
@@ -35,9 +45,14 @@ interface Db {
       createUser(input: Record<string, unknown>): Promise<{ data: { user: { id: string } | null }; error: { message?: string } | null }>;
     };
   };
+  storage: {
+    from(bucket: string): {
+      createSignedUploadUrl(path: string): Promise<{ data: { signedUrl: string; token: string; path: string } | null; error: { message?: string } | null }>;
+    };
+  };
 }
 
-function rowApp(row: Record<string, unknown>): SalesApplication {
+export function rowApp(row: Record<string, unknown>): SalesApplication {
   return {
     id: String(row.id),
     standNumber: String(row.stand_number),
@@ -47,12 +62,14 @@ function rowApp(row: Record<string, unknown>): SalesApplication {
     phone: String(row.phone),
     stage: row.stage as SalesApplication["stage"],
     offer: (row.offer as Record<string, unknown> | null) ?? null,
+    wizardDraft: (row.wizard_draft as Record<string, unknown> | null) ?? null,
     paidAt: row.paid_at ? String(row.paid_at) : null,
     paymentReference: row.payment_reference ? String(row.payment_reference) : null,
     paymentAmountCents: row.payment_amount_cents == null ? null : Number(row.payment_amount_cents),
     portalUserId: row.portal_user_id ? String(row.portal_user_id) : null,
     accessTokenHash: String(row.access_token_hash),
     agreement: agreementFromRow(row),
+    agreementStatus: row.agreement_status ? String(row.agreement_status) : null,
   };
 }
 
@@ -90,9 +107,48 @@ async function must(result: { data: unknown; error: { message?: string } | null 
   return result.data;
 }
 
+async function mirrorSheetRowsToInventory(
+  db: Db,
+  tenantId: string,
+  sourceByStand: Map<string, KumvuraSheetRow>,
+): Promise<void> {
+  for (const row of sourceByStand.values()) {
+    const normalized = normalizeKumvuraSheetStatus(row.statusRaw);
+    if (!normalized) continue;
+    const patch: Record<string, unknown> = {
+      status: normalized === "Available" ? "available" : "sold",
+      wizard_sale_status: normalized === "Available" ? "available" : "paid",
+      updated_at: new Date().toISOString(),
+    };
+    if (row.areaSqm != null && row.areaSqm > 0) patch.area_sqm = row.areaSqm;
+    await must(
+      await db
+        .from("stand_inventory")
+        .update(patch)
+        .eq("tenant_id", tenantId)
+        .eq("stand_number", row.standNumber)
+        .eq("campaign_stand", true),
+      `sheet inventory ${row.standNumber}`,
+    );
+  }
+}
+
 export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
   return {
+    readPrimaryStand: readKumvuraPrimaryStand,
     async listStands() {
+      let sourceByStand: Map<string, KumvuraSheetRow> | null = null;
+      try {
+        const sync = await syncKumvuraInventorySheets();
+        sourceByStand = sync.sourceByStand;
+        await mirrorSheetRowsToInventory(db, tenantId, sourceByStand);
+      } catch (error) {
+        console.error(
+          "[stand-sales] Kumvura inventory sheet sync failed",
+          error instanceof Error ? error.message : "unknown",
+        );
+      }
+
       const stands = await must(
         await db.from("stand_inventory").select("id, stand_number, phase, land_use, area_sqm, status, wizard_sale_status").eq("tenant_id", tenantId).eq("campaign_stand", true),
         "list stands",
@@ -103,15 +159,24 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
       );
       const paidSet = new Set(asRows(paid).map((row) => String(row.stand_number)));
       return decorateStands(
-        asRows(stands).map((row) => ({
-          standNumber: String(row.stand_number),
-          phase: row.phase ? String(row.phase) : null,
-          landUse: row.land_use ? String(row.land_use) : null,
-          sizeSqm: row.area_sqm == null ? null : Number(row.area_sqm),
-          status: row.status ? String(row.status) : null,
-          wizardSaleStatus: row.wizard_sale_status ? String(row.wizard_sale_status) : null,
-          paid: paidSet.has(String(row.stand_number)),
-        })),
+        asRows(stands).map((row) => {
+          const standNumber = String(row.stand_number);
+          const sheetRow = sourceByStand?.get(standNumber) ?? null;
+          return {
+            standNumber,
+            phase: row.phase ? String(row.phase) : null,
+            landUse: row.land_use ? String(row.land_use) : null,
+            sizeSqm: row.area_sqm == null ? null : Number(row.area_sqm),
+            status: sheetRow ? sheetRow.statusRaw : row.status ? String(row.status) : null,
+            wizardSaleStatus: row.wizard_sale_status ? String(row.wizard_sale_status) : null,
+            paid: paidSet.has(standNumber),
+            sheetAvailable: sourceByStand
+              ? sheetRow
+                ? isKumvuraSheetAvailable(sheetRow.statusRaw)
+                : false
+              : null,
+          };
+        }),
       );
     },
     async standByNumber(standNumber) {
@@ -125,6 +190,42 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
       const record = asRow(raw);
       if (!record) return null;
       return { id: String(record.id), standNumber: found.standNumber, available: found.available, sizeSqm: found.sizeSqm };
+    },
+    async standForStart(standNumber) {
+      const row = asRow(await must(
+        await db.from("stand_inventory").select("id, stand_number, status, wizard_sale_status").eq("tenant_id", tenantId).eq("stand_number", standNumber).eq("campaign_stand", true).maybeSingle(),
+        "stand for start",
+      ));
+      if (!row) return null;
+      const paid = asRows(await must(
+        await db.from("stand_sales_applications").select("id").eq("tenant_id", tenantId).eq("stand_number", standNumber).eq("stage", "paid"),
+        "stand paid",
+      ));
+      const status = row.status ? String(row.status) : null;
+      const wizardFree = !row.wizard_sale_status || row.wizard_sale_status === "available";
+      return { id: String(row.id), standNumber: String(row.stand_number), status, available: (status ?? "").trim().toLowerCase() === "available" && wizardFree && paid.length === 0 };
+    },
+    async findOpenContact(standNumber, email) {
+      const rows = asRows(await must(
+        await db.from("stand_sales_applications").select("*").eq("tenant_id", tenantId).eq("stand_number", standNumber).eq("stage", "contact").is("offer", null).order("created_at", { ascending: true }),
+        "open contact",
+      ));
+      const wanted = email.trim().toLowerCase();
+      const found = rows.find((row) => String(row.email ?? "").trim().toLowerCase() === wanted);
+      return found ? rowApp(found) : null;
+    },
+    async reuseContact(id, patch) {
+      await must(
+        await db.from("stand_sales_applications").update({ full_name: patch.fullName, phone: patch.phone, access_token_hash: patch.accessTokenHash }).eq("id", id).eq("stage", "contact").is("offer", null),
+        "reuse contact",
+      );
+    },
+    async applicationForPortalUser(userId) {
+      const rows = asRows(await must(
+        await db.from("stand_sales_applications").select("*").eq("tenant_id", tenantId).eq("portal_user_id", userId).order("created_at", { ascending: false }),
+        "portal agreement",
+      )).map(rowApp);
+      return rows.find((row) => row.stage === "paid") ?? rows[0] ?? null;
     },
     async insertApplication(row) {
       const inserted = await must(
@@ -151,11 +252,32 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
       const row = asRow(await must(await db.from("stand_sales_applications").select("*").eq("id", id).maybeSingle(), "get application"));
       return row ? rowApp(row) : null;
     },
+    async applicationsForStand(standNumber) {
+      const rows = await must(await db.from("stand_sales_applications").select("*").eq("tenant_id", tenantId).eq("stand_number", standNumber), "agreement reservations");
+      return asRows(rows).map(rowApp);
+    },
     async saveOffer(id, offer, submittedAt) {
       await must(
         await db.from("stand_sales_applications").update({ offer, offer_submitted_at: submittedAt, stage: "offer" }).eq("id", id),
         "save offer",
       );
+    },
+    async saveWizardDraft(id, draft, contact) {
+      const patch: Record<string, unknown> = { wizard_draft: draft };
+      if (contact) {
+        patch.full_name = contact.fullName;
+        patch.email = contact.email;
+        patch.phone = contact.phone;
+      }
+      await must(await db.from("stand_sales_applications").update(patch).eq("id", id), "save draft");
+    },
+    async clearWizardDraft(id) {
+      await must(await db.from("stand_sales_applications").update({ wizard_draft: null }).eq("id", id), "clear draft");
+    },
+    async createSignedIdUpload(path) {
+      const signed = await db.storage.from("stand-offer-documents").createSignedUploadUrl(path);
+      if (signed.error || !signed.data?.token) throw new Error(signed.error?.message || "Could not prepare the ID upload.");
+      return { signedUrl: signed.data.signedUrl, token: signed.data.token, path: signed.data.path || path };
     },
     async listAttempts(applicationId) {
       const rows = await must(
@@ -178,7 +300,7 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
           reference: row.reference,
           application_id: row.applicationId,
           stand_number: row.standNumber,
-          amount_cents: 225000,
+          amount_cents: row.amountCents,
           nonce: row.nonce,
           merchant_reference: row.reference,
         }),
@@ -211,7 +333,24 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
         console.error("[stand-sales] apply failed", error.message ?? "unknown");
         throw new Error("Something went wrong. Please try again.");
       }
-      return String(data) as ApplyStatus;
+      const outcome = String(data) as ApplyStatus;
+      if (outcome === "applied") {
+        try {
+          const app = await this.getApplication(input.applicationId);
+          const customer = app ? kumvuraCustomerFromWizardApplication(app) : null;
+          if (customer) {
+            await applyKumvuraPaidCustomerToSheets(input.standNumber, customer);
+          } else {
+            await markKumvuraStandSoldInSheets(input.standNumber);
+          }
+        } catch (sheetError) {
+          console.error(
+            "[stand-sales] Kumvura sheet update failed after payment",
+            sheetError instanceof Error ? sheetError.message : "unknown",
+          );
+        }
+      }
+      return outcome;
     },
     async queueEmail(applicationId, template, to, subject, html) {
       await must(
