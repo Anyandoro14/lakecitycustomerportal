@@ -1254,28 +1254,6 @@ export type Database = {
           stand_number: string
           tenant_id: string
           updated_at: string
-          agreement_status: string
-          agreement_execution_method: string | null
-          agreement_region: string | null
-          agreement_acknowledged_at: string | null
-          agreement_courier: Json | null
-          agreement_domicilium: Json | null
-          agreement_witnesses: Json | null
-          agreement_dispatched_at: string | null
-          agreement_dispatch_tracking: string | null
-          agreement_prepaid_dhl_sent_at: string | null
-          agreement_prepaid_dhl_tracking: string | null
-          agreement_return_submitted_at: string | null
-          agreement_return_tracking: string | null
-          agreement_return_courier: string | null
-          agreement_original_received_at: string | null
-          agreement_countersigned_at: string | null
-          agreement_action_required_at: string | null
-          agreement_action_message: string | null
-          agreement_document_url: string | null
-          docusign_envelope_id: string | null
-          docusign_status: string | null
-          docusign_sent_at: string | null
           wizard_draft: Json | null
         }
         ComputedFields: never
@@ -1297,28 +1275,6 @@ export type Database = {
           stand_number: string
           tenant_id: string
           updated_at?: string
-          agreement_status?: string
-          agreement_execution_method?: string | null
-          agreement_region?: string | null
-          agreement_acknowledged_at?: string | null
-          agreement_courier?: Json | null
-          agreement_domicilium?: Json | null
-          agreement_witnesses?: Json | null
-          agreement_dispatched_at?: string | null
-          agreement_dispatch_tracking?: string | null
-          agreement_prepaid_dhl_sent_at?: string | null
-          agreement_prepaid_dhl_tracking?: string | null
-          agreement_return_submitted_at?: string | null
-          agreement_return_tracking?: string | null
-          agreement_return_courier?: string | null
-          agreement_original_received_at?: string | null
-          agreement_countersigned_at?: string | null
-          agreement_action_required_at?: string | null
-          agreement_action_message?: string | null
-          agreement_document_url?: string | null
-          docusign_envelope_id?: string | null
-          docusign_status?: string | null
-          docusign_sent_at?: string | null
           wizard_draft?: Json | null
         }
         Update: {
@@ -1339,28 +1295,6 @@ export type Database = {
           stand_number?: string
           tenant_id?: string
           updated_at?: string
-          agreement_status?: string
-          agreement_execution_method?: string | null
-          agreement_region?: string | null
-          agreement_acknowledged_at?: string | null
-          agreement_courier?: Json | null
-          agreement_domicilium?: Json | null
-          agreement_witnesses?: Json | null
-          agreement_dispatched_at?: string | null
-          agreement_dispatch_tracking?: string | null
-          agreement_prepaid_dhl_sent_at?: string | null
-          agreement_prepaid_dhl_tracking?: string | null
-          agreement_return_submitted_at?: string | null
-          agreement_return_tracking?: string | null
-          agreement_return_courier?: string | null
-          agreement_original_received_at?: string | null
-          agreement_countersigned_at?: string | null
-          agreement_action_required_at?: string | null
-          agreement_action_message?: string | null
-          agreement_document_url?: string | null
-          docusign_envelope_id?: string | null
-          docusign_status?: string | null
-          docusign_sent_at?: string | null
           wizard_draft?: Json | null
         }
         Relationships: [
@@ -1469,6 +1403,66 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "stand_sales_payment_attempts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "stand_sales_applications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stand_sales_payment_confirmations: {
+        Row: {
+          action: string
+          actor_name: string | null
+          actor_phone: string | null
+          actor_user_id: string | null
+          amount_cents: number | null
+          application_id: string | null
+          channel: string
+          created_at: string
+          id: string
+          message_sid: string | null
+          method: string | null
+          note: string | null
+          reference: string | null
+          stand_number: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_name?: string | null
+          actor_phone?: string | null
+          actor_user_id?: string | null
+          amount_cents?: number | null
+          application_id?: string | null
+          channel: string
+          created_at?: string
+          id?: string
+          message_sid?: string | null
+          method?: string | null
+          note?: string | null
+          reference?: string | null
+          stand_number?: string | null
+        }
+        Update: {
+          action?: string
+          actor_name?: string | null
+          actor_phone?: string | null
+          actor_user_id?: string | null
+          amount_cents?: number | null
+          application_id?: string | null
+          channel?: string
+          created_at?: string
+          id?: string
+          message_sid?: string | null
+          method?: string | null
+          note?: string | null
+          reference?: string | null
+          stand_number?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stand_sales_payment_confirmations_application_id_fkey"
             columns: ["application_id"]
             isOneToOne: false
             referencedRelation: "stand_sales_applications"
@@ -1784,6 +1778,26 @@ export type Database = {
       cleanup_expired_password_reset_tokens: {
         Args: Record<PropertyKey, never>
         Returns: undefined
+      }
+      confirm_stand_sales_payment_by_staff: {
+        Args: {
+          p_actor_name: string
+          p_actor_phone: string
+          p_actor_user_id: string
+          p_amount_cents: number
+          p_application_id: string
+          p_channel: string
+          p_email_html: string
+          p_email_subject: string
+          p_email_to: string
+          p_message_sid: string
+          p_method: string
+          p_nonce: string
+          p_paid_at: string
+          p_reference: string
+          p_staff_reference: string
+        }
+        Returns: string
       }
       get_internal_role: {
         Args: { _user_id: string }
