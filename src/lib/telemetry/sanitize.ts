@@ -47,6 +47,67 @@ const URL_KEYS = new Set([
   "current_url",
 ]);
 
+/**
+ * Stand numbers are the only customer identifier approved for product events.
+ * The value must be a short token. Free text, emails, and ID numbers are dropped.
+ */
+const STAND_NUMBER_RE = /^[A-Za-z0-9-]{1,16}$/;
+
+/** Short codes only. Free text in these keys is dropped, not forwarded scrubbed. */
+const SHORT_CODE_KEYS = new Set([
+  "step",
+  "method",
+  "status",
+  "reason",
+  "phase",
+  "section",
+  "source",
+]);
+const SHORT_CODE_RE = /^[a-z0-9_]{1,32}$/;
+
+const DROPPED_KEYS = new Set([
+  "$input_value",
+  "value",
+  "password",
+  "email",
+  "phone",
+  "phone_number",
+  "amount",
+  "account_number",
+  "full_name",
+  "fullName",
+  "first_name",
+  "firstName",
+  "surname",
+  "name",
+  "file_name",
+  "fileName",
+  "filename",
+  "id_number",
+  "idNumber",
+  "id_document",
+  "address",
+  "agreement",
+  "agreement_text",
+]);
+
+export function allowStandNumber(value: unknown): string | undefined {
+  const raw = typeof value === "number" && Number.isFinite(value)
+    ? String(Math.trunc(value))
+    : typeof value === "string"
+      ? value.trim()
+      : "";
+  if (!raw || !STAND_NUMBER_RE.test(raw)) return undefined;
+  return raw;
+}
+
+function allowShortCode(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  if (!SHORT_CODE_RE.test(trimmed)) return undefined;
+  return trimmed;
+}
+
 function sanitizeValue(key: string, value: unknown): unknown {
   if (typeof value === "string") {
     if (URL_KEYS.has(key) || key.endsWith("_url") || key === "$pathname") {
@@ -70,21 +131,19 @@ export function sanitizeProperties(
   if (!properties || typeof properties !== "object") return {};
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(properties)) {
-    // Never forward raw input values even if a library attaches them.
-    if (
-      key === "$input_value" ||
-      key === "value" ||
-      key === "password" ||
-      key === "email" ||
-      key === "phone" ||
-      key === "amount" ||
-      key === "stand_number" ||
-      key === "account_number" ||
-      key === "full_name" ||
-      key === "name"
-    ) {
+    // Explicit allow-list: stand_number bypasses the digit scrub and the drop list.
+    if (key === "stand_number") {
+      const stand = allowStandNumber(value);
+      if (stand) out.stand_number = stand;
       continue;
     }
+    if (SHORT_CODE_KEYS.has(key)) {
+      const code = allowShortCode(value);
+      if (code) out[key] = code;
+      continue;
+    }
+    // Never forward raw input values even if a library attaches them.
+    if (DROPPED_KEYS.has(key)) continue;
     out[key] = sanitizeValue(key, value);
   }
   return out;

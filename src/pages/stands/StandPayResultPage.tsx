@@ -7,6 +7,7 @@ import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFr
 import { standSalesApi, type PaymentView } from "@/lib/stand-sales/api";
 import { paymentIsHeld } from "@/lib/stand-sales/payment-state";
 import { readStandSession } from "@/lib/stand-sales/session";
+import { trackPayResultViewed, useTrackOnce } from "@/lib/telemetry";
 
 export default function StandPayResultPage() {
   const [params] = useSearchParams();
@@ -32,6 +33,19 @@ export default function StandPayResultPage() {
       cancelled = true;
     };
   }, [params]);
+
+  const status = result?.result
+    ? result.result
+    : payment === "not-found"
+      ? "not_found"
+      : payment === "unavailable"
+        ? "unavailable"
+        : payment === "check-later"
+          ? "check_later"
+          : loading
+            ? ""
+            : "unknown";
+  useTrackOnce(stand && status ? `result:${stand}:${status}` : "", () => trackPayResultViewed(stand, status));
 
   const held = paymentIsHeld(result);
   return (

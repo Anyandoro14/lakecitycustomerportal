@@ -12,9 +12,11 @@ Set these in Vite / hosting (browser) and Supabase Edge Function secrets (server
 
 | Variable | Where | Purpose |
 |----------|--------|---------|
-| `VITE_POSTHOG_KEY` | Frontend | PostHog project API key |
+| `VITE_POSTHOG_KEY` | Frontend | PostHog project API key. Placeholder in `.env.example`: `phc_your_project_key_here` |
 | `VITE_POSTHOG_HOST` | Frontend | PostHog host — **defaults to `https://eu.i.posthog.com`** if unset |
-| `VITE_TELEMETRY_SALT` | Frontend | Static salt for SHA-256 user identify |
+| `VITE_TELEMETRY_SALT` | Frontend | Static salt for SHA-256 user identify. Placeholder in `.env.example`: `replace_with_a_long_random_string` |
+
+`.env.example` keeps these lines commented, with those placeholders only. Do not commit a real key or salt. Do not add them to a committed `.env`, `.env.development`, or `.env.production` file. Production activation is a separate step and needs an explicit yes before the live build is given a key.
 | `POSTHOG_PROJECT_KEY` | Edge Functions | Same PostHog project key (server capture) |
 | `POSTHOG_HOST` | Edge Functions | Same host — **defaults to `https://eu.i.posthog.com`** if unset |
 | `TELEMETRY_SALT` | Edge Functions | Same salt as `VITE_TELEMETRY_SALT` (aligned distinct_ids) |
@@ -33,7 +35,8 @@ If `VITE_POSTHOG_KEY` is missing, the client is **fully inert**. If `POSTHOG_PRO
 - Input values are never captured; sensitive DOM uses `ph-no-capture`.
 - URLs: query strings and hash fragments stripped via `before_send` / sanitizers.
 - `person_profiles: 'identified_only'`.
-- Identify only with `SHA-256(internal_user_id + salt)` — never email, name, phone, stand/account numbers, or amounts.
+- Identify only with `SHA-256(internal_user_id + salt)` — never email, name, phone, account numbers, or amounts. The distinct id is not a stand number.
+- Stand-funnel events may include `stand_number` as a short token (letters, digits, hyphen, at most 16 characters). They may also include `step`, `method`, `status`, `reason`, or `phase` as short codes. They must not include names, identity documents, file names, amounts, phone numbers, emails, addresses, agreement text, or free text.
 - **No IP / GeoIP:** client `ip: false` plus `$geoip_disable` / `$ip: null` on events; server `payment_posted_odoo` always sends `$ip: null` and `$geoip_disable: true`.
 - Exception messages/stacks: emails and digit runs of 6+ redacted.
 - **OTEL:** function name, HTTP status, duration only — never request/response bodies; scrub drops `client.address`, `http.client_ip`, `net.peer.ip`, `user_agent.original`, `http.user_agent`, and similar.
@@ -72,6 +75,27 @@ payment_flow_started          (/pay opened)
 ```
 
 Also: `statement_viewed` when a customer opens Monthly Statements.
+
+### Stand purchase funnel
+
+Each event fires once per view or completed action. View events are guarded so a React re-render does not send them twice.
+
+| Event | When | Properties |
+| --- | --- | --- |
+| `stand_wizard_viewed` | Stands list | `step` (`stand`) |
+| `stand_detail_viewed` | Stand detail | `stand_number` |
+| `id_upload_started` | ID photo upload begins | `stand_number` |
+| `id_upload_succeeded` | ID photo stored | `stand_number` |
+| `id_upload_failed` | ID photo upload did not finish | `stand_number`, `reason` (`no_session`, `prepare_failed`, `upload_failed`, `unknown`) |
+| `offer_submitted` | Offer saved | `stand_number` |
+| `pay_method_selected` | Pay step method chosen | `stand_number`, `method` (`card`, `ecocash`, `bank`, `zikimall`) |
+| `card_checkout_started` | Card checkout page | `stand_number` |
+| `pay_result_viewed` | Payment result or card return | `stand_number`, `status` |
+| `agreement_viewed` | Agreement page | `stand_number` |
+| `agreement_completed` | Agreement request or matched print unlocked | `stand_number` |
+| `stand_portal_viewed` | Portal setup page | `stand_number` |
+
+`pay_method_selected` with `method=card` is wired on the pay page. The card control stays disabled, so a normal click does not send it. Opening the card checkout page sends `card_checkout_started`.
 
 Autocapture + pageview / pageleave power top pages, top clicks, and time-on-page. Heatmaps use PostHog heatmap capture (no session replay).
 

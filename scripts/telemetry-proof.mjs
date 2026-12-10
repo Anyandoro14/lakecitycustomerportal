@@ -28,7 +28,6 @@ function sanitizeUrl(raw) {
 const DROP = new Set([
   "email",
   "amount",
-  "stand_number",
   "password",
   "phone",
   "full_name",
@@ -37,10 +36,17 @@ const DROP = new Set([
   "value",
   "account_number",
 ]);
+const STAND_NUMBER_RE = /^[A-Za-z0-9-]{1,16}$/;
 
 function sanitizeProperties(properties) {
   const out = {};
   for (const [key, value] of Object.entries(properties || {})) {
+    if (key === "stand_number") {
+      if (typeof value === "string" && STAND_NUMBER_RE.test(value.trim())) {
+        out.stand_number = value.trim();
+      }
+      continue;
+    }
     if (DROP.has(key)) continue;
     if (typeof value === "string") {
       out[key] =
@@ -104,6 +110,10 @@ if (JSON.stringify(cleaned).includes("@example.com")) {
 }
 if (JSON.stringify(cleaned).includes("2779454018")) {
   console.error("FAIL: digit run leaked");
+  process.exit(1);
+}
+if (cleaned.properties.stand_number !== "A123") {
+  console.error("FAIL: stand_number token was dropped");
   process.exit(1);
 }
 if (distinctId === rawId || distinctId.includes(rawId)) {

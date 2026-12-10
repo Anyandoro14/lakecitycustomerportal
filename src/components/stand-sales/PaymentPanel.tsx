@@ -24,6 +24,7 @@ import {
   zikimallSteps,
 } from "@/lib/stand-sales/zikimall";
 import { PRICING, TERM_MONTHS, VAT_NOTE } from "../../../supabase/functions/_shared/stand-pricing.ts";
+import type { PayMethod } from "@/lib/telemetry";
 
 export function PaymentPanel(props: {
   standNumber: string;
@@ -42,6 +43,8 @@ export function PaymentPanel(props: {
   customer?: { name?: string | null; email?: string | null; phone?: string | null };
   /** The buyer said they sent proof. Display only: it never changes `paid`. */
   pendingConfirmation?: boolean;
+  /** Records the chosen method. Card stays disabled and does not start a payment. */
+  onSelectMethod?: (method: PayMethod) => void;
 }) {
   const held = paymentIsHeld(props.result) || props.result?.result === "second_charge";
   const notApproved = props.result && props.result.result !== "approved";
@@ -94,6 +97,7 @@ export function PaymentPanel(props: {
             aria-disabled="true"
             disabled
             data-testid="pay-by-card"
+            onClick={() => props.onSelectMethod?.("card")}
             className="flex w-full items-center gap-4 rounded-xl border border-[rgba(250,248,245,0.18)] bg-[rgba(7,38,28,0.35)] p-4 text-left disabled:cursor-not-allowed"
           >
             <span className="h-5 w-5 shrink-0 rounded-full border-2 border-[var(--lc-input)]" aria-hidden="true" />
@@ -118,8 +122,8 @@ export function PaymentPanel(props: {
             </span>
           </div>
         </div>
-        <ZikiMallOption standNumber={props.standNumber} amountCents={props.amountCents} />
-        <OtherWaysToPay standNumber={props.standNumber} customer={props.customer} />
+        <ZikiMallOption standNumber={props.standNumber} amountCents={props.amountCents} onSelectMethod={props.onSelectMethod} />
+        <OtherWaysToPay standNumber={props.standNumber} customer={props.customer} onSelectMethod={props.onSelectMethod} />
         {props.simulationAllowed && props.onSimulate && (
           <div className="rounded-xl border border-[var(--lc-input)] bg-[var(--lc-raised)] p-4" data-testid="mock-iveri">
             <p className="text-sm font-medium">iVeri TEST simulation</p>
@@ -179,7 +183,7 @@ function OrderSummary({ standNumber, amountCents }: { standNumber: string; amoun
   );
 }
 
-function OtherWaysToPay({ standNumber, customer }: { standNumber: string; customer?: { name?: string | null; email?: string | null; phone?: string | null } }) {
+function OtherWaysToPay({ standNumber, customer, onSelectMethod }: { standNumber: string; customer?: { name?: string | null; email?: string | null; phone?: string | null }; onSelectMethod?: (method: PayMethod) => void }) {
   const { search } = useLocation();
   const alternateUrl = buildWhatsAppUrl(
     ALTERNATE_PAYMENT_WHATSAPP_E164,
@@ -190,13 +194,13 @@ function OtherWaysToPay({ standNumber, customer }: { standNumber: string; custom
       <h3 id="other-ways-to-pay" className="font-display text-2xl">Other ways to pay</h3>
       <div className="grid gap-3 sm:grid-cols-2">
         <Button asChild variant="outline" className="lc-btn-outline h-14 justify-start px-4 text-base">
-          <Link to={`/stands/${standNumber}/pay/ecocash${search}`} data-testid="pay-ecocash">
+          <Link to={`/stands/${standNumber}/pay/ecocash${search}`} data-testid="pay-ecocash" onClick={() => onSelectMethod?.("ecocash")}>
             <Smartphone className="mr-2 h-5 w-5 shrink-0 text-[var(--lc-gold-top)]" aria-hidden="true" />
             Pay via EcoCash
           </Link>
         </Button>
         <Button asChild variant="outline" className="lc-btn-outline h-14 justify-start px-4 text-base">
-          <Link to={`/stands/${standNumber}/pay/bank-deposit${search}`} data-testid="pay-local-bank">
+          <Link to={`/stands/${standNumber}/pay/bank-deposit${search}`} data-testid="pay-local-bank" onClick={() => onSelectMethod?.("bank")}>
             <Building2 className="mr-2 h-5 w-5 shrink-0 text-[var(--lc-gold-top)]" aria-hidden="true" />
             Local payment in Zimbabwe
           </Link>
@@ -252,7 +256,7 @@ function emphasizeDoNotValidate(step: string) {
   );
 }
 
-function ZikiMallOption({ standNumber, amountCents }: { standNumber: string; amountCents: number }) {
+function ZikiMallOption({ standNumber, amountCents, onSelectMethod }: { standNumber: string; amountCents: number; onSelectMethod?: (method: PayMethod) => void }) {
   const proof = zikimallProofNote(standNumber);
   const proofEmail = PROOF_OF_PAYMENT_EMAIL;
   const proofLead = proof.split(proofEmail)[0];
@@ -266,7 +270,7 @@ function ZikiMallOption({ standNumber, amountCents }: { standNumber: string; amo
         <CopyField id="zikimall-amount" label="Amount" value={formatMoney(amountCents)} copyValue={amountDigits(amountCents)} />
       </div>
       <Button asChild size="lg" className="lc-btn-gold h-14 w-full text-base">
-        <a href={ZIKIMALL_URL} target="_blank" rel="noopener noreferrer" data-testid="zikimall-link">
+        <a href={ZIKIMALL_URL} target="_blank" rel="noopener noreferrer" data-testid="zikimall-link" onClick={() => onSelectMethod?.("zikimall")}>
           Pay via ZikiMall
           <ExternalLink className="ml-2 h-4 w-4" />
         </a>

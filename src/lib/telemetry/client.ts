@@ -204,7 +204,7 @@ export function captureEvent(
   }
   if (!isTelemetryActive()) return;
   try {
-    posthog.capture(event, cleaned);
+    posthog.capture(event, cleaned, { send_instantly: true });
   } catch {
     /* never break the app for analytics */
   }

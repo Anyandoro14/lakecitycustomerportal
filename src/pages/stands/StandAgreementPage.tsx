@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { AgreementStep, type OfferMatchResult } from "@/components/stand-sales/AgreementStep";
 import { agreementFromReservation } from "../../../supabase/functions/_shared/sale-agreement-record";
@@ -23,6 +23,7 @@ import {
 } from "@/lib/stand-sales/office";
 import { readStandSession } from "@/lib/stand-sales/session";
 import { SIGNING_PATH_LABEL, signingPathForResidentialCountry, type SigningPath } from "@/lib/stand-sales/signing-path";
+import { trackAgreementCompleted, trackAgreementViewed, useTrackOnce } from "@/lib/telemetry";
 
 const docusignUi = import.meta.env.VITE_ENABLE_DOCUSIGN_EXECUTION === "true";
 
@@ -37,6 +38,8 @@ function ReservationAgreementPage() {
   const [purchaser, setPurchaser] = useState<AgreementPurchaser | undefined>();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const completed = useRef(false);
+  useTrackOnce(standNumber ? `agreement:${standNumber}` : "", () => trackAgreementViewed(standNumber));
   useEffect(() => {
     let cancelled = false;
     setLoading(true); setError(null); setPaid(false); setPurchaser(undefined);
@@ -64,16 +67,28 @@ function ReservationAgreementPage() {
   const onMatch = useCallback(async (typed: OfferMatchInput): Promise<OfferMatchResult> => {
     if (sample) {
       const mismatches = offerMismatches(SAMPLE.offer, typed);
-      return mismatches.length ? { mismatches } : { mismatches, agreement: agreementFromReservation(SAMPLE) };
+      const result = mismatches.length ? { mismatches } : { mismatches, agreement: agreementFromReservation(SAMPLE) };
+      if (!completed.current && result.agreement) {
+        completed.current = true;
+        trackAgreementCompleted(standNumber);
+      }
+      return result;
     }
+    const finish = (result: OfferMatchResult) => {
+      if (!completed.current && result.mismatches.length === 0 && result.agreement) {
+        completed.current = true;
+        trackAgreementCompleted(standNumber);
+      }
+      return result;
+    };
     if (purchaser) {
       const result = await standSalesApi.resumeSold({ standNumber, firstName: purchaser.firstName, surname: purchaser.surname, idNumber: purchaser.idNumber, phone: purchaser.phone ?? "", email: purchaser.email ?? "", address: purchaser.address ?? "", match: typed });
       if (result.kind !== "agreement") return { mismatches: ["The saved offer for this stand is unavailable."] };
-      return { mismatches: result.mismatches ?? [], agreement: result.purchaser.agreement };
+      return finish({ mismatches: result.mismatches ?? [], agreement: result.purchaser.agreement });
     }
     const session = readStandSession();
     if (!session || session.standNumber !== standNumber) return { mismatches: ["Open your agreement from your own reservation."] };
-    return standSalesApi.matchOffer(session.applicationId, session.accessToken, typed);
+    return finish(await standSalesApi.matchOffer(session.applicationId, session.accessToken, typed));
   }, [sample, purchaser, standNumber]);
   return (
     <WizardFrame step={4} agreement backdrop={WIZARD_BACKDROPS.offer}>
@@ -111,6 +126,8 @@ function WizardSigningAgreementPage() {
   const [returnTracking, setReturnTracking] = useState("");
   const [returnCourier, setReturnCourier] = useState("");
   const [witnessesConfirmed, setWitnessesConfirmed] = useState(false);
+  const completed = useRef(false);
+  useTrackOnce(standNumber ? `agreement:${standNumber}` : "", () => trackAgreementViewed(standNumber));
 
   async function load() {
     const session = readStandSession();
@@ -163,6 +180,10 @@ function WizardSigningAgreementPage() {
         domiciliumAddress: domicilium,
         witnesses,
       });
+      if (!completed.current) {
+        completed.current = true;
+        trackAgreementCompleted(standNumber);
+      }
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save your request.");

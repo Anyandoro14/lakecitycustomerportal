@@ -42,13 +42,37 @@ describe("sanitizeProperties", () => {
       stand_number: "A123",
       note: "mail me at ops@lakecity.co.zw code 998877",
       method: "ecocash",
+      fileName: "passport.jpg",
+      address: "1 Lake Road",
+      name: "Tari Moyo",
     });
     expect(cleaned.$current_url).toBe("https://x.test/pay/return");
     expect(cleaned.email).toBeUndefined();
     expect(cleaned.amount).toBeUndefined();
-    expect(cleaned.stand_number).toBeUndefined();
+    expect(cleaned.stand_number).toBe("A123");
+    expect(cleaned.fileName).toBeUndefined();
+    expect(cleaned.address).toBeUndefined();
+    expect(cleaned.name).toBeUndefined();
     expect(cleaned.note).toBe("mail me at [email] code [digits]");
     expect(cleaned.method).toBe("ecocash");
+  });
+
+  it("keeps a stand number token and drops free text in that field", () => {
+    const cleaned = sanitizeProperties({
+      stand_number: "112988509",
+      method: "Call me at person@example.com",
+      reason: "upload_failed",
+    });
+    expect(cleaned.stand_number).toBe("112988509");
+    expect(cleaned.method).toBeUndefined();
+    expect(cleaned.reason).toBe("upload_failed");
+
+    const rejected = sanitizeProperties({
+      stand_number: "buyer@example.com",
+      phase: "Phase 1, Harare",
+    });
+    expect(rejected.stand_number).toBeUndefined();
+    expect(rejected.phase).toBeUndefined();
   });
 });
 
