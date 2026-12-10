@@ -1,9 +1,11 @@
 import { Link, useParams } from "react-router-dom";
 import { WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { PROOF_OF_PAYMENT_EMAIL, proofMailto } from "@/lib/stand-sales/proof-of-payment";
+import { trackPayResultViewed, useTrackOnce } from "@/lib/telemetry";
 
 export default function StandCardReturnPage() {
   const { standNumber = "" } = useParams();
+  useTrackOnce(standNumber ? `card-return:${standNumber}` : "", () => trackPayResultViewed(standNumber, "pending_accounts"));
   return (
     <WizardFrame step={2}>
       <div className="mx-auto max-w-lg space-y-4" data-testid="card-return">

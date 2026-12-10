@@ -17,6 +17,15 @@ import { PriceBreakdown } from "@/components/stand-sales/PriceBreakdown";
 import { readStandSession, saveStandSession } from "@/lib/stand-sales/session";
 import { DRAFT_DELAY_MS, emptyAddress, emptyPerson, readWizardDraft, writeWizardDraft, type WizardDraft } from "@/lib/stand-sales/wizard-draft";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  trackIdUploadFailed,
+  trackIdUploadStarted,
+  trackIdUploadSucceeded,
+  trackOfferSubmitted,
+  trackStandDetailViewed,
+  useTrackOnce,
+  type IdUploadFailureReason,
+} from "@/lib/telemetry";
 
 export default function StandDetailPage() {
   const { standNumber = "" } = useParams();
@@ -42,6 +51,7 @@ export default function StandDetailPage() {
   const [resumeId, setResumeId] = useState("");
   const [resumeAddress, setResumeAddress] = useState("");
   const sold = stand?.status?.trim().toLowerCase() === "sold";
+  useTrackOnce(standNumber ? `detail:${standNumber}` : "", () => trackStandDetailViewed(standNumber));
 
   useEffect(() => {
     let cancelled = false;
@@ -131,11 +141,14 @@ export default function StandDetailPage() {
   async function pickFile(index: number, file: File) {
     const session = readStandSession();
     if (!session) {
+      trackIdUploadFailed(standNumber, "no_session");
       setFormError("Save your details first.");
       return;
     }
     setBusy(true);
     setFormError(null);
+    trackIdUploadStarted(standNumber);
+    let failure: IdUploadFailureReason = "prepare_failed";
     try {
       const prepared = await standSalesApi.prepareIdUpload(session.applicationId, session.accessToken, {
         personIndex: index + 1,
@@ -143,6 +156,7 @@ export default function StandDetailPage() {
         contentType: file.type || "application/octet-stream",
         byteSize: file.size,
       });
+      failure = "upload_failed";
       const stripped = await stripLocationMetadata(file);
       const uploaded = supabase.storage.from("stand-offer-documents").uploadToSignedUrl(prepared.path, prepared.token, stripped);
       const result = await uploaded;
@@ -153,7 +167,9 @@ export default function StandDetailPage() {
         idDocument: { storagePath: prepared.path, fileName: file.name, contentType: stripped.type || file.type, byteSize: stripped.size },
       };
       setPeople(next);
+      trackIdUploadSucceeded(standNumber);
     } catch (err) {
+      trackIdUploadFailed(standNumber, failure);
       setFormError(err instanceof Error ? err.message : "Could not upload that photo.");
     } finally {
       setBusy(false);
@@ -171,6 +187,7 @@ export default function StandDetailPage() {
     setFormError(null);
     try {
       await standSalesApi.submitOffer(session.applicationId, session.accessToken, offerPayload(offerValue));
+      trackOfferSubmitted(standNumber);
       navigate(`/stands/${standNumber}/pay`);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Could not save the offer.");

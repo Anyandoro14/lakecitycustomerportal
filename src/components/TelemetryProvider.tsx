@@ -11,9 +11,11 @@ import {
  * Renders children unchanged — no UI.
  */
 export function TelemetryProvider({ children }: { children: ReactNode }) {
-  useEffect(() => {
-    initTelemetry();
+  // Run before child effects. A view event in a page effect would otherwise
+  // fire first and be dropped, because child effects run before this one.
+  initTelemetry();
 
+  useEffect(() => {
     let mounted = true;
 
     const syncIdentity = async (userId: string | undefined | null) => {

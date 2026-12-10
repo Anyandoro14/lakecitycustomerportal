@@ -13,6 +13,7 @@ import { standSalesApi, type ApplicationView } from "@/lib/stand-sales/api";
 import { AGREEMENT_STATUS_LABEL } from "@/lib/stand-sales/agreement-labels";
 import { readStandSession } from "@/lib/stand-sales/session";
 import { wizardPreviewActive } from "@/lib/stand-sales/wizard-preview";
+import { trackStandPortalViewed, useTrackOnce } from "@/lib/telemetry";
 
 type Phase = "create" | "login" | "code" | "ready";
 
@@ -32,6 +33,7 @@ export default function StandPortalPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
+  useTrackOnce(standNumber ? `portal:${standNumber}` : "", () => trackStandPortalViewed(standNumber));
 
   useEffect(() => {
     if (preview) return;

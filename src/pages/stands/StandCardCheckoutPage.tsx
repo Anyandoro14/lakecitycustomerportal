@@ -3,9 +3,11 @@ import { Button } from "@/components/ui/button";
 import { WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { cardAmountLabel, cardCheckoutHandoff } from "@/lib/stand-sales/card-checkout";
 import { DUE_NOW_CENTS, SALE_PRICE_CITATION } from "../../../supabase/functions/_shared/stand-pricing.ts";
+import { trackCardCheckoutStarted, useTrackOnce } from "@/lib/telemetry";
 
 export default function StandCardCheckoutPage({ checkoutUrl = import.meta.env.VITE_STAND_CARD_CHECKOUT_URL }: { checkoutUrl?: string }) {
   const { standNumber = "" } = useParams();
+  useTrackOnce(standNumber ? `card:${standNumber}` : "", () => trackCardCheckoutStarted(standNumber));
   const handoff = cardCheckoutHandoff(checkoutUrl, { reference: standNumber, amountCents: DUE_NOW_CENTS });
 
   return (
