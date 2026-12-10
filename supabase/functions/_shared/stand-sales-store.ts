@@ -12,6 +12,7 @@ import {
   type KumvuraSheetRow,
 } from "./kumvura-inventory-sheets.ts";
 import { kumvuraCustomerFromWizardApplication } from "./kumvura-sheet-customer.ts";
+import { recordKumvuraLead } from "./kumvura-lead-tabs.ts";
 import { decorateStands, staffRowFromAttempt, type PaymentAttempt, type SalesApplication, type SalesStore } from "./stand-sales-service.ts";
 import type { ApplyPaymentInput, ApplyStatus } from "./iveri.ts";
 
@@ -348,6 +349,19 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
             "[stand-sales] Kumvura sheet update failed after payment",
             sheetError instanceof Error ? sheetError.message : "unknown",
           );
+        }
+        try {
+          const paid = await this.getApplication(input.applicationId);
+          if (paid) {
+            await recordKumvuraLead({
+              stage: "Paid",
+              app: paid,
+              payment: { method: "Card", reference: input.reference, amountCents: input.amountCents },
+              at: new Date(input.paidAt),
+            });
+          }
+        } catch (leadError) {
+          console.error("[stand-sales] Kumvura 'Paid' lead lookup failed", leadError instanceof Error ? leadError.message : "unknown");
         }
       }
       return outcome;

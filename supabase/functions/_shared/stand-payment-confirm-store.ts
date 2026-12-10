@@ -5,6 +5,7 @@
 import { newMerchantReference, newNonce } from "./iveri.ts";
 import { applyKumvuraPaidCustomerToSheets, markKumvuraStandSoldInSheets } from "./kumvura-inventory-sheets.ts";
 import { kumvuraCustomerFromWizardApplication } from "./kumvura-sheet-customer.ts";
+import { recordKumvuraLead } from "./kumvura-lead-tabs.ts";
 import { DUE_NOW_CENTS } from "./stand-pricing.ts";
 import { renderStandSalesEmail } from "./stand-sales-email.ts";
 import { SalesError, type SalesApplication, type SalesStore } from "./stand-sales-service.ts";
@@ -153,6 +154,16 @@ export function createConfirmStore(
           else await markKumvuraStandSoldInSheets(app.standNumber);
         } catch (sheetError) {
           console.error("[stand-payment] Kumvura sheet update failed after staff confirmation", sheetError instanceof Error ? sheetError.message : "unknown");
+        }
+        try {
+          const paid = await base.getApplication(app.id);
+          await recordKumvuraLead({
+            stage: "Paid",
+            app: paid ?? app,
+            payment: { method: input.method, reference: input.reference || reference, amountCents: input.amountCents },
+          });
+        } catch (leadError) {
+          console.error("[stand-payment] Kumvura 'Paid' lead lookup failed", leadError instanceof Error ? leadError.message : "unknown");
         }
       }
       return outcome;

@@ -47,6 +47,7 @@ function paidApp(agreement = blankAgreement()): SalesApplication {
     phone: "+263771234567",
     stage: "paid",
     offer: { accepted: true, residentialCountry: "United Kingdom", address: "14 Example Street" },
+    wizardDraft: null,
     paidAt: now,
     paymentReference: "LC3076-ABCDEFGH",
     paymentAmountCents: 225000,

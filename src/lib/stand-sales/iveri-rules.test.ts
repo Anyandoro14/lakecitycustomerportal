@@ -329,7 +329,7 @@ describe("start payment uses the re-check", () => {
       createPortalUser: async () => "user-1",
       setPortalUser: async () => undefined,
       isStaff: async () => false,
-    } as SalesStore;
+    } as unknown as SalesStore;
     const started = await startCardPayment({
       store,
       config: { ...config, simulations: true },

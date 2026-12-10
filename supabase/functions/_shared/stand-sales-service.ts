@@ -23,6 +23,7 @@ import { renderSaleAgreement } from "./sale-agreement.ts";
 import { buildStoredOffer, countryName, documentOwnedBy, idFileError, validateOfferRecord } from "./offer-validation.ts";
 import { writeKumvuraOfferToPrimarySheet } from "./kumvura-inventory-sheets.ts";
 import { kumvuraCustomerFromWizardApplication } from "./kumvura-sheet-customer.ts";
+import { recordKumvuraLead } from "./kumvura-lead-tabs.ts";
 import { agreementFromReservation } from "./sale-agreement-record.ts";
 import { offerMismatches, type OfferMatchInput } from "./offer-match.ts";
 import { matchesSoldPurchaser, PURCHASER_MISMATCH, type PurchaserIdentity } from "./sold-purchaser-gate.ts";
@@ -452,6 +453,7 @@ export async function submitOffer(store: SalesStore, input: { applicationId: str
       );
     }
   }
+  await recordKumvuraLead({ stage: "Form filled", app: { ...app, offer } });
   const email = renderStandSalesEmail({ template: "offer_completed", to: app.email, standNumber: app.standNumber, fullName: app.fullName, quote });
   await store.queueEmail(app.id, email.template, email.to, email.subject, email.html);
   return { ok: true };
@@ -662,6 +664,13 @@ async function applyAgreement(store: SalesStore, app: SalesApplication, result: 
       executionMethod: result.state.executionMethod,
     });
     await store.queueEmail(app.id, email.template, email.to, email.subject, email.html);
+  }
+  if (result.signedOn) {
+    await recordKumvuraLead({
+      stage: "Signed",
+      app,
+      payment: { reference: app.paymentReference, amountCents: app.paymentAmountCents },
+    });
   }
   return { ok: true as const, agreementStatus: result.state.status };
 }
