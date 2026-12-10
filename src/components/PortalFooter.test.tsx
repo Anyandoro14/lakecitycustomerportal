@@ -6,8 +6,13 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import PortalShell from "@/components/PortalShell";
 import PrivacyAnalytics from "@/pages/PrivacyAnalytics";
 import {
+  ANALYTICS_CONSENT_KEY,
+  ANALYTICS_CONSENT_VERSION,
   ANALYTICS_OPT_OUT_FLAG,
+  __resetTelemetryForTests,
+  initTelemetry,
   isAnalyticsOptedOut,
+  readAnalyticsConsent,
   writeAnalyticsOptOutFlag,
 } from "@/lib/telemetry";
 
@@ -63,11 +68,13 @@ beforeEach(() => {
   });
   memoryStore.clear();
   writeAnalyticsOptOutFlag(false);
+  __resetTelemetryForTests();
   vi.clearAllMocks();
 });
 
 afterEach(() => {
   cleanup();
+  __resetTelemetryForTests();
   memoryStore.clear();
 });
 
@@ -100,8 +107,13 @@ describe("Portal footer Privacy & analytics", () => {
     ).toBeInTheDocument();
   });
 
-  it("opts out when Turn off analytics is switched on", async () => {
+  it("accepts and rejects with equal buttons and no PostHog init before accept", async () => {
     const user = userEvent.setup();
+    initTelemetry({
+      posthogKey: "phc_test",
+      posthogHost: "https://eu.i.posthog.com",
+      telemetrySalt: "s",
+    });
     render(
       <MemoryRouter initialEntries={["/privacy-analytics"]}>
         <PortalShell>
@@ -113,24 +125,39 @@ describe("Portal footer Privacy & analytics", () => {
     );
 
     expect(isAnalyticsOptedOut()).toBe(false);
+    expect(posthog.init).not.toHaveBeenCalled();
     expect(screen.getByTestId("analytics-status")).toHaveTextContent(
-      /Analytics is on on this device/i,
+      /Analytics is off until you accept/i,
     );
-    const toggle = screen.getByRole("switch", { name: /turn off analytics/i });
-    expect(toggle).toHaveAttribute("aria-checked", "false");
-    await user.click(toggle);
+    expect(screen.getByText(/Lovable's built-in analytics/i)).toBeInTheDocument();
 
+    const accept = screen.getByTestId("analytics-settings-accept");
+    const reject = screen.getByTestId("analytics-settings-reject");
+    expect(accept.className).toBe(reject.className);
+
+    await user.click(accept);
+    expect(posthog.init).toHaveBeenCalledOnce();
+    expect(readAnalyticsConsent()).toBe("granted");
+    expect(screen.getByTestId("analytics-status")).toHaveTextContent(
+      /Analytics is on for this device/i,
+    );
+
+    await user.click(screen.getByTestId("analytics-settings-reject"));
     expect(isAnalyticsOptedOut()).toBe(true);
     expect(memoryStore.getItem(ANALYTICS_OPT_OUT_FLAG)).toBe("1");
+    expect(JSON.parse(memoryStore.getItem(ANALYTICS_CONSENT_KEY) ?? "")).toEqual({
+      choice: "denied",
+      version: ANALYTICS_CONSENT_VERSION,
+    });
     expect(posthog.opt_out_capturing).toHaveBeenCalled();
-    expect(toggle).toHaveAttribute("aria-checked", "true");
-    expect(toggle).toHaveAttribute("data-state", "checked");
+    expect(posthog.reset).toHaveBeenCalled();
     expect(screen.getByTestId("analytics-status")).toHaveTextContent(
-      /Analytics is off on this device/i,
+      /Analytics is off for this device/i,
     );
   });
 
-  it("shows the switch checked when the opt-out flag is already set", () => {
+  it("treats the legacy opt-out flag as denied and lets settings reopen the banner", async () => {
+    const user = userEvent.setup();
     writeAnalyticsOptOutFlag(true);
     render(
       <MemoryRouter initialEntries={["/privacy-analytics"]}>
@@ -142,11 +169,18 @@ describe("Portal footer Privacy & analytics", () => {
       </MemoryRouter>,
     );
 
-    const toggle = screen.getByRole("switch", { name: /turn off analytics/i });
-    expect(toggle).toHaveAttribute("aria-checked", "true");
-    expect(toggle).toHaveAttribute("data-state", "checked");
+    expect(readAnalyticsConsent()).toBe("denied");
+    expect(screen.queryByTestId("analytics-consent-banner")).not.toBeInTheDocument();
     expect(screen.getByTestId("analytics-status")).toHaveTextContent(
-      /Analytics is off on this device/i,
+      /Analytics is off for this device/i,
     );
+    expect(screen.getByTestId("analytics-settings-reject")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("analytics-settings-accept")).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(screen.getByTestId("cookie-analytics-settings"));
+    expect(screen.getByTestId("analytics-consent-banner")).toBeInTheDocument();
+    const bannerAccept = screen.getByTestId("analytics-consent-accept");
+    const bannerReject = screen.getByTestId("analytics-consent-reject");
+    expect(bannerAccept.className).toBe(bannerReject.className);
   });
 });

@@ -22,16 +22,19 @@ import {
   trackStatementViewed,
   trackZikimallRedirected,
 } from "./events";
+import { writeAnalyticsConsent } from "./consent";
 
 afterEach(() => {
   __resetTelemetryForTests();
   __setTelemetryTestTransport(null);
+  localStorage.clear();
 });
 
 describe("payment funnel events (no PayNow)", () => {
   it("emits zikimall_redirected and payment_instructions_viewed without PII", () => {
     const seen: Array<{ event: string; properties: Record<string, unknown> }> = [];
     __setTelemetryTestTransport((p) => seen.push(p));
+    writeAnalyticsConsent("granted");
     initTelemetry({ posthogKey: "", posthogHost: "", telemetrySalt: "" });
 
     trackPaymentFlowStarted("pay_page");
@@ -50,6 +53,17 @@ describe("payment funnel events (no PayNow)", () => {
     // No residual PayNow event names
     expect(seen.every((s) => !s.event.includes("paynow"))).toBe(true);
     expect(seen.every((s) => s.event !== "payment_method_selected")).toBe(true);
+  });
+
+  it("does not emit funnel events without consent", () => {
+    const seen: Array<{ event: string }> = [];
+    __setTelemetryTestTransport((p) => seen.push(p));
+    localStorage.clear();
+    initTelemetry({ posthogKey: "phc_test", posthogHost: "https://eu.i.posthog.com", telemetrySalt: "s" });
+    trackPaymentFlowStarted("pay_page");
+    trackZikimallRedirected();
+    trackStatementViewed();
+    expect(seen).toEqual([]);
   });
 });
 
@@ -85,6 +99,7 @@ describe("stand funnel helpers", () => {
   function capture() {
     const seen: Array<{ event: string; properties: Record<string, unknown> }> = [];
     __setTelemetryTestTransport((payload) => seen.push(payload));
+    writeAnalyticsConsent("granted");
     initTelemetry({ posthogKey: "", posthogHost: "", telemetrySalt: "" });
     return seen;
   }

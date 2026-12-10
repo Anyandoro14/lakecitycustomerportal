@@ -8,16 +8,19 @@ import {
 } from "./client";
 import { trackStandDetailViewed } from "./events";
 import { useTrackOnce } from "./use-track-once";
+import { writeAnalyticsConsent } from "./consent";
 
 afterEach(() => {
   __resetTelemetryForTests();
   __setTelemetryTestTransport(null);
+  localStorage.clear();
 });
 
 describe("useTrackOnce", () => {
   it("fires a view helper once under React Strict Mode", () => {
     const seen: Array<{ event: string; properties: Record<string, unknown> }> = [];
     __setTelemetryTestTransport((payload) => seen.push(payload));
+    writeAnalyticsConsent("granted");
     initTelemetry({ posthogKey: "", posthogHost: "", telemetrySalt: "" });
 
     function Probe() {

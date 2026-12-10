@@ -3,7 +3,9 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   identifyUser,
   initTelemetry,
+  readAnalyticsConsent,
   resetTelemetryIdentity,
+  subscribeAnalyticsConsent,
 } from "@/lib/telemetry";
 
 /**
@@ -37,9 +39,17 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
       void syncIdentity(session?.user?.id);
     });
 
+    const unsubscribeConsent = subscribeAnalyticsConsent(() => {
+      if (!mounted || readAnalyticsConsent() !== "granted") return;
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        void syncIdentity(session?.user?.id);
+      });
+    });
+
     return () => {
       mounted = false;
       subscription.unsubscribe();
+      unsubscribeConsent();
     };
   }, []);
 

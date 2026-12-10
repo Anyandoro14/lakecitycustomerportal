@@ -5,7 +5,7 @@ const PrivacyPolicy = () => (
     <div className="max-w-3xl mx-auto px-6 py-16">
       <Link to="/" className="text-sm text-primary hover:underline">← Back</Link>
       <h1 className="font-serif text-4xl mt-6 mb-2">Privacy Notice</h1>
-      <p className="text-sm text-muted-foreground mb-8">Last updated: 13 Jul 2026</p>
+      <p className="text-sm text-muted-foreground mb-8">Last updated: 9 Dec 2026</p>
 
       <section className="space-y-6 text-sm leading-relaxed">
         <p>This Privacy Notice explains how <strong>Warwickshire PVT Ltd</strong> ("Warwickshire", "we", "us") collects and uses personal data when you use StandLedger and related services (the "Service").</p>
@@ -18,7 +18,8 @@ const PrivacyPolicy = () => (
           <li>Account data: name, email, phone number, login credentials.</li>
           <li>Customer/property records you upload or generate in the Service.</li>
           <li>Support communications you send us.</li>
-          <li>Usage and telemetry: pages visited, actions taken, device identifiers, IP address, log data.</li>
+          <li>Optional product analytics, only if you accept: pages visited and actions in the portal, via PostHog hosted in the EU. PostHog does not store your IP address, does not set an analytics cookie, and session recording is off.</li>
+          <li>Technical logs from hosting and security. These can include an IP address. They are not controlled by the analytics choice.</li>
           <li>Cookies and similar technologies (see section 9).</li>
         </ul>
 
@@ -26,7 +27,8 @@ const PrivacyPolicy = () => (
         <ul className="list-disc pl-6 space-y-1">
           <li>Providing and operating the Service — performance of contract.</li>
           <li>Securing accounts, preventing fraud and abuse — legitimate interests / legal obligation.</li>
-          <li>Improving the Service and troubleshooting — legitimate interests.</li>
+          <li>Optional product analytics — consent. Analytics stays off until you accept. You can reject it or change that choice at any time.</li>
+          <li>Improving the Service and troubleshooting — legitimate interests, apart from optional product analytics.</li>
           <li>Customer support — performance of contract / legitimate interests.</li>
           <li>Marketing communications — consent, where required.</li>
         </ul>
@@ -52,8 +54,11 @@ const PrivacyPolicy = () => (
         <h2 className="font-serif text-2xl mt-8">8. Security</h2>
         <p>We apply appropriate technical and organisational measures — including encryption in transit, access controls, and audit logging — to protect personal data.</p>
 
-        <h2 className="font-serif text-2xl mt-8">9. Cookies</h2>
-        <p>We use strictly necessary cookies to keep you signed in and analytics cookies to understand usage. You can manage cookies in your browser settings.</p>
+        <h2 className="font-serif text-2xl mt-8">9. Cookies and analytics</h2>
+        <p>We use strictly necessary cookies to keep you signed in. The portal cannot keep a session without them.</p>
+        <p>Product analytics uses PostHog with memory storage only, so it does not set an analytics cookie. It does not start until you choose Accept analytics. Reject leaves it off. You can change this later from Cookie &amp; analytics settings in the page footer, or on the <Link to="/privacy-analytics" className="text-primary hover:underline">analytics settings</Link> page. PostHog is hosted in the EU. We do not store your IP address in PostHog, and session recording is off.</p>
+        <p>Lovable&apos;s built-in analytics is cookieless and first-party. It is set by the host. The analytics choice on this portal does not turn it on or off.</p>
+        <p>We do not use advertising cookies.</p>
 
         <h2 className="font-serif text-2xl mt-8">10. Contact</h2>
         <p>For privacy questions or to exercise your rights, contact us at <a className="text-primary hover:underline" href="mailto:support@standledger.io">support@standledger.io</a>.</p>

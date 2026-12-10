@@ -15,13 +15,13 @@ Set these in Vite / hosting (browser) and Supabase Edge Function secrets (server
 | `VITE_POSTHOG_KEY` | Frontend | PostHog project API key. Placeholder in `.env.example`: `phc_your_project_key_here` |
 | `VITE_POSTHOG_HOST` | Frontend | PostHog host — **defaults to `https://eu.i.posthog.com`** if unset |
 | `VITE_TELEMETRY_SALT` | Frontend | Static salt for SHA-256 user identify. Placeholder in `.env.example`: `replace_with_a_long_random_string` |
-
-`.env.example` keeps these lines commented, with those placeholders only. Do not commit a real key or salt. Do not add them to a committed `.env`, `.env.development`, or `.env.production` file. Production activation is a separate step and needs an explicit yes before the live build is given a key.
 | `POSTHOG_PROJECT_KEY` | Edge Functions | Same PostHog project key (server capture) |
 | `POSTHOG_HOST` | Edge Functions | Same host — **defaults to `https://eu.i.posthog.com`** if unset |
 | `TELEMETRY_SALT` | Edge Functions | Same salt as `VITE_TELEMETRY_SALT` (aligned distinct_ids) |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Edge Functions | Grafana Cloud OTLP base or `/v1/traces` URL |
 | `OTEL_EXPORTER_OTLP_HEADERS` | Edge Functions | e.g. `Authorization=Basic …` (comma-separated `k=v`) |
+
+`.env.example` keeps the browser lines commented, with placeholders only. Do not commit a real key or salt. When a key is set, the browser still does not start PostHog until the visitor accepts analytics.
 
 If `VITE_POSTHOG_KEY` is missing, the client is **fully inert**. If `POSTHOG_PROJECT_KEY` is missing, server capture is skipped. If OTEL endpoint is missing, edge spans are skipped.
 
@@ -29,8 +29,10 @@ If `VITE_POSTHOG_KEY` is missing, the client is **fully inert**. If `POSTHOG_PRO
 
 - **EU host by default:** `https://eu.i.posthog.com` on client and server when host env is empty.
 - Session recording: **`disable_session_recording: true`** and **`disable_external_dependency_loading: true`** (recorder.js never loads).
-- **Persistence: `memory`** — PostHog writes no cookies or localStorage. Opt-out preference uses a single local flag `lakecity_analytics_opt_out`, checked **before** init.
-- **Turn off analytics:** Global portal footer → **Privacy & analytics** (`/privacy-analytics`) toggle calls `opt_out_capturing` / `opt_in_capturing`. The footer (with this link) appears on every page, including login and OTP screens.
+- **Opt-in:** the browser does not call `posthog.init` until the visitor chooses Accept. `captureEvent` is the single capture gate and no-ops without consent, so autocapture, pageviews, heatmaps, exceptions, and explicit funnel events all stay off. Reject never inits. Changing granted to denied calls `opt_out_capturing` and `reset`.
+- **Persistence: `memory`** — PostHog writes no cookies or localStorage. The choice is `lakecity_analytics_consent` (`{"choice":"granted"|"denied","version":1}`). A legacy `lakecity_analytics_opt_out` value of `1` is read as denied.
+- **Change the choice:** the consent banner, the footer control **Cookie & analytics settings** (reopens the banner), or **Privacy & analytics** (`/privacy-analytics`). Accept and Reject use the same button style. Lovable's built-in cookieless first-party analytics is set by the host and is not controlled by this choice.
+- **Pageviews:** init uses `capture_pageview: "history_change"`. Accept also sends one `$pageview` for the current page.
 - `mask_all_text` and `mask_all_element_attributes`: true.
 - Input values are never captured; sensitive DOM uses `ph-no-capture`.
 - URLs: query strings and hash fragments stripped via `before_send` / sanitizers.

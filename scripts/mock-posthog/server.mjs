@@ -175,9 +175,20 @@ const server = http.createServer((req, res) => {
       res.end("");
       return;
     }
-    // Minimal decide / config responses PostHog-js tolerates
-    if ((req.url || "").includes("/decide")) {
-      res.end(JSON.stringify({ config: { enable_collect_everything: false }, featureFlags: {} }));
+    const url = req.url || "";
+    // Minimal responses PostHog-js tolerates so init can finish and flush events.
+    if (url.includes("/decide") || url.includes("/flags")) {
+      res.end(JSON.stringify({
+        flags: {},
+        featureFlags: {},
+        requestId: "mock",
+        errorsWhileComputingFlags: false,
+        config: { enable_collect_everything: false },
+      }));
+      return;
+    }
+    if (url.includes("/config")) {
+      res.end(JSON.stringify({ hasFeatureFlags: false }));
       return;
     }
     res.end(JSON.stringify({ status: 1 }));

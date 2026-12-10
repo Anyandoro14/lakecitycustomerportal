@@ -54,7 +54,11 @@ export function buildPostHogInitOptions(env: TelemetryEnv = readTelemetryEnv()) 
     api_host: resolvePostHogHost(env.posthogHost),
     person_profiles: "identified_only" as const,
     autocapture: true,
-    capture_pageview: true,
+    /**
+     * History changes only. The page that was open when the visitor accepted
+     * is captured explicitly so init does not send a second pageview.
+     */
+    capture_pageview: "history_change" as const,
     capture_pageleave: true,
     capture_exceptions: true,
     capture_heatmaps: true,
@@ -64,7 +68,7 @@ export function buildPostHogInitOptions(env: TelemetryEnv = readTelemetryEnv()) 
     mask_all_text: true,
     mask_all_element_attributes: true,
     disable_capture_url_hashes: true,
-    /** No cookies or localStorage from PostHog (opt-out flag is separate). */
+    /** No cookies or localStorage from PostHog (the consent choice is separate). */
     persistence: "memory" as const,
     /** Do not capture IP addresses. */
     ip: false,

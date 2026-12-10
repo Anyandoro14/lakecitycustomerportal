@@ -10,8 +10,11 @@ import {
   type TelemetryEnv,
 } from "./config";
 import {
-  isAnalyticsOptedOut,
-  writeAnalyticsOptOutFlag,
+  hasAnalyticsConsent,
+  readAnalyticsConsent,
+  settleAnalyticsConsentPrompt,
+  writeAnalyticsConsent,
+  __resetAnalyticsConsentUiForTests,
 } from "./consent";
 import { hashUserIdForTelemetry } from "./identify";
 import { sanitizeProperties, sanitizeUrl, scrubExceptionText } from "./sanitize";
@@ -35,6 +38,7 @@ export function __resetTelemetryForTests(): void {
   posthogStarted = false;
   envCache = readTelemetryEnv();
   testTransport = null;
+  __resetAnalyticsConsentUiForTests();
   try {
     posthog.reset?.(true);
   } catch {
@@ -48,7 +52,7 @@ export function __setTelemetryTestTransport(hook: TransportHook | null): void {
 }
 
 export function isTelemetryActive(): boolean {
-  return posthogStarted && isPostHogConfigured(envCache) && !isAnalyticsOptedOut();
+  return posthogStarted && isPostHogConfigured(envCache) && hasAnalyticsConsent();
 }
 
 export function getSessionRecordingDisabled(): boolean {
@@ -87,20 +91,25 @@ function scrubCaptureResult(event: CaptureResult | null): CaptureResult | null {
 }
 
 /**
- * Initialize PostHog once. No-op when key missing or user opted out
- * (checked before init — no network).
+ * Initialize PostHog once consent is granted.
+ * No-op (and no posthog.init) when the visitor has not accepted, has rejected,
+ * or the project key is missing.
  */
 export function initTelemetry(env: TelemetryEnv = readTelemetryEnv()): boolean {
   envCache = {
     ...env,
     posthogHost: resolvePostHogHost(env.posthogHost),
   };
-  if (initialized) return isTelemetryActive();
 
-  if (isAnalyticsOptedOut()) {
-    initialized = true;
+  const consent = readAnalyticsConsent();
+  if (consent !== "granted") {
+    // Remember an explicit denial so a later boot does not keep retrying.
+    // An undecided visitor stays uninitialized so Accept can still start PostHog.
+    if (consent === "denied") initialized = true;
     return false;
   }
+
+  if (initialized) return isTelemetryActive();
 
   if (!isPostHogConfigured(envCache)) {
     initialized = true;
@@ -132,38 +141,63 @@ export function initTelemetry(env: TelemetryEnv = readTelemetryEnv()): boolean {
   return true;
 }
 
-/**
- * Visible "Turn off analytics" control.
- * Persists a single local flag and calls PostHog opt_out / opt_in.
- */
-export function setAnalyticsEnabled(enabled: boolean): void {
-  if (!enabled) {
-    writeAnalyticsOptOutFlag(true);
-    try {
-      // Always opt out if the SDK is present (safe when not yet started).
-      posthog.opt_out_capturing?.();
-    } catch {
-      /* ignore */
-    }
-    return;
+function captureCurrentPageview(): void {
+  let current = "/";
+  try {
+    if (typeof location !== "undefined" && location.href) current = location.href;
+  } catch {
+    /* ignore */
   }
+  captureEvent("$pageview", { $current_url: current });
+}
 
-  writeAnalyticsOptOutFlag(false);
-
+/**
+ * Accept analytics: persist granted, init PostHog if needed, capture this page.
+ * Does not call posthog.init when the key is missing.
+ */
+export function grantAnalyticsConsent(): void {
+  writeAnalyticsConsent("granted");
   if (!posthogStarted) {
     initialized = false;
     initTelemetry(envCache);
   }
-
   try {
     if (posthogStarted) posthog.opt_in_capturing?.();
   } catch {
     /* ignore */
   }
+  captureCurrentPageview();
+  settleAnalyticsConsentPrompt();
+}
+
+/**
+ * Reject analytics. Never calls posthog.init.
+ * If PostHog was already started, opt out and reset the in-memory identity.
+ */
+export function denyAnalyticsConsent(): void {
+  const wasStarted = posthogStarted;
+  writeAnalyticsConsent("denied");
+  if (wasStarted) {
+    try {
+      posthog.opt_out_capturing?.();
+      posthog.reset?.();
+      // reset() clears memory persistence, which can drop the opt-out flag.
+      posthog.opt_out_capturing?.();
+    } catch {
+      /* ignore */
+    }
+  }
+  settleAnalyticsConsentPrompt();
+}
+
+/** @deprecated Use grantAnalyticsConsent / denyAnalyticsConsent. */
+export function setAnalyticsEnabled(enabled: boolean): void {
+  if (enabled) grantAnalyticsConsent();
+  else denyAnalyticsConsent();
 }
 
 export function getAnalyticsEnabled(): boolean {
-  return !isAnalyticsOptedOut();
+  return hasAnalyticsConsent();
 }
 
 /**
@@ -196,6 +230,8 @@ export function captureEvent(
   event: string,
   properties?: TelemetryCaptureProperties,
 ): void {
+  // Single gate: funnel events, exceptions, and pageviews all no-op without consent.
+  if (!hasAnalyticsConsent()) return;
   const cleaned = sanitizeProperties(properties ?? {});
   cleaned.$geoip_disable = true;
   cleaned.$ip = null;
