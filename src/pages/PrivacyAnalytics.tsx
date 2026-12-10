@@ -36,11 +36,8 @@ const PrivacyAnalytics = () => {
           <CardHeader>
             <CardTitle>Privacy &amp; analytics</CardTitle>
             <CardDescription>
-              Product analytics help us see which stand-purchase steps are used. They are sent
-              to PostHog, hosted in the European Union. We do not send your IP address, and we
-              do not record sessions. A stand-purchase event may include the stand number. It
-              does not include your name, identity document, payment amount, phone number, email
-              or address. You can turn analytics off on this device at any time.
+              Product analytics help us improve the portal. We do not collect payment amounts
+              or personal details. You can turn analytics off on this device at any time.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
