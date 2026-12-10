@@ -215,6 +215,19 @@ All colors MUST be HSL.
   .agreement-signature-date { font-weight: 700; margin-top: 32px; break-after: avoid; }
 }
 
+/* Keep the first screen above the fixed consent card. */
+.lc-consent-open {
+  --lc-banner-offset: 21rem;
+}
+@media (min-width: 1024px) {
+  .lc-consent-open {
+    --lc-banner-offset: 10rem;
+  }
+}
+.lc-consent-open .min-h-screen {
+  min-height: calc(100dvh - var(--lc-banner-offset));
+}
+
 /* ---------- Stand-sales wizard: dark luxury theme (scoped to .lc-wizard) ---------- */
 @layer components {
   .lc-wizard {

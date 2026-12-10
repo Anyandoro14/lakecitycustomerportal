@@ -24,15 +24,18 @@ import {
   isTelemetryActive,
 } from "./client";
 import { SESSION_RECORDING_DISABLED, buildPostHogInitOptions } from "./config";
+import { writeAnalyticsConsent } from "./consent";
 
 afterEach(() => {
   __resetTelemetryForTests();
   __setTelemetryTestTransport(null);
+  localStorage.clear();
   vi.clearAllMocks();
 });
 
 describe("telemetry inert without keys", () => {
   it("does not call posthog.init or capture when env is missing", () => {
+    writeAnalyticsConsent("granted");
     const ok = initTelemetry({
       posthogKey: "",
       posthogHost: "",
@@ -60,6 +63,7 @@ describe("telemetry inert without keys", () => {
 
 describe("identify hashing", () => {
   it("identifies with hashed id never raw", async () => {
+    writeAnalyticsConsent("granted");
     initTelemetry({
       posthogKey: "phc_test",
       posthogHost: "https://us.i.posthog.com",
@@ -91,6 +95,7 @@ describe("session recorder disabled", () => {
     expect(opts.persistence).toBe("memory");
     expect(opts.ip).toBe(false);
 
+    writeAnalyticsConsent("granted");
     initTelemetry({
       posthogKey: "phc_test",
       posthogHost: "https://us.i.posthog.com",
@@ -105,6 +110,7 @@ describe("test transport", () => {
   it("sanitizes properties before mock transport", () => {
     const seen: Array<{ event: string; properties: Record<string, unknown> }> = [];
     __setTelemetryTestTransport((p) => seen.push(p));
+    writeAnalyticsConsent("granted");
     initTelemetry({ posthogKey: "", posthogHost: "", telemetrySalt: "" });
     captureEvent("zikimall_redirected", {
       email: "x@y.com",

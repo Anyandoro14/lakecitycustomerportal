@@ -8,6 +8,8 @@ export {
   assertSessionRecordingDisabled,
   setAnalyticsEnabled,
   getAnalyticsEnabled,
+  grantAnalyticsConsent,
+  denyAnalyticsConsent,
   __resetTelemetryForTests,
   __setTelemetryTestTransport,
 } from "./client";
@@ -29,9 +31,19 @@ export {
 } from "./config";
 export {
   ANALYTICS_OPT_OUT_FLAG,
+  ANALYTICS_CONSENT_KEY,
+  ANALYTICS_CONSENT_VERSION,
   isAnalyticsOptedOut,
+  hasAnalyticsConsent,
+  readAnalyticsConsent,
+  writeAnalyticsConsent,
   writeAnalyticsOptOutFlag,
+  subscribeAnalyticsConsent,
+  requestAnalyticsConsentPrompt,
+  isAnalyticsConsentPromptOpen,
+  settleAnalyticsConsentPrompt,
 } from "./consent";
+export type { AnalyticsConsentChoice } from "./consent";
 export {
   scrubOtelSpanAttributes,
   OTEL_FORBIDDEN_ATTR_KEYS,

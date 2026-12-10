@@ -26,6 +26,7 @@ import {
 import {
   ANALYTICS_OPT_OUT_FLAG,
   isAnalyticsOptedOut,
+  writeAnalyticsConsent,
   writeAnalyticsOptOutFlag,
 } from "./consent";
 import {
@@ -79,6 +80,7 @@ describe("(a) default PostHog host is EU", () => {
   });
 
   it("uses EU host in init options when host omitted", () => {
+    writeAnalyticsConsent("granted");
     const opts = buildPostHogInitOptions({
       posthogKey: "phc_test",
       posthogHost: "",
@@ -129,13 +131,14 @@ describe("(b) memory persistence and opt-out flag", () => {
     setAnalyticsEnabled(false);
     expect(isAnalyticsOptedOut()).toBe(true);
     expect(posthog.opt_out_capturing).toHaveBeenCalled();
+    expect(posthog.reset).toHaveBeenCalled();
   });
 });
 
 describe("(c) IP and GeoIP disabled", () => {
   it("sets ip:false on client init and $geoip_disable / $ip on captures", () => {
     memoryStore.clear();
-    writeAnalyticsOptOutFlag(false);
+    writeAnalyticsConsent("granted");
     const opts = buildPostHogInitOptions({
       posthogKey: "k",
       posthogHost: DEFAULT_POSTHOG_HOST,

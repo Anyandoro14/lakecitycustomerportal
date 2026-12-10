@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { requestAnalyticsConsentPrompt } from "@/lib/telemetry";
 
 /**
  * Global portal footer — must render on every page, including login / OTP.
@@ -14,6 +15,14 @@ export function PortalFooter() {
         <Link to="/privacy-analytics" className="hover:text-primary hover:underline">
           Privacy &amp; analytics
         </Link>
+        <button
+          type="button"
+          data-testid="cookie-analytics-settings"
+          className="hover:text-primary hover:underline"
+          onClick={() => requestAnalyticsConsentPrompt()}
+        >
+          Cookie &amp; analytics settings
+        </button>
         <Link to="/privacy" className="hover:text-primary hover:underline">
           Privacy notice
         </Link>

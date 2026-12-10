@@ -1,72 +1,51 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { AnalyticsChoiceButtons } from "@/components/AnalyticsConsentBanner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { isAnalyticsOptedOut, setAnalyticsEnabled } from "@/lib/telemetry";
+import { useAnalyticsConsentSnapshot } from "@/components/useAnalyticsConsent";
 
 /**
- * Privacy & analytics controls — linked from the global portal footer.
- * Available before and after login.
- *
- * Switch checked = opted out. Initial state is read synchronously from the
- * stored flag so first paint / reload match localStorage (no unchecked flash).
+ * Cookie and analytics settings. Linked from the footer and the consent banner.
+ * Available before and after sign-in. The choice is opt-in.
  */
 const PrivacyAnalytics = () => {
-  const [optedOut, setOptedOut] = useState(() => isAnalyticsOptedOut());
-
-  useEffect(() => {
-    // Re-sync if storage changed in another tab or before hydration settled.
-    setOptedOut(isAnalyticsOptedOut());
-  }, []);
-
-  const handleToggleOff = (turnOff: boolean) => {
-    setOptedOut(turnOff);
-    setAnalyticsEnabled(!turnOff);
-  };
+  const { choice } = useAnalyticsConsentSnapshot();
+  const status =
+    choice === "granted"
+      ? "Analytics is on for this device."
+      : choice === "denied"
+        ? "Analytics is off for this device."
+        : "Analytics is off until you accept.";
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <main className="mx-auto max-w-md px-4 py-10 space-y-4">
+      <main className="mx-auto max-w-lg px-4 py-10 space-y-4">
         <Link to="/" className="text-sm text-primary hover:underline">
           ← Back
         </Link>
 
-        <Card>
+        <Card id="analytics-choice">
           <CardHeader>
-            <CardTitle>Privacy &amp; analytics</CardTitle>
+            <CardTitle>Cookie &amp; analytics settings</CardTitle>
             <CardDescription>
-              Product analytics help us improve the portal. We do not collect payment amounts
-              or personal details. You can turn analytics off on this device at any time.
+              Product analytics is off until you accept. We use PostHog, hosted in the EU, to see
+              how the portal is used and improve it. PostHog does not store your IP address, does
+              not set an analytics cookie, and does not record sessions. There are no advertising
+              cookies. You can change this choice at any time.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex items-center justify-between gap-4">
-              <div className="space-y-1">
-                <Label htmlFor="analytics-toggle" className="text-base">
-                  Turn off analytics
-                </Label>
-                <p className="text-xs text-muted-foreground">
-                  When on, this device will not send analytics events.
-                </p>
-              </div>
-              <Switch
-                id="analytics-toggle"
-                checked={optedOut}
-                onCheckedChange={handleToggleOff}
-                aria-label="Turn off analytics"
-                data-testid="analytics-opt-out-switch"
-              />
-            </div>
+          <CardContent className="space-y-4">
             <p
               className="text-sm font-medium text-foreground"
               data-testid="analytics-status"
               role="status"
               aria-live="polite"
             >
-              {optedOut
-                ? "Analytics is off on this device"
-                : "Analytics is on on this device"}
+              {status}
+            </p>
+            <AnalyticsChoiceButtons idPrefix="analytics-settings" />
+            <p className="text-sm text-muted-foreground">
+              Lovable&apos;s built-in analytics is cookieless and first-party. It is set by the
+              host and is not turned on or off by this choice.
             </p>
           </CardContent>
         </Card>
