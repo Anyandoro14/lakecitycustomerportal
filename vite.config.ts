@@ -21,6 +21,11 @@ export default defineConfig(({ mode }) => {
     env.SUPABASE_ANON_KEY?.trim() ||
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd1bWt4amVhaG9qcmNhcW5vc3l6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM0MzY3MTQsImV4cCI6MjA3OTAxMjcxNH0.spro1gfxCP6JKUETHrXzjGUMC7D7ge0CQ0HXP7VLrOs";
 
+  const posthogKey =
+    env.VITE_POSTHOG_KEY?.trim() ||
+    process.env.VITE_POSTHOG_KEY?.trim() ||
+    "phc_m8FYuJ4gCyt24pFqApkKiEv9bQYMqxkqvhVLs7KhVjs6";
+
   const defaultTenantSlug = env.VITE_DEFAULT_TENANT_SLUG?.trim() || "lakecity";
 
   return {
@@ -34,6 +39,7 @@ export default defineConfig(({ mode }) => {
       "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(supabaseUrl),
       "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(supabasePublishableKey),
       "import.meta.env.VITE_DEFAULT_TENANT_SLUG": JSON.stringify(defaultTenantSlug),
+      "import.meta.env.VITE_POSTHOG_KEY": JSON.stringify(posthogKey),
     },
     plugins: [
       react(),
