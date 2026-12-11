@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { PaymentPanel } from "@/components/stand-sales/PaymentPanel";
 import { PreviewBanner } from "@/components/stand-sales/PreviewBanner";
@@ -41,6 +42,32 @@ export default function StandPayPage() {
   const [simulationAllowed, setSimulationAllowed] = useState(false);
   const [reference, setReference] = useState<string | null>(null);
   const [loading, setLoading] = useState(!preview);
+
+  // iVeri TEST run only. The server answers enabled for the one allowlisted test application;
+  // an error or anything other than enabled === true leaves the card option as "Coming soon".
+  const cardTestAllowed = !preview && Boolean(session) && session?.standNumber === standNumber;
+  const cardTestStatus = useQuery({
+    queryKey: ["iveri-card-test-status", session?.applicationId, standNumber],
+    enabled: cardTestAllowed,
+    retry: false,
+    queryFn: () => standSalesApi.cardTestStatus(session!.applicationId, session!.accessToken),
+  });
+  const cardTestEnabled = cardTestAllowed && !cardTestStatus.isError && cardTestStatus.data?.enabled === true;
+  const [cardTestBusy, setCardTestBusy] = useState(false);
+
+  async function startCardTest() {
+    if (!session || !cardTestEnabled) return;
+    setCardTestBusy(true);
+    setError(null);
+    setResult(null);
+    try {
+      const started = await standSalesApi.cardTestStart(session.applicationId, session.accessToken, window.location.origin);
+      postToGateway(started.action, started.fields);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The card test could not be started.");
+      setCardTestBusy(false);
+    }
+  }
 
   function selectMethod(method: PayMethod) {
     trackPayMethodSelected(standNumber, method);
@@ -166,6 +193,7 @@ export default function StandPayPage() {
           onClear={() => { setResult(null); setError(null); }}
           onSimulate={(status) => void simulate(status)}
           onSelectMethod={selectMethod}
+          cardTest={{ enabled: cardTestEnabled, busy: cardTestBusy, onStart: () => void startCardTest() }}
         />
         </div>
       )}

@@ -147,6 +147,28 @@ async function invoke<T>(name: string, body: Record<string, unknown>, timeout?: 
   return data as T;
 }
 
+export interface CardTestRunView {
+  reference: string;
+  standNumber: string;
+  verdict: string | null;
+  returnKind: string | null;
+  postedStatus: string | null;
+  postedDescription: string | null;
+  postedAuthCode: string | null;
+  postedMerchantReference: string | null;
+  postedTransactionIndex: string | null;
+  postedBankReference: string | null;
+  postedMaskedPan: string | null;
+  returnedAt: string | null;
+  aiStatus: string | null;
+  aiDescription: string | null;
+  aiAuthCode: string | null;
+  aiMerchantReference: string | null;
+  aiTransactionIndex: string | null;
+  aiBankReference: string | null;
+  aiCheckedAt: string | null;
+}
+
 export const standSalesApi = {
   resumeSold: (input: { standNumber: string; firstName: string; surname: string; idNumber: string; phone: string; email: string; address: string; match?: OfferMatchInput }) =>
     invoke<{ kind: "agreement"; purchaser: AgreementPurchaser; mismatches?: string[] } | { kind: "new-buyer" }>("stand-sales", { action: "resume-sold", ...input }),
@@ -199,6 +221,13 @@ export const standSalesApi = {
     invoke<PaymentView & { stage?: string; checked?: number }>("iveri-init", { action: "check", applicationId, accessToken }),
   simulatePayment: (applicationId: string, accessToken: string, reference: string, cardStatus: number | null, extra?: Record<string, unknown>) =>
     invoke<PaymentView>("iveri-init", { action: "simulate", applicationId, accessToken, reference, cardStatus, ...extra }),
+  /** iVeri TEST run (USD 1.00, no real money). The server decides who may use it. */
+  cardTestStatus: (applicationId: string, accessToken: string) =>
+    invoke<{ enabled: boolean; amountCents?: number; currency?: string; environment?: string }>("iveri-init", { action: "test-status", applicationId, accessToken }),
+  cardTestStart: (applicationId: string, accessToken: string, returnOrigin: string) =>
+    invoke<{ reference: string; action: string; fields: Record<string, string>; amountCents: number; environment: string }>("iveri-init", { action: "test-start", applicationId, accessToken, returnOrigin }),
+  cardTestResult: (applicationId: string, accessToken: string, reference: string) =>
+    invoke<{ run: CardTestRunView }>("iveri-init", { action: "test-result", applicationId, accessToken, reference }),
   staffQueue: () => invoke<{ rows: Array<Record<string, unknown>> }>("stand-sales", { action: "staff-queue" }),
   staffDismiss: (reference: string) => invoke<{ ok: boolean }>("stand-sales", { action: "staff-dismiss", reference }),
   staffAgreements: () => invoke<{ rows: AgreementStaffRow[] }>("stand-sales", { action: "staff-agreements-queue" }),

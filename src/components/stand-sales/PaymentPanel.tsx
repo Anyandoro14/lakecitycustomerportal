@@ -45,6 +45,8 @@ export function PaymentPanel(props: {
   pendingConfirmation?: boolean;
   /** Records the chosen method. Card stays disabled and does not start a payment. */
   onSelectMethod?: (method: PayMethod) => void;
+  /** iVeri TEST run, USD 1.00. Shown only when the server said enabled === true for this application. */
+  cardTest?: { enabled: boolean; busy: boolean; onStart: () => void };
 }) {
   const held = paymentIsHeld(props.result) || props.result?.result === "second_charge";
   const notApproved = props.result && props.result.result !== "approved";
@@ -90,6 +92,23 @@ export function PaymentPanel(props: {
           </Alert>
         )}
         <div role="radiogroup" aria-label="Payment method" className="space-y-3">
+          {props.cardTest?.enabled === true ? (
+            <button
+              type="button"
+              disabled={props.cardTest.busy}
+              data-testid="pay-by-card-test"
+              onClick={props.cardTest.onStart}
+              className="flex w-full items-center gap-4 rounded-xl border border-[var(--lc-gold)] bg-[rgba(7,38,28,0.35)] p-4 text-left disabled:cursor-wait disabled:opacity-70"
+            >
+              {props.cardTest.busy
+                ? <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[var(--lc-gold-top)]" aria-hidden="true" />
+                : <span className="h-5 w-5 shrink-0 rounded-full border-2 border-[var(--lc-gold-top)]" aria-hidden="true" />}
+              <span className="flex-1">
+                <span className="block font-semibold text-[var(--lc-cream)]">Pay by card — iVeri TEST, USD 1.00 (no real money)</span>
+                <span className="block text-sm text-[var(--lc-muted)]">Opens the CBZ iVeri TEST page. This does not pay for the stand.</span>
+              </span>
+            </button>
+          ) : (
           <button
             type="button"
             role="radio"
@@ -107,6 +126,7 @@ export function PaymentPanel(props: {
             </span>
             <span className="rounded-full border border-[var(--lc-input)] px-3 py-1 text-xs text-[var(--lc-soft)]">Coming soon</span>
           </button>
+          )}
           <div
             role="radio"
             aria-checked="true"

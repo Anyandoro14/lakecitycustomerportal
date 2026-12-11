@@ -114,9 +114,13 @@ export async function buildLiteForm(input: {
   nonce: string;
   description: string;
   returnUrl: string;
+  /** iVeri TEST run only (iveri-init test-start): the one other amount allowed, exactly 100 cents. */
+  testAmountCents?: 100;
   now?: Date;
 }): Promise<LiteForm> {
-  if (input.amountCents !== DUE_NOW_CENTS) throw new Error("Invalid payment amount.");
+  if (input.testAmountCents !== undefined) {
+    if (input.testAmountCents !== 100 || input.amountCents !== 100) throw new Error("Invalid payment amount.");
+  } else if (input.amountCents !== DUE_NOW_CENTS) throw new Error("Invalid payment amount.");
   const amount = String(input.amountCents);
   const appId = bracedApplicationId(input.config.applicationId);
   const email = input.email.trim().slice(0, 40);

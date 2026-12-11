@@ -148,3 +148,7 @@ verify_jwt = false
 [functions.iveri-sweep]
 verify_jwt = false
 
+# iVeri TEST posts the tester's browser here; only existing test-run rows are updated.
+[functions.iveri-portal-test-return]
+verify_jwt = false
+
