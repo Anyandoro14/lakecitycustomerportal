@@ -709,6 +709,118 @@ export type Database = {
         }
         Relationships: []
       }
+      iveri_portal_test_runs: {
+        Row: {
+          ai_amount_cents: number | null
+          ai_auth_code: string | null
+          ai_bank_reference: string | null
+          ai_checked_at: string | null
+          ai_currency: string | null
+          ai_description: string | null
+          ai_fields: Json | null
+          ai_merchant_reference: string | null
+          ai_status: string | null
+          ai_transaction_date: string | null
+          ai_transaction_index: string | null
+          amount_cents: number
+          application_id: string
+          created_at: string
+          currency: string
+          environment: string
+          is_test: boolean
+          nonce: string
+          nonce_matched: boolean | null
+          posted_auth_code: string | null
+          posted_bank_reference: string | null
+          posted_description: string | null
+          posted_masked_pan: string | null
+          posted_merchant_reference: string | null
+          posted_status: string | null
+          posted_trace: string | null
+          posted_transaction_date: string | null
+          posted_transaction_index: string | null
+          reference: string
+          return_kind: string | null
+          return_origin: string | null
+          returned_at: string | null
+          stand_number: string
+          verdict: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          ai_amount_cents?: number | null
+          ai_auth_code?: string | null
+          ai_bank_reference?: string | null
+          ai_checked_at?: string | null
+          ai_currency?: string | null
+          ai_description?: string | null
+          ai_fields?: Json | null
+          ai_merchant_reference?: string | null
+          ai_status?: string | null
+          ai_transaction_date?: string | null
+          ai_transaction_index?: string | null
+          amount_cents: number
+          application_id: string
+          created_at?: string
+          currency?: string
+          environment?: string
+          is_test?: boolean
+          nonce: string
+          nonce_matched?: boolean | null
+          posted_auth_code?: string | null
+          posted_bank_reference?: string | null
+          posted_description?: string | null
+          posted_masked_pan?: string | null
+          posted_merchant_reference?: string | null
+          posted_status?: string | null
+          posted_trace?: string | null
+          posted_transaction_date?: string | null
+          posted_transaction_index?: string | null
+          reference: string
+          return_kind?: string | null
+          return_origin?: string | null
+          returned_at?: string | null
+          stand_number: string
+          verdict?: string | null
+        }
+        Update: {
+          ai_amount_cents?: number | null
+          ai_auth_code?: string | null
+          ai_bank_reference?: string | null
+          ai_checked_at?: string | null
+          ai_currency?: string | null
+          ai_description?: string | null
+          ai_fields?: Json | null
+          ai_merchant_reference?: string | null
+          ai_status?: string | null
+          ai_transaction_date?: string | null
+          ai_transaction_index?: string | null
+          amount_cents?: number
+          application_id?: string
+          created_at?: string
+          currency?: string
+          environment?: string
+          is_test?: boolean
+          nonce?: string
+          nonce_matched?: boolean | null
+          posted_auth_code?: string | null
+          posted_bank_reference?: string | null
+          posted_description?: string | null
+          posted_masked_pan?: string | null
+          posted_merchant_reference?: string | null
+          posted_status?: string | null
+          posted_trace?: string | null
+          posted_transaction_date?: string | null
+          posted_transaction_index?: string | null
+          reference?: string
+          return_kind?: string | null
+          return_origin?: string | null
+          returned_at?: string | null
+          stand_number?: string
+          verdict?: string | null
+        }
+        Relationships: []
+      }
       knowledge_base: {
         Row: {
           category: string
