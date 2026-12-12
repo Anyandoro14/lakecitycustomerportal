@@ -79,7 +79,7 @@ describe("opt-in consent gate", () => {
     expect(initOpts.autocapture).toBe(true);
     expect(initOpts.capture_pageview).toBe("history_change");
     expect(initOpts.capture_pageleave).toBe(true);
-    expect(initOpts.capture_exceptions).toBe(true);
+    expect(initOpts.capture_exceptions).toBe(false);
     expect(initOpts.capture_heatmaps).toBe(true);
     expect(initOpts.ip).toBe(false);
     expect(initOpts.persistence).toBe("memory");

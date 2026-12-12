@@ -11,7 +11,7 @@ import { clearProofSent, readProofSent } from "@/lib/stand-sales/payment-options
 import { readStandSession } from "@/lib/stand-sales/session";
 import { clearWizardDraft } from "@/lib/stand-sales/wizard-draft";
 import { wizardPreviewActive } from "@/lib/stand-sales/wizard-preview";
-import { trackPayMethodSelected, type PayMethod } from "@/lib/telemetry";
+import { trackPayMethodSelected, trackPayStepViewed, useTrackOnce, type PayMethod } from "@/lib/telemetry";
 import { DUE_NOW_CENTS } from "../../../supabase/functions/_shared/stand-pricing.ts";
 
 function postToGateway(action: string, fields: Record<string, string>) {
@@ -68,6 +68,8 @@ export default function StandPayPage() {
       setCardTestBusy(false);
     }
   }
+
+  useTrackOnce(standNumber ? `pay:${standNumber}` : "", () => trackPayStepViewed(standNumber));
 
   function selectMethod(method: PayMethod) {
     trackPayMethodSelected(standNumber, method);

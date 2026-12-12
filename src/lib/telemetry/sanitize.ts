@@ -149,8 +149,47 @@ export function sanitizeProperties(
   return out;
 }
 
-/** Scrub exception messages and stack traces for PostHog exception autocapture. */
+const URL_IN_TEXT_RE = /\b[a-z][a-z0-9+.-]*:\/\/[^\s)'"<>]+/gi;
+/** Phone-like runs: optional +, then digits separated by spaces, dots, dashes or brackets. */
+const PHONE_LIKE_RE = /\+?\d[\d\s().-]{6,}\d/g;
+const DOC_FILE_RE = /[^\s/\\'"()<>]+\.(?:jpe?g|png|gif|webp|heic|heif|tiff?|bmp|pdf|docx?)\b/gi;
+
+const MAX_EXCEPTION_MESSAGE = 200;
+const MAX_EXCEPTION_STACK_LINES = 8;
+const MAX_EXCEPTION_STACK_CHARS = 1500;
+
+function scrubUrlInText(match: string): string {
+  // Document storage links can carry ID document paths: never forward them.
+  if (/\/storage\//i.test(match) || /stand-offer-documents/i.test(match)) return "[storage_url]";
+  return sanitizeUrl(match);
+}
+
+/**
+ * Scrub exception messages and stack traces: emails, URLs (query and hash removed,
+ * storage links dropped), phone-like numbers, long digit runs and document file names.
+ */
 export function scrubExceptionText(text: string | undefined | null): string {
   if (!text) return "";
-  return scrubText(text);
+  return scrubText(
+    text
+      .replace(URL_IN_TEXT_RE, scrubUrlInText)
+      .replace(EMAIL_RE, "[email]")
+      .replace(DOC_FILE_RE, "[file]")
+      .replace(PHONE_LIKE_RE, "[digits]"),
+  );
+}
+
+/** One-line exception message: scrubbed, whitespace collapsed, at most 200 characters. */
+export function sanitizeExceptionText(text: string | undefined | null): string {
+  const clean = scrubExceptionText(text).replace(/\s+/g, " ").trim();
+  return clean.length > MAX_EXCEPTION_MESSAGE ? `${clean.slice(0, MAX_EXCEPTION_MESSAGE)}…` : clean;
+}
+
+/** Stack trace: first 8 lines, each scrubbed, at most 1500 characters. */
+export function sanitizeExceptionStack(stack: string | undefined | null): string {
+  if (!stack) return "";
+  return scrubExceptionText(stack.split("\n").slice(0, MAX_EXCEPTION_STACK_LINES).join("\n")).slice(
+    0,
+    MAX_EXCEPTION_STACK_CHARS,
+  );
 }

@@ -19,6 +19,9 @@ export type PaymentInstructionsSection =
 /** Wizard stepper codes. StandsPage is the first step. */
 export type StandWizardStep = "stand" | "reserve" | "pay" | "welcome" | "agreement";
 
+/** Which half of the stand wizard a draft was saved from. */
+export type DraftStep = "contact" | "offer";
+
 export type PayMethod = "card" | "ecocash" | "bank" | "zikimall";
 
 /** Short outcome codes only. Never an error message, file name, or document. */
@@ -169,6 +172,37 @@ export function trackPayResultViewed(
     { stand_number: standNumber, status: coercePayResultStatus(status) },
     extras,
   );
+}
+
+/** A stand was picked on the map. */
+export function trackStandSelected(standNumber: string, extras?: ExtraProps): void {
+  emit("stand_selected", { stand_number: standNumber }, extras);
+}
+
+/** Contact step (name, email, phone) shown. */
+export function trackContactStepViewed(standNumber: string, extras?: ExtraProps): void {
+  emit("contact_step_viewed", { stand_number: standNumber }, extras);
+}
+
+/** Contact step saved and the application started. No contact details. */
+export function trackContactStepCompleted(standNumber: string, extras?: ExtraProps): void {
+  emit("contact_step_completed", { stand_number: standNumber }, extras);
+}
+
+/** Offer step (people, address, ID photos, signature) shown. */
+export function trackOfferStepViewed(standNumber: string, extras?: ExtraProps): void {
+  emit("offer_step_viewed", { stand_number: standNumber }, extras);
+}
+
+/** The wizard saved a draft. Step code only, never the draft. */
+export function trackDraftSaved(standNumber: string, step: DraftStep, extras?: ExtraProps): void {
+  const code: DraftStep = step === "offer" ? "offer" : "contact";
+  emit("draft_saved", { stand_number: standNumber, step: code }, extras);
+}
+
+/** Payment step opened for a stand: the start of payment. No amounts. */
+export function trackPayStepViewed(standNumber: string, extras?: ExtraProps): void {
+  emit("pay_step_viewed", { stand_number: standNumber }, extras);
 }
 
 export function trackStandPortalViewed(standNumber: string, extras?: ExtraProps): void {

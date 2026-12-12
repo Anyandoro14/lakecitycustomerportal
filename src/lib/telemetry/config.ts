@@ -60,7 +60,12 @@ export function buildPostHogInitOptions(env: TelemetryEnv = readTelemetryEnv()) 
      */
     capture_pageview: "history_change" as const,
     capture_pageleave: true,
-    capture_exceptions: true,
+    /**
+     * Off on purpose. PostHog's built-in handler also needs a project-side switch
+     * (which is why $exception never arrived) and does not use our sanitizers.
+     * exceptions.ts captures window error and unhandledrejection through captureEvent.
+     */
+    capture_exceptions: false,
     capture_heatmaps: true,
     disable_session_recording: true,
     /** Prevents loading recorder.js (and other remote extension scripts). */

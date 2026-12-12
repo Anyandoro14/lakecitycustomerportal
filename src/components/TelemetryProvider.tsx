@@ -3,6 +3,9 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   identifyUser,
   initTelemetry,
+  installExceptionCapture,
+  markTestTrafficFromEmail,
+  resetTestTraffic,
   readAnalyticsConsent,
   resetTelemetryIdentity,
   subscribeAnalyticsConsent,
@@ -20,6 +23,13 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let mounted = true;
 
+    const uninstallExceptions = installExceptionCapture();
+
+    // Only a boolean leaves this function: the email is checked locally and dropped.
+    const syncTestFlag = (email: string | undefined | null) => {
+      if (email) markTestTrafficFromEmail(email);
+    };
+
     const syncIdentity = async (userId: string | undefined | null) => {
       if (!mounted) return;
       if (userId) {
@@ -30,24 +40,29 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
     };
 
     supabase.auth.getSession().then(({ data: { session } }) => {
+      syncTestFlag(session?.user?.email);
       void syncIdentity(session?.user?.id);
     });
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT") resetTestTraffic();
+      syncTestFlag(session?.user?.email);
       void syncIdentity(session?.user?.id);
     });
 
     const unsubscribeConsent = subscribeAnalyticsConsent(() => {
       if (!mounted || readAnalyticsConsent() !== "granted") return;
       supabase.auth.getSession().then(({ data: { session } }) => {
+        syncTestFlag(session?.user?.email);
         void syncIdentity(session?.user?.id);
       });
     });
 
     return () => {
       mounted = false;
+      uninstallExceptions();
       subscription.unsubscribe();
       unsubscribeConsent();
     };

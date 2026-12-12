@@ -25,6 +25,7 @@ import {
   type InventoryStand,
   type MapStand,
 } from "@/lib/stand-sales/kumvura-map";
+import { trackStandSelected } from "@/lib/telemetry";
 import { PRICING, VAT_NOTE } from "../../../supabase/functions/_shared/stand-pricing.ts";
 
 const MAP_PAINT = {
@@ -76,6 +77,11 @@ export function KumvuraSiteMap({
   onRetry?: () => void;
 }) {
   const [picked, setPicked] = useState<MapStand | null>(null);
+  const pickStand = (stand: MapStand) => {
+    setPicked(stand);
+    // stand_number is the only property. The church plot is not a stand for sale.
+    if (stand.status !== "church") trackStandSelected(String(stand.stand));
+  };
   const [hovered, setHovered] = useState<number | null>(null);
   const [zoom, setZoom] = useState(1);
   const [renderedWidth, setRenderedWidth] = useState(880);
@@ -318,11 +324,11 @@ export function KumvuraSiteMap({
                     onMouseEnter={() => setHovered(stand.stand)}
                     onMouseLeave={() => setHovered((h) => (h === stand.stand ? null : h))}
                     onFocus={() => setHovered(stand.stand)}
-                    onClick={() => setPicked(stand)}
+                    onClick={() => pickStand(stand)}
                     onKeyDown={(event) => {
                       if (event.key === "Enter" || event.key === " ") {
                         event.preventDefault();
-                        setPicked(stand);
+                        pickStand(stand);
                       }
                     }}
                   />

@@ -10,6 +10,7 @@ export {
   getAnalyticsEnabled,
   grantAnalyticsConsent,
   denyAnalyticsConsent,
+  syncSuperProperties,
   __resetTelemetryForTests,
   __setTelemetryTestTransport,
 } from "./client";
@@ -18,6 +19,8 @@ export {
   sanitizeProperties,
   scrubText,
   scrubExceptionText,
+  sanitizeExceptionText,
+  sanitizeExceptionStack,
 } from "./sanitize";
 export { hashUserIdForTelemetry, sha256Hex } from "./identify";
 export {
@@ -65,12 +68,32 @@ export {
   trackCardCheckoutStarted,
   trackPayResultViewed,
   trackStandPortalViewed,
+  trackStandSelected,
+  trackContactStepViewed,
+  trackContactStepCompleted,
+  trackOfferStepViewed,
+  trackDraftSaved,
+  trackPayStepViewed,
   coercePayResultStatus,
   type PaymentInstructionsSection,
   type StandWizardStep,
   type PayMethod,
   type IdUploadFailureReason,
   type PayResultStatus,
+  type DraftStep,
 } from "./events";
 export { useTrackOnce } from "./use-track-once";
+export {
+  isTestEmail,
+  isTestTraffic,
+  markTestTrafficFromEmail,
+  resetTestTraffic,
+  standFromPath,
+  setRouteStand,
+  setPageStand,
+  getStandNumber,
+  TEST_EMAIL_DOMAINS,
+} from "./stand-context";
+export { useStandContext, useRouteStandSync } from "./use-stand-context";
+export { installExceptionCapture, captureWindowException } from "./exceptions";
 export { paymentTraceHeaders, createTraceparent } from "./trace";

@@ -7,13 +7,14 @@ import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFr
 import { standSalesApi, type PaymentView } from "@/lib/stand-sales/api";
 import { paymentIsHeld } from "@/lib/stand-sales/payment-state";
 import { readStandSession } from "@/lib/stand-sales/session";
-import { trackPayResultViewed, useTrackOnce } from "@/lib/telemetry";
+import { trackPayResultViewed, useStandContext, useTrackOnce } from "@/lib/telemetry";
 
 export default function StandPayResultPage() {
   const [params] = useSearchParams();
   const session = readStandSession();
   const stand = params.get("stand") || session?.standNumber || "";
   const payment = params.get("payment");
+  useStandContext(stand);
   const [result, setResult] = useState<PaymentView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(Boolean(session && params.get("ref")));
