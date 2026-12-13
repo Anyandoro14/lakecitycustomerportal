@@ -19,6 +19,8 @@ All details live in `src/lib/stand-sales/payment-options.ts`:
 - Alternate-payment WhatsApp (Tanaka, LakeCity accounts, confirmed by the owner) `+263 78 900 6266`
   (`TANAKA_WHATSAPP_E164 = "263789006266"`). Proof of payment does not go to this number.
 
+Proof of payment by email goes to `accounts@lakecity.co.zw` (locked by the owner on 12 December 2026). Every customer-facing proof-of-payment email line reads the single constant `PROOF_OF_PAYMENT_EMAIL` in `src/lib/stand-sales/proof-of-payment.ts`.
+
 "I have sent my proof of payment" stores a timestamp in the customer's own browser
 (`lakecity.standSales.proofSent.<stand>`). It shows the "Payment pending confirmation" banner on that device
 only. LakeCity is not notified by it, and it cannot mark anything as paid.

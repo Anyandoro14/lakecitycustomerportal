@@ -17,7 +17,7 @@ alwaysApply: false
 | LC-ids | No internal IDs in public copy | technical IDs, bot names, file paths, Odoo routes, template IDs in text/links/alt | FIX/BLOCK |
 | LC-cust | No customer PII in public copy | customer names/stands/balances; personal remittance payees | BLOCK |
 | LC-fee | No Tapestry fees / off-policy prices | Tapestry fees; prices not from LC-SAL-POL-002 | FIX |
-| LC-pay | Payment proof instruction | payment copy must include "email your proof of payment to admin@lakecity.co.zw" | FIX |
+| LC-pay | Payment proof instruction | payment copy must include "email your proof of payment to accounts@lakecity.co.zw" | FIX |
 | LC-lnk | Links work | broken links | FIX |
 
 ## B. Judgement
