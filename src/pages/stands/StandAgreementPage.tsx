@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { AgreementStep, type OfferMatchResult } from "@/components/stand-sales/AgreementStep";
 import { agreementFromReservation } from "../../../supabase/functions/_shared/sale-agreement-record";
-import { offerMismatches, type OfferMatchInput } from "../../../supabase/functions/_shared/offer-match";
+import { OFFER_NOT_FOUND, offerMismatches, type OfferMatchInput } from "../../../supabase/functions/_shared/offer-match";
 import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,9 @@ import { trackAgreementCompleted, trackAgreementViewed, useTrackOnce } from "@/l
 const docusignUi = import.meta.env.VITE_ENABLE_DOCUSIGN_EXECUTION === "true";
 
 /** Synthetic sample only. Never a customer record. */
+/** The sample page never checks a real customer's details. It says so instead of listing every field. */
+const SAMPLE_ONLY_MESSAGE = "This is the sample agreement for stand 0000. It only opens with the sample details shown above, not your own. To open your own agreement, go to your stand's page and enter your purchaser details there.";
+
 const SAMPLE = { standNumber: "0000", fullName: "Test Client", phone: "+263000000000", email: "test@example.test", offer: { idNumber: "TEST-ID-0000", nextOfKin: "Test Kin", signature: "Test Client", address: "1 Test Road, Harare, Zimbabwe", addressParts: { country: "ZW", line1: "1 Test Road", line2: "", city: "Harare", region: "", postalCode: "" }, submittedAt: "2026-12-02T10:00:00Z", quote: { sizeSqm: 500, priceCents: 2250000, depositCents: 175000, legalFeeCents: 50000, balanceCents: 2075000, monthlyCents: 43229, lastInstalmentCents: 43237, termMonths: 48, dueDay: 5, quotedAt: "2026-12-02T10:00:00Z" } } };
 
 function ReservationAgreementPage() {
@@ -67,7 +70,7 @@ function ReservationAgreementPage() {
   const onMatch = useCallback(async (typed: OfferMatchInput): Promise<OfferMatchResult> => {
     if (sample) {
       const mismatches = offerMismatches(SAMPLE.offer, typed);
-      const result = mismatches.length ? { mismatches } : { mismatches, agreement: agreementFromReservation(SAMPLE) };
+      const result = mismatches.length ? { mismatches: [SAMPLE_ONLY_MESSAGE] } : { mismatches, agreement: agreementFromReservation(SAMPLE) };
       if (!completed.current && result.agreement) {
         completed.current = true;
         trackAgreementCompleted(standNumber);
@@ -83,7 +86,7 @@ function ReservationAgreementPage() {
     };
     if (purchaser) {
       const result = await standSalesApi.resumeSold({ standNumber, firstName: purchaser.firstName, surname: purchaser.surname, idNumber: purchaser.idNumber, phone: purchaser.phone ?? "", email: purchaser.email ?? "", address: purchaser.address ?? "", match: typed });
-      if (result.kind !== "agreement") return { mismatches: ["The saved offer for this stand is unavailable."] };
+      if (result.kind !== "agreement") return { mismatches: [OFFER_NOT_FOUND] };
       return finish({ mismatches: result.mismatches ?? [], agreement: result.purchaser.agreement });
     }
     const session = readStandSession();
@@ -92,7 +95,7 @@ function ReservationAgreementPage() {
   }, [sample, purchaser, standNumber]);
   return (
     <WizardFrame step={4} agreement backdrop={WIZARD_BACKDROPS.offer}>
-      {sample && <p className="mx-auto mb-6 max-w-4xl border-l-2 border-border pl-4 text-sm">Sample agreement · Stand 0000 · Test Client · No customer records are used. Sample offer to retype: ID TEST-ID-0000 · 1 Test Road · Harare · Zimbabwe · next of kin Test Kin · full name Test Client.</p>}
+      {sample && <div className="mx-auto mb-6 max-w-4xl space-y-1 border-l-2 border-border pl-4 text-sm" data-testid="sample-agreement-note"><p><strong>This is a sample, not your agreement.</strong> Do not enter your own details on this page. Your own agreement opens from your stand's page after your payment is confirmed. <Link className="underline underline-offset-4" to="/stands">Find your stand</Link>.</p><p>Sample agreement · Stand 0000 · Test Client · No customer records are used. Sample offer to retype: ID TEST-ID-0000 · 1 Test Road · Harare · Zimbabwe · next of kin Test Kin · full name Test Client.</p></div>}
       {loading ? <Loader2 className="mx-auto h-6 w-6 animate-spin" aria-label="Loading agreement" /> : error ? <div className="mx-auto max-w-3xl space-y-4"><p role="alert">{error}</p><Link className="underline" to={`/stands/${standNumber}`}>Return to purchaser details</Link></div> : <AgreementStep key={standNumber} standNumber={standNumber} paid={paid} onMatch={onMatch} idNumber={purchaser?.idNumber} />}
     </WizardFrame>
   );

@@ -49,11 +49,19 @@ describe("agreement printing after payment", () => {
     expect(screen.queryByRole("button", { name: /print/i })).not.toBeInTheDocument();
     expect(screen.queryByTestId("agreement-document")).not.toBeInTheDocument();
   });
-  it("is case-sensitive but ignores spaces at the ends", async () => {
+  it("ignores case and spacing in names but still refuses a different next of kin", async () => {
     open();
-    retype({ "Next of kin": "test kin", "Typed full name": "  Test Client  " });
+    retype({ "Next of kin": "Other Person", "Typed full name": "  test   CLIENT  " });
     expect(await screen.findByTestId("offer-mismatch")).toHaveTextContent("Next of kin does not match the offer you submitted.");
     expect(screen.getByTestId("offer-mismatch")).not.toHaveTextContent("Typed full name");
+  });
+  it("shows one clear message when no saved offer is found", async () => {
+    const empty = vi.fn(async (typed) => ({ mismatches: offerMismatches({}, typed) }));
+    render(<MemoryRouter><AgreementStep standNumber="0000" paid onMatch={empty} /></MemoryRouter>);
+    retype();
+    const alert = await screen.findByTestId("offer-mismatch");
+    expect(alert.querySelectorAll("li")).toHaveLength(1);
+    expect(alert).toHaveTextContent("We couldn't find your submitted offer for this stand. Please contact LakeCity");
   });
   it("shows the saved-format help under the ID field and optional fields for persons 2 to 4", () => {
     open();
