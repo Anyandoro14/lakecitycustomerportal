@@ -447,6 +447,9 @@ export default function StandSalesDashboard() {
                 <p className="text-sm" data-testid="staff-signing-path">
                   Residential country: {selected.residentialCountry || "not on the buyer record"}. {SIGNING_PATH_LABEL[selected.signingPath]}.
                 </p>
+                {selected.sourceOfFunds && (
+                  <p className="whitespace-pre-wrap text-sm" data-testid="staff-source-of-funds">Source of Funds: {selected.sourceOfFunds}</p>
+                )}
                 {selected.signingPath === "country_required" && (
                   <p className="text-sm" data-testid="country-required">Country required. The residential country is missing or unknown, so the signing path is not set.</p>
                 )}

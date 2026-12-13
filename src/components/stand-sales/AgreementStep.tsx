@@ -146,6 +146,12 @@ export function AgreementStep({ standNumber, paid, onMatch, idNumber }: {
         </form>
       ) : (
         <>
+          {agreement.sourceOfFunds && (
+            <div className="no-print space-y-1 border-l-2 border-border pl-4 text-sm" data-testid="agreement-source-of-funds">
+              <p className="font-medium">Details on your offer</p>
+              <p className="whitespace-pre-wrap">Source of Funds: {agreement.sourceOfFunds}</p>
+            </div>
+          )}
           {!agreement.quote && <p role="status" className="border-l-2 border-border pl-4 text-sm">The saved offer quote is unavailable. Financial fields remain blank; no current price has been substituted.</p>}
           <div className="grid gap-4 sm:grid-cols-2">
             {[0, 1].map((index) => <div key={index} className="space-y-2">

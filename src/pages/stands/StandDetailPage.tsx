@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { EMPTY_TERMS_ACCEPTANCE, allTermsAccepted, type OfferTermsAcceptance } from "../../../supabase/functions/_shared/offer-terms.ts";
 import { OfferStepForm } from "@/components/stand-sales/OfferStepForm";
 import { offerPayload, type OfferStepValue } from "@/lib/stand-sales/offer-payload";
 import { AmbientVideo } from "@/components/stand-sales/AmbientVideo";
@@ -42,7 +43,8 @@ export default function StandDetailPage() {
   const [people, setPeople] = useState(saved?.people?.length ? saved.people : [emptyPerson(saved?.fullName ?? "")]);
   const [address, setAddress] = useState(saved?.address ?? emptyAddress());
   const [signature, setSignature] = useState(saved?.signature ?? "");
-  const [accepted, setAccepted] = useState(saved?.accepted ?? false);
+  const [terms, setTerms] = useState<OfferTermsAcceptance>(saved?.terms ?? EMPTY_TERMS_ACCEPTANCE);
+  const [sourceOfFunds, setSourceOfFunds] = useState(saved?.sourceOfFunds ?? "");
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [savedHint, setSavedHint] = useState(false);
@@ -85,7 +87,8 @@ export default function StandDetailPage() {
       if (server.people?.length) setPeople(server.people);
       if (server.address) setAddress(server.address);
       if (server.signature) setSignature(server.signature);
-      if (typeof server.accepted === "boolean") setAccepted(server.accepted);
+      if (server.terms) setTerms({ legalFee: server.terms.legalFee === true, conditions: server.terms.conditions === true, dataProtection: server.terms.dataProtection === true });
+      if (typeof server.sourceOfFunds === "string") setSourceOfFunds(server.sourceOfFunds);
       if (server.step) setStep(server.step);
     }).catch(() => undefined);
   }, [standNumber, stand?.available]);
@@ -94,7 +97,7 @@ export default function StandDetailPage() {
     if (!stand?.available) return;
     const handle = window.setTimeout(() => {
       const draft: WizardDraft = {
-        fullName, email, phone, step, peopleCount, people, address, accepted, signature, savedAt: new Date().toISOString(),
+        fullName, email, phone, step, peopleCount, people, address, accepted: allTermsAccepted(terms), terms, sourceOfFunds, signature, savedAt: new Date().toISOString(),
       };
       writeWizardDraft(standNumber, draft);
       setSavedHint(true);
@@ -104,9 +107,9 @@ export default function StandDetailPage() {
       }
     }, DRAFT_DELAY_MS);
     return () => window.clearTimeout(handle);
-  }, [standNumber, stand?.available, fullName, email, phone, step, peopleCount, people, address, accepted, signature]);
+  }, [standNumber, stand?.available, fullName, email, phone, step, peopleCount, people, address, terms, sourceOfFunds, signature]);
 
-  const offerValue: OfferStepValue = { purchaserName: fullName, peopleCount, people, address, accepted, signature };
+  const offerValue: OfferStepValue = { purchaserName: fullName, peopleCount, people, address, terms, sourceOfFunds, signature, installmentMonths: stand?.quote?.termMonths };
   const section = sectionTitle(standNumber);
 
   async function saveContact(event: React.FormEvent) {
@@ -242,11 +245,13 @@ export default function StandDetailPage() {
               saved={savedHint}
               busy={busy}
               formError={formError}
+              stand={{ standNumber: stand.standNumber, sizeSqm: stand.sizeSqm, quote: stand.quote }}
               onChange={(next) => {
                 setPeopleCount(next.peopleCount);
                 setPeople(next.people);
                 setAddress(next.address);
-                setAccepted(next.accepted);
+                setTerms(next.terms);
+                setSourceOfFunds(next.sourceOfFunds);
                 setSignature(next.signature);
               }}
               onBack={() => setStep("contact")}

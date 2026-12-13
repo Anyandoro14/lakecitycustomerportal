@@ -127,7 +127,7 @@ describe("ID saved exactly as typed", () => {
     expect(stored.people[0].idNumber).toBe("63-123456-A-12");
   });
   it("does not convert a typed value into the saved format before the server checks it", () => {
-    const value = { purchaserName: "Tariro Moyo", peopleCount: 1, people: [person({ documentType: "national_id", idNumber: "63 123456 A 12" })], address, accepted: true, signature: "Tariro Moyo" };
+    const value = { purchaserName: "Tariro Moyo", peopleCount: 1, people: [person({ documentType: "national_id", idNumber: "63 123456 A 12" })], address, terms: { legalFee: true, conditions: true, dataProtection: true }, sourceOfFunds: "Salary", signature: "Tariro Moyo" };
     const payload = offerPayload(value);
     expect(payload.people[0].idNumber).toBe("63 123456 A 12");
     expect(payload.idNumber).toBe("63 123456 A 12");
