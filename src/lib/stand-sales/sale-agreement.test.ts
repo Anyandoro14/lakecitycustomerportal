@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { agreementFromReservation, savedAgreementQuote } from "../../../supabase/functions/_shared/sale-agreement-record";
-import { renderSaleAgreement, SALE_AGREEMENT_YEAR, SALE_AGREEMENT_MONTHS, SELLER_NAME, SELLER_EMAIL } from "../../../supabase/functions/_shared/sale-agreement";
+import { firstInstalmentDue, longDate } from "../../../supabase/functions/_shared/instalment-dates";
+import { firstInstalmentDate, renderSaleAgreement, SALE_AGREEMENT_YEAR, SALE_AGREEMENT_MONTHS, SELLER_NAME, SELLER_EMAIL } from "../../../supabase/functions/_shared/sale-agreement";
 import { quoteBalance } from "../../../supabase/functions/_shared/stand-pricing";
 
 const quote = { sizeSqm: 200, priceCents: 900000, depositCents: 175000, legalFeeCents: 50000, balanceCents: 725000, monthlyCents: 15104, lastInstalmentCents: 15112, termMonths: 48, dueDay: 5 };
@@ -61,17 +62,41 @@ describe("offer calendar date and purchaser signing place", () => {
   it("uses quotedAt when submittedAt is absent", () => {
     expect(document(undefined, "2026-12-02T23:30:00-12:00")).toContain("The date of sale is 2 December 2026,");
   });
-  it.each([1, 2, 3, 4, 5])("starts on 5 December for an offer on December %i", (day) => {
-    expect(document(`2026-12-0${day}T10:00:00Z`)).toContain("with effect from 5 December 2026.");
+  // Same rule as the Offer to Purchase letter: the 5th of the calendar month AFTER the offer date, whatever the day.
+  it.each([1, 2, 5, 6, 12, 31])("starts on 5 January 2027 for an offer on %i December 2026", (day) => {
+    expect(document(`2026-12-${String(day).padStart(2, "0")}T10:00:00Z`)).toContain("with effect from 5 January 2027.");
   });
-  it("starts on 5 January 2027 for an offer on 6 December 2026", () => {
-    expect(document("2026-12-06T10:00:00Z")).toContain("with effect from 5 January 2027.");
+  it("starts on 5 January 2027 for the stand 3567 offer of 12 December 2026", () => {
+    expect(firstInstalmentDate("2026-12-12T20:00:00Z")).toBe("5 January 2027");
+  });
+  it.each([
+    ["2027-03-03", "5 April 2027"],
+    ["2027-03-05", "5 April 2027"],
+    ["2027-01-31", "5 February 2027"],
+    ["2027-02-28", "5 March 2027"],
+    ["2028-02-29", "5 March 2028"],
+    ["2027-04-30", "5 May 2027"],
+    ["2027-12-31", "5 January 2028"],
+  ])("starts the month after an offer on %s: %s", (day, expected) => {
+    expect(firstInstalmentDate(`${day}T10:00:00Z`)).toBe(expected);
+  });
+  it("matches the Offer to Purchase letter's rule for every day of a year", () => {
+    for (let month = 1; month <= 12; month++) {
+      for (let day = 1; day <= 28; day++) {
+        const iso = `2027-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}T10:00:00Z`;
+        expect(firstInstalmentDate(iso)).toBe(longDate(firstInstalmentDue({ year: 2027, month, day })));
+      }
+    }
+  });
+  it("gives no date for an invalid or missing offer date", () => {
+    expect(firstInstalmentDate("2026-02-30T10:00:00Z")).toBeNull();
+    expect(firstInstalmentDate(null)).toBeNull();
   });
   it("uses the exact saved 500 square metre quote without subtracting the legal fee", () => {
     const output = document("2026-12-02T10:00:00Z");
     expect(output).toContain("$22,500.00 INCLUSIVE OF 15.5% VAT and exclusive of endowment fees");
     expect(output).toContain("Deposit of $1,750.00 paid on signing");
-    expect(output).toContain("Balance of $20,750.00 to be paid in installments of $432.29 each over FORTY EIGHT (48) months, due on the 5th of each month, with effect from 5 December 2026. The last instalment is $432.37.");
+    expect(output).toContain("Balance of $20,750.00 to be paid in installments of $432.29 each over FORTY EIGHT (48) months, due on the 5th of each month, with effect from 5 January 2027. The last instalment is $432.37.");
   });
   it("keeps the original signing-date sentence when no offer date exists", () => {
     expect(document()).toContain("The date of sale shall be the date of signing this Agreement.");

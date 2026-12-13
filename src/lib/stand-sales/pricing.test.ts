@@ -82,7 +82,7 @@ describe("quoteStand", () => {
     expect(document).toContain("500 Square Meters");
     expect(document).toContain("FORTY EIGHT (48)");
     expect(document).toContain("The date of sale is 2 December 2026, the date the purchaser submitted the offer for this stand.");
-    expect(document).toContain("with effect from 5 December 2026");
+    expect(document).toContain("with effect from 5 January 2027");
     expect(document).toContain("$22,500.00");
     expect(document).toContain("$1,750.00");
     expect(document).toContain("$432.29");

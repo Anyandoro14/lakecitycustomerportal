@@ -4,6 +4,7 @@
 // VAT is computed by vatSplit() in stand-pricing.ts, the same helper quoteStand() uses, so the letter and the
 // portal cannot drift.
 import { DOWN_PAYMENT_CENTS, DUE_DAY, LEGAL_FEE_CENTS, PRICE_PER_SQM_CENTS, TERM_MONTHS, vatSplit } from "../../../../supabase/functions/_shared/stand-pricing.ts";
+import { firstInstalmentDue, longDate, type CalendarDate } from "../../../../supabase/functions/_shared/instalment-dates.ts";
 
 export interface OfferLetterFigures {
   sizeSqm: number;
@@ -43,26 +44,8 @@ export function offerLetterFigures(sizeSqm: number, priceCents?: number | null):
   };
 }
 
-/** A calendar date with a 1-based month. */
-export interface CalendarDate {
-  year: number;
-  month: number;
-  day: number;
-}
-
-/** First monthly instalment: the due day (the 5th) of the calendar month after the offer date. December rolls to January. */
-export function firstInstalmentDue(offer: CalendarDate, dueDay: number = DUE_DAY): CalendarDate {
-  return offer.month === 12
-    ? { year: offer.year + 1, month: 1, day: dueDay }
-    : { year: offer.year, month: offer.month + 1, day: dueDay };
-}
-
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
-/** "5 January 2027" */
-export function longDate(date: CalendarDate): string {
-  return `${date.day} ${MONTHS[date.month - 1]} ${date.year}`;
-}
+// The date rule lives in _shared/instalment-dates.ts so the Agreement of Sale uses the very same function.
+export { firstInstalmentDue, longDate, type CalendarDate };
 
 /**
  * The offer's calendar date from its ISO timestamp (the UTC date), the same reading the agreement page uses
