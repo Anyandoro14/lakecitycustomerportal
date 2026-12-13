@@ -1,14 +1,9 @@
-// Offer to Purchase letter figures, locked by the owner on 12 December 2026.
-// These follow the Kumvura sheet's Inventory tab, which differs from quoteStand() in one place:
-//   VAT (column Q) = 15.5% OF the VAT-inclusive price (=P*0.155), not price − price ÷ 1.155.
-//   Price less VAT (column R) = price − VAT.
+// Offer to Purchase letter figures, locked by the owner on 12 December 2026, from the Kumvura sheet's Inventory tab:
+//   VAT (column Q) = 15.5% OF the VAT-inclusive price; price less VAT (column R) = price − VAT;
 //   Monthly 48 (column T) = (price − deposit) ÷ 48, shown to the cent.
-// Only the offer letter uses these rules. Do not reuse them for the portal's other price displays
-// without the owner's decision.
-import { DOWN_PAYMENT_CENTS, DUE_DAY, LEGAL_FEE_CENTS, PRICE_PER_SQM_CENTS, TERM_MONTHS } from "../../../../supabase/functions/_shared/stand-pricing.ts";
-
-/** VAT share of the VAT-inclusive price, as the sheet computes it (Inventory!Q = P × 0.155). */
-export const OFFER_LETTER_VAT_PER_MILLE = 155;
+// VAT is computed by vatSplit() in stand-pricing.ts, the same helper quoteStand() uses, so the letter and the
+// portal cannot drift.
+import { DOWN_PAYMENT_CENTS, DUE_DAY, LEGAL_FEE_CENTS, PRICE_PER_SQM_CENTS, TERM_MONTHS, vatSplit } from "../../../../supabase/functions/_shared/stand-pricing.ts";
 
 export interface OfferLetterFigures {
   sizeSqm: number;
@@ -29,14 +24,14 @@ export function offerLetterFigures(sizeSqm: number, priceCents?: number | null):
   const price = typeof priceCents === "number" && Number.isInteger(priceCents) && priceCents > 0
     ? priceCents
     : Math.round(sizeSqm * PRICE_PER_SQM_CENTS);
-  const vat = Math.round((price * OFFER_LETTER_VAT_PER_MILLE) / 1000);
+  const { vatCents: vat, netCents: net } = vatSplit(price);
   const balance = price - DOWN_PAYMENT_CENTS;
   const monthly = Math.round(balance / TERM_MONTHS);
   return {
     sizeSqm,
     priceCents: price,
     vatCents: vat,
-    netCents: price - vat,
+    netCents: net,
     depositCents: DOWN_PAYMENT_CENTS,
     legalFeeCents: LEGAL_FEE_CENTS,
     dueNowCents: DOWN_PAYMENT_CENTS + LEGAL_FEE_CENTS,

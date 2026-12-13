@@ -65,11 +65,13 @@ describe("offer letter figures for stand 3567 (1,200 m², Kumvura sheet Inventor
     expect(f.monthlyCents * 47 + f.finalInstalmentCents).toBe(f.balanceCents);
   });
 
-  it("differs from quoteStand's VAT (gross ÷ 1.155) on purpose", () => {
+  it("is the same split quoteStand uses, so the letter and the portal cannot drift", () => {
     const q = quoteStand(1200);
     expect(q.priceCents).toBe(f.priceCents);
+    expect(q.vatCents).toBe(f.vatCents);
+    expect(q.netCents).toBe(f.netCents);
     expect(q.monthlyCents).toBe(f.monthlyCents);
-    expect(q.vatCents).not.toBe(f.vatCents);
+    expect(q.lastInstalmentCents).toBe(f.finalInstalmentCents);
   });
 
   it("uses the price saved with the offer when there is one", () => {
