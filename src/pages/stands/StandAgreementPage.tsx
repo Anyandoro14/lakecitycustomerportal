@@ -103,11 +103,6 @@ function WizardSigningAgreementPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [accepted, setAccepted] = useState(false);
-  const [domicilium, setDomicilium] = useState("");
-  const [witnesses, setWitnesses] = useState([
-    { name: "", idNumber: "" },
-    { name: "", idNumber: "" },
-  ]);
   const [returnTracking, setReturnTracking] = useState("");
   const [returnCourier, setReturnCourier] = useState("");
   const [witnessesConfirmed, setWitnessesConfirmed] = useState(false);
@@ -162,8 +157,6 @@ function WizardSigningAgreementPage() {
       await standSalesApi.acknowledgeAgreement({
         ...authBody(),
         accepted,
-        domiciliumAddress: domicilium,
-        witnesses,
       });
       if (!completed.current) {
         completed.current = true;
@@ -196,6 +189,7 @@ function WizardSigningAgreementPage() {
     }
   }
 
+  const noticeAddress = typeof application?.offer?.address === "string" ? application.offer.address : "";
   const status = application?.agreementStatus ?? "pending_review";
   const path: SigningPath = signingPathForResidentialCountry(application?.residentialCountry);
   const requestOpen = application?.stage === "paid"
@@ -263,16 +257,8 @@ function WizardSigningAgreementPage() {
                       <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
                       I have read this Agreement of Sale and I want LakeCity to prepare it for signature.
                     </label>
-                    <Field id="domicilium" label="Address for notices" value={domicilium} onChange={setDomicilium} />
-                    <div className="space-y-3" data-testid="witness-checklist">
-                      <p className="text-sm font-medium">Two witnesses</p>
-                      {witnesses.map((witness, index) => (
-                        <div key={index} className="space-y-2">
-                          <Field id={`witness-name-${index}`} label={`Witness ${index + 1} name`} value={witness.name} onChange={(value) => setWitnesses(witnesses.map((item, itemIndex) => itemIndex === index ? { ...item, name: value } : item))} />
-                          <Field id={`witness-id-${index}`} label={`Witness ${index + 1} ID or passport`} value={witness.idNumber} onChange={(value) => setWitnesses(witnesses.map((item, itemIndex) => itemIndex === index ? { ...item, idNumber: value } : item))} />
-                        </div>
-                      ))}
-                    </div>
+                    {noticeAddress && <p className="text-sm" data-testid="notice-address">Address for notices (from your offer): {noticeAddress}</p>}
+                    <p className="text-sm text-muted-foreground" data-testid="witness-note">Two witnesses sign beside you on paper. You don't need to enter their details here.</p>
                     <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Request my Agreement of Sale"}</Button>
                   </form>
                 )}
@@ -332,11 +318,13 @@ function PrintAgreement(props: { standNumber: string; fullName: string; quote?: 
             <section className="signature-block">
               <h2>Witness 1</h2>
               <p>Name: ________________________</p>
+              <p>ID or passport no: ________________________</p>
               <p>Signature: ________________________</p>
             </section>
             <section className="signature-block">
               <h2>Witness 2</h2>
               <p>Name: ________________________</p>
+              <p>ID or passport no: ________________________</p>
               <p>Signature: ________________________</p>
             </section>
             <section className="signature-block">

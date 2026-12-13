@@ -301,3 +301,53 @@ describe("agreement migration shape", () => {
     expect(dhl).not.toMatch(/\$\d|api\.dhl/i);
   });
 });
+
+describe("agreement request takes its values from the offer", () => {
+  it("builds the printed agreement from the saved offer, with blank witness lines and the offer address for notices", async () => {
+    const { agreementFromReservation } = await import("../../../supabase/functions/_shared/sale-agreement-record.ts");
+    const { renderSaleAgreement } = await import("../../../supabase/functions/_shared/sale-agreement.ts");
+    const offer = { address: "14 Example Street, Test City", people: [{ fullName: "Tariro Moyo", idNumber: "63-000000-A-00" }, { fullName: "Rudo Moyo", idNumber: "AB000000" }], witnesses: [{ fullName: "Ignored Witness" }] };
+    const text = renderSaleAgreement(agreementFromReservation({ standNumber: "3076", fullName: "Tariro Moyo", phone: "+263000000000", email: "t@example.test", offer }));
+    expect(text).toContain("PURCHASER 1: Tariro Moyo");
+    expect(text).toContain("ID OR PASSPORT NO: 63-000000-A-00");
+    expect(text).toContain("PURCHASER 2: Rudo Moyo");
+    expect(text).toContain("ID OR PASSPORT NO: AB000000");
+    expect(text).toContain("registered mail to 14 Example Street, Test City");
+    expect(text).not.toContain("Ignored Witness");
+    expect(text).toContain("1. Name: ________________  ID or passport no: ________________  Signature:");
+  });
+
+  const request = { accepted: true };
+  it("accepts a request with no witnesses and no address for notices", () => {
+    const planned = planAcknowledge(blankAgreement(), { ...request, residentialCountry: "United Kingdom" }, now, false);
+    expect(planned.state.status).toBe("acknowledged");
+    expect(planned.state.witnesses).toEqual([]);
+    expect(planned.state.domicilium).toBeNull();
+  });
+  it("still accepts witnesses and an address when an older client sends them", () => {
+    const planned = planAcknowledge(blankAgreement(), { ...courierInput }, now, false);
+    expect(planned.state.witnesses).toEqual(witnesses);
+    expect(planned.state.domicilium).toEqual({ address: "14 Example Street, Test City" });
+  });
+  it("ignores malformed witness entries instead of refusing the request", () => {
+    const planned = planAcknowledge(blankAgreement(), { ...request, residentialCountry: "Zimbabwe", witnesses: [{ name: "x" }, "nope"] }, now, false);
+    expect(planned.state.witnesses).toEqual([]);
+  });
+  it("uses the saved offer address as the address for notices, whatever the buyer's client sends", async () => {
+    const saved: Array<{ state: { domicilium: { address: string } | null; witnesses: unknown[] } }> = [];
+    const store = {
+      saveAgreement: async (row: (typeof saved)[number]) => { saved.push(row); },
+      queueEmail: async () => undefined,
+    } as unknown as SalesStore;
+    await acknowledgeAndRequestAgreement(store, paidApp(), { accepted: true, domiciliumAddress: "Somewhere typed instead" }, { docusignEnabled: false, now });
+    expect(saved).toHaveLength(1);
+    expect(saved[0].state.domicilium).toEqual({ address: "14 Example Street" });
+    expect(saved[0].state.witnesses).toEqual([]);
+  });
+  it("sends the request with no witnesses through the service", async () => {
+    const queued: string[] = [];
+    const store = { saveAgreement: async () => undefined, queueEmail: async (_id: string, template: string) => { queued.push(template); } } as unknown as SalesStore;
+    await acknowledgeAndRequestAgreement(store, paidApp(), { accepted: true }, { docusignEnabled: false, now });
+    expect(queued).toEqual(["agreement_acknowledged", "staff_agreement_dispatch_needed"]);
+  });
+});

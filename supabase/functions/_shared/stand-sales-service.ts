@@ -547,6 +547,15 @@ export async function queueForStaff(store: SalesStore, staffUserId: string) {
   return store.listStaffQueue(Date.now());
 }
 
+function offerPersonId(offer: unknown, index: number): string {
+  const people = offer && typeof offer === "object" && Array.isArray((offer as { people?: unknown }).people) ? (offer as { people: unknown[] }).people : [];
+  const person = people[index];
+  const value = person && typeof person === "object" ? (person as { idNumber?: unknown }).idNumber : "";
+  if (typeof value === "string" && value.trim()) return value.trim();
+  const legacy = index === 0 && offer && typeof offer === "object" ? (offer as { idNumber?: unknown }).idNumber : "";
+  return typeof legacy === "string" ? legacy.trim() : "";
+}
+
 export function agreementOf(app: SalesApplication): AgreementState {
   return app.agreement ?? blankAgreement();
 }
@@ -563,7 +572,9 @@ export function toBuyerPayload(app: SalesApplication) {
     purchaserEmail: app.email,
     purchaserAddress: offerAddress || agreement.domicilium?.address || "",
     sizeSqm: quote?.sizeSqm ?? null,
-    witnesses: agreement.witnesses.map((witness) => witness.name),
+    // Witnesses sign on paper, so the printed lines stay blank.
+    witnesses: [],
+    purchaserIdNumber: offerPersonId(app.offer, 0),
     quote,
     offerSubmittedAt,
   });
@@ -680,9 +691,11 @@ export async function acknowledgeAndRequestAgreement(
   requirePaidStage(app);
   const now = options.now ?? new Date().toISOString();
   const residentialCountry = residentialCountryFromBuyer(app.offer);
+  // The address for notices is the address on the saved offer, never typed again.
+  const offerAddress = app.offer && typeof app.offer.address === "string" ? app.offer.address.trim() : "";
   const result = unwrapAgreement(() => planAcknowledge(
     agreementOf(app),
-    { ...input, residentialCountry, executionMethod: input.executionMethod },
+    { ...input, domiciliumAddress: offerAddress || input.domiciliumAddress, residentialCountry, executionMethod: input.executionMethod },
     now,
     options.docusignEnabled,
   ));

@@ -196,8 +196,9 @@ export const standSalesApi = {
     accessToken?: string;
     standNumber: string;
     accepted: boolean;
-    domiciliumAddress: string;
-    witnesses: Array<{ name: string; idNumber: string }>;
+    /** Optional and ignored by the server: the address for notices is the offer address, and witnesses sign on paper. */
+    domiciliumAddress?: string;
+    witnesses?: Array<{ name: string; idNumber: string }>;
   }) => invoke<{ ok: boolean; agreementStatus: string }>("stand-sales", { action: "acknowledge-and-request-agreement", ...input }),
   submitBuyerReturn: (input: {
     applicationId?: string;

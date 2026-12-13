@@ -172,14 +172,17 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 }
 
+/**
+ * Witnesses are no longer asked for online: they sign on paper. A request without them is valid.
+ * Older clients may still send them, so well-formed entries are kept and anything else is ignored.
+ */
 function parseWitnesses(value: unknown): Witness[] {
-  if (!Array.isArray(value) || value.length !== 2) fail("invalid_agreement", "Enter two witnesses.");
-  return value.map((item) => {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 2).flatMap((item) => {
     const record = asRecord(item);
     const name = String(record?.name ?? "").trim();
     const idNumber = String(record?.idNumber ?? "").trim();
-    if (name.length < 3 || idNumber.length < 5) fail("invalid_agreement", "Enter each witness name and ID or passport number.");
-    return { name, idNumber };
+    return name.length >= 3 ? [{ name, idNumber }] : [];
   });
 }
 
@@ -203,7 +206,7 @@ export function planAcknowledge(state: AgreementState, input: Record<string, unk
   const region: BuyerRegion = path === "print_return" ? "diaspora" : "domestic";
   const witnesses = parseWitnesses(input.witnesses);
   const domiciliumAddress = String(input.domiciliumAddress ?? "").trim();
-  if (domiciliumAddress.length < 5) fail("invalid_agreement", "Enter the address where notices can reach you.");
+  // The address for notices is the offer address, filled in by the service. It is not asked for online.
   const courier = null;
   const day = nowIso.slice(0, 10);
   return {
@@ -215,7 +218,7 @@ export function planAcknowledge(state: AgreementState, input: Record<string, unk
       acknowledgedAt: nowIso,
       witnesses,
       courier,
-      domicilium: { address: domiciliumAddress },
+      domicilium: domiciliumAddress.length >= 5 ? { address: domiciliumAddress } : null,
     },
     wizardStatus: "awaiting_agreement",
     emails: [

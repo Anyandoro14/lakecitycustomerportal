@@ -74,7 +74,6 @@ export function AgreementStep({ standNumber, paid, onMatch, idNumber }: {
   const [agreement, setAgreement] = useState<SaleAgreementInput | null>(null);
   const [mismatches, setMismatches] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const [witnesses, setWitnesses] = useState(["", ""]);
   const [printed, setPrinted] = useState(false);
   const [idNumbers, setIdNumbers] = useState<string[]>(() => Array.from({ length: MAX_OFFER_PEOPLE }, () => ""));
   const set = (key: keyof TypedOffer, value: string) => setTyped((current) => ({ ...current, [key]: value }));
@@ -86,7 +85,6 @@ export function AgreementStep({ standNumber, paid, onMatch, idNumber }: {
     try {
       const result = await onMatch({ ...typed, idNumber: idNumbers[0], idNumbers });
       if (result.mismatches.length === 0 && result.agreement) {
-        setWitnesses([0, 1].map((index) => result.agreement?.witnesses[index] ?? ""));
         setAgreement(result.agreement);
       } else setMismatches(result.mismatches.length ? result.mismatches : [OFFER_NOT_FOUND]);
     } catch (err) {
@@ -153,12 +151,7 @@ export function AgreementStep({ standNumber, paid, onMatch, idNumber }: {
             </div>
           )}
           {!agreement.quote && <p role="status" className="border-l-2 border-border pl-4 text-sm">The saved offer quote is unavailable. Financial fields remain blank; no current price has been substituted.</p>}
-          <div className="grid gap-4 sm:grid-cols-2">
-            {[0, 1].map((index) => <div key={index} className="space-y-2">
-              <Label htmlFor={`agreement-witness-${index}`}>Witness {index + 1} name</Label>
-              <input id={`agreement-witness-${index}`} className={INPUT} value={witnesses[index] ?? ""} maxLength={200} onChange={(event) => setWitnesses((current) => [0, 1].map((i) => i === index ? event.target.value : current[i] ?? ""))} />
-            </div>)}
-          </div>
+          <p className="no-print text-sm text-muted-foreground" data-testid="agreement-witness-note">Every detail in this agreement comes from your offer. The two witnesses write their names and sign by hand when you sign.</p>
           <Button type="button" className="h-12 gap-2 rounded-sm" onClick={() => { if (article.current) printAgreement(article.current); }}>
             <Printer className="h-4 w-4" aria-hidden="true" />Print agreement
           </Button>
@@ -169,7 +162,7 @@ export function AgreementStep({ standNumber, paid, onMatch, idNumber }: {
             </label>
             {printed && <p role="status" className="text-muted-foreground">Noted on this page only. This confirmation is not saved yet.</p>}
           </div>
-          <AgreementDocument ref={article} data={{ ...agreement, witnesses }} idNumber={idNumber} />
+          <AgreementDocument ref={article} data={{ ...agreement, witnesses: [] }} idNumber={idNumber} />
         </>
       )}
     </section>
