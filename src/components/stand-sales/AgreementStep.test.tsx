@@ -102,11 +102,23 @@ describe("agreement printing after payment", () => {
     expect(sheet.querySelector("button, input, canvas, iframe")).toBeNull();
     expect(screen.queryByRole("button", { name: /electronically|docusign|send/i })).not.toBeInTheDocument();
   });
-  it("puts entered witness names on the sheet and says the printed confirmation is not saved", async () => {
+  it("fills the agreement from the offer with no text inputs, and leaves witness lines blank for paper", async () => {
     open();
     retype();
-    fireEvent.change(await screen.findByLabelText("Witness 1 name"), { target: { value: "Test Witness One" } });
-    expect(screen.getByTestId("agreement-document")).toHaveTextContent("Test Witness One");
+    const sheet = await screen.findByTestId("agreement-document");
+    expect(screen.queryByLabelText(/Witness/i)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("offer-match")).not.toBeInTheDocument();
+    // After the details check, the only controls left are Print and the "I have printed" tick box.
+    const inputs = Array.from(document.querySelectorAll("input, textarea, select")).map((el) => (el as HTMLInputElement).type);
+    expect(inputs).toEqual(["checkbox"]);
+    expect(screen.getByTestId("agreement-witness-note")).toBeInTheDocument();
+    const text = sheet.textContent ?? "";
+    expect(text).toContain("PURCHASER 1: Test Client");
+    expect(text).toContain("ID OR PASSPORT NO: TEST-ID-0000");
+    expect(text).toContain("ADDRESS: 1 Test Road, Harare, Zimbabwe");
+    expect(text).toContain("registered mail to 1 Test Road, Harare, Zimbabwe");
+    expect(text.match(/1\. Name: _{8,}  ID or passport no: _{8,}  Signature: _{5,}/g)).toHaveLength(2);
+    expect(text.match(/2\. Name: _{8,}  ID or passport no: _{8,}  Signature: _{5,}/g)).toHaveLength(2);
     fireEvent.click(screen.getByLabelText("I have printed this agreement"));
     expect(screen.getByText(/not saved yet/)).toBeInTheDocument();
   });

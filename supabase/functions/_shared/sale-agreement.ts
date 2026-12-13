@@ -19,6 +19,8 @@ export interface SaleAgreementInput {
   purchaserPhone: string;
   purchaserEmail: string;
   purchaserAddress: string;
+  /** ID or passport number from the saved offer. */
+  purchaserIdNumber?: string;
   sizeSqm: number | null;
   witnesses: string[];
   quote: StandQuote | null;
@@ -26,7 +28,7 @@ export interface SaleAgreementInput {
   offerSubmittedAt?: string | null;
   /** Free text from the offer. Shown on screen beside the other offer details; not part of the printed agreement text. */
   sourceOfFunds?: string;
-  purchaser2?: { name: string; phone?: string; email?: string; address?: string } | null;
+  purchaser2?: { name: string; phone?: string; email?: string; address?: string; idNumber?: string } | null;
 }
 
 function blank(value: string | null | undefined, missing: string): string {
@@ -100,7 +102,7 @@ export function renderSaleAgreement(input: SaleAgreementInput): string {
   const email = blank(input.purchaserEmail, "____________");
   const address = blank(input.purchaserAddress, "____________");
   const size = sizeText(input.sizeSqm);
-  const witnessLines = [0, 1].map((index) => blank(input.witnesses[index], "________________"));
+  const witnessLines = [0, 1].map((index) => (index + 1) + ". Name: " + blank(input.witnesses[index], "________________") + "  ID or passport no: ________________  Signature: _______________________");
   const price = money(input.quote?.priceCents);
   const deposit = money(input.quote?.depositCents);
 
@@ -121,12 +123,14 @@ export function renderSaleAgreement(input: SaleAgreementInput): string {
     "AND",
     "",
     `PURCHASER 1: ${name}`,
+    `ID OR PASSPORT NO: ${blank(input.purchaserIdNumber, "____________")}`,
     `ADDRESS: ${address}`,
     `CONTACT NO: ${phone}`,
     `EMAIL ADDRESS: ${email}`,
     "",
     ...(input.purchaser2?.name?.trim() ? [
       `PURCHASER 2: ${input.purchaser2.name.trim()}`,
+      `ID OR PASSPORT NO: ${blank(input.purchaser2.idNumber, "____________")}`,
       `ADDRESS: ${blank(input.purchaser2.address, "____________")}`,
       `CONTACT NO: ${blank(input.purchaser2.phone, "____________")}`,
       `EMAIL ADDRESS: ${blank(input.purchaser2.email, "____________")}`,
@@ -229,8 +233,8 @@ export function renderSaleAgreement(input: SaleAgreementInput): string {
     "For and On Behalf of the SELLER",
     "",
     "AS WITNESSES",
-    `1. ${witnessLines[0]}  Signature: _______________________`,
-    `2. ${witnessLines[1]}  Signature: _______________________`,
+    witnessLines[0],
+    witnessLines[1],
     "",
     `THUS DONE AND SIGNED AT ____________________ THIS _____ DAY OF ____________ ${SALE_AGREEMENT_YEAR}.`,
     "",
@@ -239,8 +243,8 @@ export function renderSaleAgreement(input: SaleAgreementInput): string {
     "Signature: _______________________",
     "",
     "AS WITNESSES",
-    `1. ${witnessLines[0]}  Signature: _______________________`,
-    `2. ${witnessLines[1]}  Signature: _______________________`,
+    witnessLines[0],
+    witnessLines[1],
     ...(input.purchaser2?.name?.trim() ? ["", input.purchaser2.name.trim(), "PURCHASER 2 Signature: _______________________"] : []),
   ].join("\n");
 }

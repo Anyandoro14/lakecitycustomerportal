@@ -85,8 +85,8 @@ describe("quoteStand", () => {
     expect(document).toContain("$1,750.00");
     expect(document).toContain("$432.29");
     expect(document).toContain("$432.37");
-    expect(document).toContain("1. Witness Example");
-    expect(document).toContain("2. Second Witness");
+    expect(document).toContain("1. Name: Witness Example");
+    expect(document).toContain("2. Name: Second Witness");
     expect(document).toContain("THUS DONE AND SIGNED AT Harare THIS _____ DAY OF ____________ 2026.");
     expect(document).toContain("THUS DONE AND SIGNED AT ____________________ THIS _____ DAY OF ____________ 2026.");
     expect(document.match(/SIGNED AT Harare/g)).toHaveLength(1);

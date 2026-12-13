@@ -28,8 +28,10 @@ export function agreementFromReservation(app: { standNumber: string; fullName: s
     purchaserEmail: app.email,
     purchaserAddress: text(offer.address),
     sizeSqm: quote?.sizeSqm ?? null,
-    witnesses: Array.isArray(offer.witnesses) ? offer.witnesses.slice(0, 2).map((entry) => typeof entry === "string" ? entry.trim() : text(record(entry).fullName)) : [],
-    purchaser2: second && text(second.fullName) ? { name: text(second.fullName), phone: text(second.phone), email: text(second.email), address: text(second.address) || text(offer.address) } : null,
+    // Witnesses are not on the offer; they sign on paper, so the printed lines stay blank.
+    witnesses: [],
+    purchaserIdNumber: text(people[0]?.idNumber) || text(offer.idNumber),
+    purchaser2: second && text(second.fullName) ? { name: text(second.fullName), phone: text(second.phone), email: text(second.email), address: text(second.address) || text(offer.address), idNumber: text(second.idNumber) } : null,
     quote,
     ...(text(offer.sourceOfFunds) ? { sourceOfFunds: text(offer.sourceOfFunds) } : {}),
     offerSubmittedAt: text(offer.submittedAt) || text(record(offer.quote).quotedAt),

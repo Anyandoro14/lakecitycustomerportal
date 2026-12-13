@@ -131,3 +131,24 @@ describe("from the welcome step", () => {
     expect(screen.queryByTestId("offer-match")).not.toBeInTheDocument();
   });
 });
+
+describe("Request my Agreement of Sale", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    saveStandSession({ applicationId: "app-3033", accessToken: "token", standNumber: "3033" });
+  });
+  it("asks for nothing to type: the notice address comes from the offer and witnesses sign on paper", async () => {
+    vi.mocked(standSalesApi.get).mockResolvedValue({ application: { ...paid("Zimbabwe"), offer: { address: "1 Test Road, Harare, Zimbabwe" }, agreementDocument: null } });
+    vi.mocked(standSalesApi.acknowledgeAgreement).mockResolvedValue({ ok: true, agreementStatus: "acknowledged" });
+    const user = userEvent.setup();
+    renderPage();
+    const form = await screen.findByTestId("agreement-choice");
+    expect(form.querySelectorAll("input[type=text], input:not([type]), textarea, select")).toHaveLength(0);
+    expect(screen.queryByLabelText(/witness|notices/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId("notice-address")).toHaveTextContent("1 Test Road, Harare, Zimbabwe");
+    expect(screen.getByTestId("witness-note")).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Request my Agreement of Sale" }));
+    expect(standSalesApi.acknowledgeAgreement).toHaveBeenCalledWith({ applicationId: "app-3033", accessToken: "token", standNumber: "3033", accepted: true });
+  });
+});
