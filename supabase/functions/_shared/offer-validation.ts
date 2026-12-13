@@ -100,6 +100,34 @@ export function idFormatHelp(person: { documentType: string; issuingCountry: str
   return "Format: letters, digits or dashes only, no spaces.";
 }
 
+/**
+ * Comparison key for an ID or passport: capital letters and digits only.
+ * "63-123456-A-12", "63 123456 a 12" and "63123456A12" all give the same key.
+ */
+export function idCompareKey(value: unknown): string {
+  return String(value ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+/**
+ * Tidies an ID or passport while it is typed, so common ways of writing it pass the saved format.
+ * Zimbabwe national ID "63 123456 a 12" becomes "63-123456-A-12"; a passport loses spaces and dashes.
+ */
+export function normalizeIdInput(value: string, person: { documentType: string; issuingCountry: string }): string {
+  const country = clean(person.issuingCountry).toUpperCase();
+  if (person.documentType === "passport") return value.toUpperCase().replace(/[\s-]+/g, "");
+  if (country === "ZW") {
+    const match = /^\s*(\d{2})[\s-]*(\d{6,7})[\s-]*([A-Za-z])[\s-]*(\d{2})\s*$/.exec(value);
+    return match ? `${match[1]}-${match[2]}-${match[3].toUpperCase()}-${match[4]}` : value.toUpperCase();
+  }
+  if (country === "ZA") return value.replace(/\s+/g, "");
+  return value.toUpperCase().replace(/\s+/g, "");
+}
+
+/** Case-insensitive, with runs of spaces treated as one, for the typed-name signature. */
+export function signatureKey(value: unknown): string {
+  return clean(value).toLowerCase().replace(/\s+/g, " ");
+}
+
 /** True when a retyped ID is in one of the saved formats. The document type is not known at retype. */
 export function isSavedIdFormat(value: string): boolean {
   const raw = clean(value);
@@ -227,7 +255,7 @@ export function offerFieldErrors(input: {
     const problem = sourceOfFundsError(input.sourceOfFunds);
     if (problem) errors.sourceOfFunds = problem;
   }
-  if (clean(input.signature).toLowerCase() !== clean(input.purchaserName).toLowerCase()) {
+  if (signatureKey(input.signature) !== signatureKey(input.purchaserName)) {
     errors.signature = "Type your full name as your signature.";
   }
   return errors;
@@ -295,7 +323,7 @@ export function validateOfferRecord(input: Record<string, unknown>, purchaserNam
     if (address.length < 5) errors.address = "Enter the purchaser address.";
     if (nextOfKin.length < 3) errors.nextOfKin = "Enter a next of kin.";
     if (input.accepted !== true) errors.accepted = "Please accept the conditions to continue.";
-    if (signature.toLowerCase() !== clean(purchaserName).toLowerCase()) errors.signature = "Type your full name as your signature.";
+    if (signatureKey(signature) !== signatureKey(purchaserName)) errors.signature = "Type your full name as your signature.";
     Object.assign(errors, termsErrors(input.terms, SERVER_REQUIRES_NEW_OFFER_FIELDS));
     if (SERVER_REQUIRES_NEW_OFFER_FIELDS || clean(input.sourceOfFunds) !== "") {
       const problem = sourceOfFundsError(input.sourceOfFunds);

@@ -19,15 +19,23 @@ import {
   countryName,
   idFormatHelp,
   isIsoCountry,
+  normalizeIdInput,
   offerFieldErrors,
   slicePeople,
 } from "../../../supabase/functions/_shared/offer-validation.ts";
 import { offerPayload, type OfferStepValue } from "@/lib/stand-sales/offer-payload";
+import { blockingSummary } from "@/lib/stand-sales/offer-summary";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 
 export const COUNTRIES = (() => {
-  const names = new Intl.DisplayNames(["en"], { type: "region" });
+  let names: Intl.DisplayNames | null = null;
+  try {
+    names = new Intl.DisplayNames(["en"], { type: "region" });
+  } catch {
+    // Older browsers (Safari before 14.1) have no DisplayNames: fall back to the two countries most buyers use.
+    return [{ code: "GB", name: "United Kingdom" }, { code: "ZW", name: "Zimbabwe" }];
+  }
   const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   const rows: { code: string; name: string }[] = [];
   for (const a of letters) {
@@ -57,7 +65,6 @@ export function OfferStepForm(props: {
   stand?: { standNumber: string; sizeSqm: number | null; quote?: StandQuote | null } | null;
 }) {
   const [fileErrors, setFileErrors] = useState<Record<number, string>>({});
-  const [fundsTouched, setFundsTouched] = useState(false);
   const visible = slicePeople(props.value.people, props.value.peopleCount);
   const errors = offerFieldErrors({
     peopleCount: props.value.peopleCount,
@@ -74,6 +81,7 @@ export function OfferStepForm(props: {
   const terms = offerTermsContent(props.value.purchaserName, months);
   const setTerm = (key: keyof OfferTermsAcceptance, checked: boolean) => props.onChange({ ...props.value, terms: { ...props.value.terms, [key]: checked } });
   const ready = Object.keys(errors).length === 0 && !props.busy;
+  const missing = blockingSummary(errors);
 
   function setCount(count: number) {
     const people = props.value.people.slice(0, count);
@@ -123,6 +131,7 @@ export function OfferStepForm(props: {
         <fieldset key={index} className="min-w-0 space-y-3 rounded-md border p-3" data-testid={`person-${index + 1}`}>
           <legend className="text-sm font-medium">Person {index + 1}</legend>
           <Field id={`personFullName_${index + 1}`} label="Full name" value={index === 0 ? props.value.purchaserName : person.fullName} readOnly={index === 0} onChange={(fullName) => setPerson(index, { fullName })} />
+          <FieldError id={`personFullName_${index + 1}`} message={errors[`person${index + 1}FullName`]} />
           <div className="space-y-2">
             <Label htmlFor={`personDocumentType_${index + 1}`}>Document</Label>
             <select id={`personDocumentType_${index + 1}`} name={`personDocumentType_${index + 1}`} className="flex h-10 w-full rounded-md border bg-background px-3 text-sm" value={person.documentType} onChange={(event) => setPerson(index, { documentType: event.target.value as OfferPersonInput["documentType"] })} {...passwordManagerIgnore}>
@@ -136,9 +145,10 @@ export function OfferStepForm(props: {
               {COUNTRIES.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
             </select>
           </div>
-          <Field id={`personIdNumber_${index + 1}`} label="ID or passport number" value={person.idNumber} help={idFormatHelp(person)} onChange={(idNumber) => setPerson(index, { idNumber })} />
-          {errors[`person${index + 1}IdNumber`] && <p className="text-sm text-destructive">{errors[`person${index + 1}IdNumber`]}</p>}
+          <Field id={`personIdNumber_${index + 1}`} label="ID or passport number" value={person.idNumber} help={idFormatHelp(person)} autoCapitalize="characters" onChange={(idNumber) => setPerson(index, { idNumber: normalizeIdInput(idNumber, person) })} />
+          <FieldError id={`personIdNumber_${index + 1}`} message={errors[`person${index + 1}IdNumber`]} />
           <Field id={`personNextOfKin_${index + 1}`} label="Next of kin" value={person.nextOfKin} onChange={(nextOfKin) => setPerson(index, { nextOfKin })} />
+          <FieldError id={`personNextOfKin_${index + 1}`} message={errors[`person${index + 1}NextOfKin`]} />
           <IdDocumentField
             id={`personIdFile_${index + 1}`}
             testId={`person-id-file-${index + 1}`}
@@ -180,13 +190,12 @@ export function OfferStepForm(props: {
           required
           value={props.value.sourceOfFunds}
           aria-describedby="sourceOfFunds-help"
-          aria-invalid={fundsTouched && Boolean(errors.sourceOfFunds)}
-          onBlur={() => setFundsTouched(true)}
+          aria-invalid={Boolean(errors.sourceOfFunds)}
           onChange={(event) => props.onChange({ ...props.value, sourceOfFunds: event.target.value })}
           {...passwordManagerIgnore}
         />
         <p id="sourceOfFunds-help" className="text-xs text-muted-foreground">{SOURCE_OF_FUNDS_HELP}</p>
-        {fundsTouched && errors.sourceOfFunds && <p className="text-sm text-destructive" data-testid="sourceOfFunds-error">{errors.sourceOfFunds}</p>}
+        {errors.sourceOfFunds && <p className="text-sm text-destructive" data-testid="sourceOfFunds-error">{errors.sourceOfFunds}</p>}
       </div>
       <section className="min-w-0 space-y-4" aria-labelledby="offer-terms-heading" data-testid="offer-terms">
         <h3 id="offer-terms-heading" className="font-display text-xl">Offer to Purchase terms</h3>
@@ -230,6 +239,14 @@ export function OfferStepForm(props: {
       <Field id="offerSignature" label="Type your full name to sign" value={props.value.signature} onChange={(signature) => props.onChange({ ...props.value, signature })} />
       {errors.signature && <p className="text-sm text-destructive">{errors.signature}</p>}
       {props.formError && <p className="text-sm text-destructive">{props.formError}</p>}
+      {missing.length > 0 && (
+        <div className="space-y-1 rounded-md border border-destructive/60 p-3 text-sm" data-testid="offer-missing-summary" role="status" aria-live="polite">
+          <p className="font-medium">To continue, please:</p>
+          <ul className="list-disc space-y-1 pl-5">
+            {missing.map((line) => <li key={line}>{line}</li>)}
+          </ul>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={props.onBack}>Back</Button>
         <Button type="submit" disabled={!ready} data-testid="continue-to-payment">{props.busy ? "Saving…" : "Continue to payment"}</Button>
@@ -239,11 +256,16 @@ export function OfferStepForm(props: {
   );
 }
 
-function Field(props: { id: string; label: string; value: string; onChange: (value: string) => void; readOnly?: boolean; help?: string }) {
+function FieldError(props: { id: string; message?: string }) {
+  if (!props.message) return null;
+  return <p className="text-sm text-destructive" data-testid={`${props.id}-error`}>{props.message}</p>;
+}
+
+function Field(props: { id: string; label: string; value: string; onChange: (value: string) => void; readOnly?: boolean; help?: string; autoCapitalize?: string }) {
   return (
     <div className="space-y-2">
       <Label htmlFor={props.id}>{props.label}</Label>
-      <input className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" {...textFieldGuard(props.id)} value={props.value} readOnly={props.readOnly} aria-describedby={props.help ? `${props.id}-help` : undefined} onChange={(event) => props.onChange(event.target.value)} />
+      <input className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" {...textFieldGuard(props.id)} value={props.value} readOnly={props.readOnly} autoCapitalize={props.autoCapitalize} aria-describedby={props.help ? `${props.id}-help` : undefined} onChange={(event) => props.onChange(event.target.value)} />
       {props.help && <p id={`${props.id}-help`} className="text-xs text-muted-foreground" data-testid={`${props.id}-help`}>{props.help}</p>}
     </div>
   );
@@ -265,6 +287,7 @@ function AddressFields(props: { address: StructuredAddress; onChange: (address: 
       <Field id="addressCity" label="City or town" value={props.address.city} onChange={(city) => set({ city })} />
       <Field id="addressRegion" label="State, province or region" value={props.address.region} onChange={(region) => set({ region })} />
       <Field id="addressPostalCode" label="Postal code (optional)" value={props.address.postalCode} onChange={(postalCode) => set({ postalCode })} />
+      {props.errors.country && <p className="text-sm text-destructive">{props.errors.country}</p>}
       {props.errors.postalCode && <p className="text-sm text-destructive">{props.errors.postalCode}</p>}
       {props.errors.line1 && <p className="text-sm text-destructive">{props.errors.line1}</p>}
       {props.errors.city && <p className="text-sm text-destructive">{props.errors.city}</p>}

@@ -37,12 +37,24 @@ describe("primary Sold purchaser gate", () => {
     expect(await resumeSoldPurchaser(store, { ...buyer, [field]: "different" })).toEqual({ error: PURCHASER_MISMATCH, code: "purchaser_mismatch" });
     expect(mutate).not.toHaveBeenCalled();
   });
-  it.each([0, 1, 2, 3, 4, 5])("refuses when sheet identity cell %i is blank", async (index) => {
+  it("refuses when the sheet has no surname", async () => {
     const incomplete = [...cells];
-    incomplete[index] = "  ";
+    incomplete[1] = "  ";
     const { store, mutate } = fixture("Sold", incomplete);
     expect(await resumeSoldPurchaser(store, buyer)).toEqual({ error: PURCHASER_MISMATCH, code: "purchaser_mismatch" });
     expect(mutate).not.toHaveBeenCalled();
+  });
+  it.each([0, 2, 3, 4, 5])("skips sheet identity cell %i when it is blank and the rest still match", async (index) => {
+    const incomplete = [...cells];
+    incomplete[index] = "  ";
+    const { store, mutate } = fixture("Sold", incomplete);
+    expect((await resumeSoldPurchaser(store, { ...buyer, [["firstName", "surname", "idNumber", "phone", "email", "address"][index]]: "anything" })).kind).toBe("agreement");
+    expect(mutate).not.toHaveBeenCalled();
+  });
+  it("refuses when ID, phone and email are all blank on the sheet (surname plus address is not enough)", async () => {
+    const weak = [cells[0], cells[1], "", "", "", cells[5]];
+    const { store } = fixture("Sold", weak);
+    expect(await resumeSoldPurchaser(store, buyer)).toEqual({ error: PURCHASER_MISMATCH, code: "purchaser_mismatch" });
   });
   it("leaves Available on the normal new-buyer path even with incomplete purchaser cells", async () => {
     const { store, mutate } = fixture("Available", []);
@@ -54,14 +66,37 @@ describe("primary Sold purchaser gate", () => {
     expect(await resumeSoldPurchaser(store, buyer)).toEqual({ error: "Sorry, this stand is no longer available.", code: "stand_unavailable" });
     expect(mutate).not.toHaveBeenCalled();
   });
-  it("does not strip ID punctuation or collapse ID internal spaces", () => {
-    expect(matchesSoldPurchaser(cells, { ...buyer, idNumber: "63123456A12" })).toBe(false);
-    expect(matchesSoldPurchaser(cells, { ...buyer, idNumber: "63- 123456-A-12" })).toBe(false);
+  it("ignores case, spaces and dashes in the ID or passport, but not a different number", () => {
+    for (const idNumber of ["63123456A12", "63- 123456-a-12", "63 123456 A 12"]) expect(matchesSoldPurchaser(cells, { ...buyer, idNumber })).toBe(true);
+    expect(matchesSoldPurchaser(cells, { ...buyer, idNumber: "63-123457-A-12" })).toBe(false);
+    const passport = [...cells]; passport[2] = "AB123456";
+    expect(matchesSoldPurchaser(passport, { ...buyer, idNumber: "ab 123-456" })).toBe(true);
   });
-  it("rejects names-only matches and phones with no digits", () => {
+  it("accepts extra or missing given names, punctuation and case in names", () => {
+    expect(matchesSoldPurchaser(cells, { ...buyer, firstName: "Tariro" })).toBe(true);
+    expect(matchesSoldPurchaser(cells, { ...buyer, firstName: "tariro jane ann" })).toBe(true);
+    const single = [...cells]; single[0] = "Mary";
+    expect(matchesSoldPurchaser(single, { ...buyer, firstName: "Mary Ann" })).toBe(true);
+    expect(matchesSoldPurchaser(cells, { ...buyer, surname: "moyo." })).toBe(true);
+    expect(matchesSoldPurchaser(cells, { ...buyer, firstName: "Rudo" })).toBe(false);
+    expect(matchesSoldPurchaser(cells, { ...buyer, surname: "Banda" })).toBe(false);
+  });
+  it("normalises Zimbabwe and UK phone numbers with or without the country code", () => {
+    for (const phone of ["0771234567", "077 123 4567", "+263771234567", "00263 77 123 4567", "263-77-123-4567"]) expect(matchesSoldPurchaser(cells, { ...buyer, phone })).toBe(true);
+    const uk = [...cells]; uk[3] = "+44 7700 900123";
+    for (const phone of ["07700 900123", "07700-900-123", "+447700900123"]) expect(matchesSoldPurchaser(uk, { ...buyer, phone })).toBe(true);
+    expect(matchesSoldPurchaser(cells, { ...buyer, phone: "0771234568" })).toBe(false);
+  });
+  it("compares the address loosely: the street is enough, case and punctuation ignored", () => {
+    for (const address of ["1 Lake Road", "1 lake road harare zimbabwe", "1, Lake Road. Harare", "1 Lake Road, Harare, Zimbabwe"]) expect(matchesSoldPurchaser(cells, { ...buyer, address })).toBe(true);
+    expect(matchesSoldPurchaser(cells, { ...buyer, address: "9 Other Street, Harare" })).toBe(false);
+  });
+  it("rejects names-only matches and treats a sheet phone with no digits as blank", () => {
     expect(matchesSoldPurchaser(cells, { ...buyer, email: "" })).toBe(false);
     const badPhone = [...cells]; badPhone[3] = "---";
-    expect(matchesSoldPurchaser(badPhone, { ...buyer, phone: "---" })).toBe(false);
+    expect(matchesSoldPurchaser(badPhone, { ...buyer, phone: "---" })).toBe(true);
+    const onlyPhone = [cells[0], cells[1], "", "---", "", cells[5]];
+    expect(matchesSoldPurchaser(onlyPhone, { ...buyer, phone: "---" })).toBe(false);
   });
   it("blocks direct start for Sold from the database row, without any sheet read or listing call", async () => {
     const { store, mutate } = fixture("Sold");
@@ -120,9 +155,11 @@ describe("primary Sold purchaser gate", () => {
     expect(wrong.purchaser).not.toHaveProperty("agreement");
     const result = await resumeSoldPurchaser(store, { ...buyer, match: { idNumber: cells[2], idNumbers: [cells[2]], line1: cells[5] } });
     expect(result.kind).toBe("agreement");
-    const spaced = await resumeSoldPurchaser(store, { ...buyer, match: { idNumber: "63 123456 A 12", line1: cells[5] } });
-    expect(spaced.mismatches?.[0]).toMatch(/^ID or passport for person 1 does not match the offer you submitted\. Use the format saved on your offer/);
-    expect(spaced.purchaser).not.toHaveProperty("agreement");
+    const spaced = await resumeSoldPurchaser(store, { ...buyer, match: { idNumber: "63 123456 a 12", line1: cells[5] } });
+    expect(spaced.mismatches).toBeUndefined();
+    const wrongId = await resumeSoldPurchaser(store, { ...buyer, match: { idNumber: "63 999999 A 12", line1: cells[5] } });
+    expect(wrongId.mismatches?.[0]).toMatch(/^ID or passport for person 1 does not match the offer you submitted\. Check the number against your ID or passport/);
+    expect(wrongId.purchaser).not.toHaveProperty("agreement");
     expect(result.purchaser?.agreement?.quote?.priceCents).toBe(900000);
     expect(result.purchaser?.agreement?.purchaserEmail).toBe(cells[4]);
     expect(store.applicationsForStand).toHaveBeenCalledWith("3033");

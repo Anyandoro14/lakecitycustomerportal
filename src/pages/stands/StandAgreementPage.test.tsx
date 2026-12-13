@@ -12,6 +12,8 @@ vi.mock("@/lib/stand-sales/api", () => ({
   standSalesApi: {
     get: vi.fn(),
     getForPortal: vi.fn(),
+    matchOffer: vi.fn(),
+    resumeSold: vi.fn(),
     acknowledgeAgreement: vi.fn(),
     submitBuyerReturn: vi.fn(),
   },
@@ -57,9 +59,11 @@ describe("agreement signing path", () => {
     const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
     const user = userEvent.setup();
     renderPage();
-    expect(await screen.findByTestId("agreement-review")).toHaveTextContent("Agreement document TBC (OI-144)");
-    expect(screen.getByTestId("agreement-draft-banner")).toHaveTextContent("DRAFT");
-    expect(screen.getByTestId("print-draft-banner")).toHaveTextContent("Agreement document TBC (OI-144)");
+    expect(await screen.findByTestId("print-draft-banner")).toHaveTextContent("DRAFT. This is not a signed Agreement of Sale.");
+    expect(screen.queryByTestId("agreement-review")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("agreement-draft-banner")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("agreement-open-items")).not.toBeInTheDocument();
+    expect(screen.getByTestId("agreement-page").textContent).not.toMatch(/OI-144|TBC|not reconciled|Open item/);
     expect(screen.getByTestId("offshore-print-instructions")).toHaveTextContent("print this agreement on your own computer");
     expect(screen.getByTestId("offshore-print-instructions")).toHaveTextContent("Chigwanda Legal Practitioners, No. 49 The Chase, Mount Pleasant, Harare");
     expect(screen.getByTestId("prepaid-dhl-return")).toHaveTextContent("prepaid DHL return envelope");
@@ -82,7 +86,7 @@ describe("agreement signing path", () => {
     renderPage();
     expect(await screen.findByTestId("in-person-lawyers")).toHaveTextContent("Chigwanda Legal Practitioners, No. 49 The Chase, Mount Pleasant, Harare");
     expect(screen.getByTestId("signing-path")).toHaveTextContent("In person at the lawyers");
-    expect(screen.getByTestId("agreement-review")).toHaveTextContent("Agreement document TBC (OI-144)");
+    expect(await screen.findByTestId("agreement-page")).not.toHaveTextContent(/OI-144|TBC|not reconciled|Open item/);
     expect(screen.queryByTestId("agreement-print-sheet")).not.toBeInTheDocument();
     expect(screen.queryByTestId("print-agreement")).not.toBeInTheDocument();
     expect(screen.queryByTestId("prepaid-dhl-return")).not.toBeInTheDocument();
@@ -98,5 +102,32 @@ describe("agreement signing path", () => {
     expect(screen.queryByTestId("prepaid-dhl-return")).not.toBeInTheDocument();
     expect(screen.queryByTestId("in-person-lawyers")).not.toBeInTheDocument();
     expect(screen.queryByTestId("agreement-choice")).not.toBeInTheDocument();
+  });
+});
+
+describe("from the welcome step", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    saveStandSession({ applicationId: "app-3033", accessToken: "token", standNumber: "3033" });
+  });
+  it("goes straight to Check my details for the buyer holding this stand's session", async () => {
+    vi.mocked(standSalesApi.get).mockResolvedValue({ application: paid("United Kingdom") });
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/stands/3033/agreement", state: { checkDetails: true } }]}>
+        <Routes><Route path="/stands/:standNumber/agreement" element={<StandAgreementPage />} /></Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByTestId("offer-match")).toBeInTheDocument();
+    expect(screen.queryByTestId("agreement-choice")).not.toBeInTheDocument();
+  });
+  it("without a session falls back to the purchaser details link", async () => {
+    sessionStorage.clear();
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/stands/3033/agreement", state: { checkDetails: true } }]}>
+        <Routes><Route path="/stands/:standNumber/agreement" element={<StandAgreementPage />} /></Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByTestId("agreement-page")).toBeInTheDocument();
+    expect(screen.queryByTestId("offer-match")).not.toBeInTheDocument();
   });
 });

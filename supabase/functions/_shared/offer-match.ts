@@ -1,7 +1,8 @@
 // Retype check before the agreement can be printed. Never returns stored values.
 // Names, addresses and countries are compared tolerantly (case, spacing, accents,
-// punctuation, word order, middle names, small typos). IDs keep the saved-format rule.
-import { MAX_OFFER_PEOPLE, isSavedIdFormat } from "./offer-validation.ts";
+// punctuation, word order, middle names, small typos). IDs and passports ignore case,
+// spaces and dashes on both sides ("63 123456 a 12" matches a saved "63-123456-A-12").
+import { MAX_OFFER_PEOPLE, idCompareKey, isSavedIdFormat } from "./offer-validation.ts";
 
 export interface OfferMatchInput {
   /** Person 1. Kept for offers saved before people were listed. */
@@ -23,7 +24,7 @@ function record(value: unknown): Record<string, unknown> {
 }
 function typed(value: unknown): string { return typeof value === "string" ? value.trim() : ""; }
 
-export const ID_FORMAT_REMINDER = "Use the format saved on your offer. Zimbabwe national ID: 63-123456-A-12. Passport: capital letters and digits only, no spaces or dashes, e.g. AB123456.";
+export const ID_FORMAT_REMINDER = "Check the number against your ID or passport. Spaces, dashes and capital letters do not matter, e.g. 63-123456-A-12 or AB123456.";
 
 /** Shown instead of a field-by-field list when there is no saved offer to compare against. */
 export const OFFER_NOT_FOUND = "We couldn't find your submitted offer for this stand. Please contact LakeCity so we can check it for you.";
@@ -53,7 +54,7 @@ export function normalizeText(value: unknown): string {
     .replace(/\s+/g, " ");
 }
 
-function tokens(value: unknown): string[] {
+export function tokens(value: unknown): string[] {
   const text = normalizeText(value);
   return text ? text.split(" ") : [];
 }
@@ -74,7 +75,7 @@ export function levenshtein(a: string, b: string): number {
 }
 
 /** Exact token, or a small typo on a long token: 1 edit for 5 to 7 letters, 2 edits for 8 or more. */
-function tokenMatches(a: string, b: string): boolean {
+export function tokenMatches(a: string, b: string): boolean {
   if (a === b) return true;
   const shortest = Math.min(a.length, b.length);
   if (shortest < 5) return false;
@@ -82,7 +83,7 @@ function tokenMatches(a: string, b: string): boolean {
 }
 
 /** Every token of "small" pairs with a different token of "large", in any order. */
-function tokensWithin(small: string[], large: string[]): boolean {
+export function tokensWithin(small: string[], large: string[]): boolean {
   const used = new Set<number>();
   return small.every((token) => {
     const index = large.findIndex((candidate, i) => !used.has(i) && tokenMatches(token, candidate));
@@ -197,13 +198,14 @@ export function offerMismatches(offer: unknown, input: Partial<OfferMatchInput> 
   const failed: string[] = [];
   const fail = (label: string) => { if (!failed.includes(label)) failed.push(label); };
   const checkId = (label: string, stored: unknown, value: unknown) => {
-    if (typeof stored === "string" && stored.trim() !== typed(value)) fail(label);
+    if (typeof stored === "string" && idCompareKey(stored) !== idCompareKey(value)) fail(label);
   };
   // Every purchaser's ID is checked in order, in the saved format. A blank for a saved
   // person, or an entry for a person who was not saved, is a mismatch.
   const typedIds = Array.isArray(entry.idNumbers) ? entry.idNumbers.slice(0, MAX_OFFER_PEOPLE).map(typed) : [];
   if (!typedIds[0]) typedIds[0] = typed(entry.idNumber);
   const people = Array.isArray(saved.people) ? saved.people.map(record) : [];
+  // Only a reminder: a different format no longer causes the mismatch itself.
   const badFormat = typedIds.some((value) => value !== "" && !isSavedIdFormat(value));
   for (let index = 0; index < Math.max(people.length, typedIds.length, 1); index += 1) {
     const person = people[index];

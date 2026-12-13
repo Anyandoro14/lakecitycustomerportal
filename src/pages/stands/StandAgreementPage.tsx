@@ -14,8 +14,7 @@ import { AGREEMENT_PRINT_CSS } from "@/lib/stand-sales/agreement-print";
 import { standSalesApi, type AgreementPurchaser, type ApplicationView, type StandQuote } from "@/lib/stand-sales/api";
 import { AGREEMENT_STATUS_LABEL } from "@/lib/stand-sales/agreement-labels";
 import {
-  AGREEMENT_DRAFT_BANNER,
-  AGREEMENT_REVIEW_DOCUMENT_LABEL,
+  AGREEMENT_PLACEHOLDER_NOTICE,
   inPersonSigningLine,
   offshorePrintInstructions,
   prepaidDhlReturnLine,
@@ -84,12 +83,16 @@ function ReservationAgreementPage() {
 export default function StandAgreementPage() {
   const { standNumber = "" } = useParams();
   const location = useLocation();
-  const purchaser = (location.state as { purchaser?: AgreementPurchaser } | null)?.purchaser;
+  const state = location.state as { purchaser?: AgreementPurchaser; checkDetails?: boolean } | null;
+  const purchaser = state?.purchaser;
+  const session = readStandSession();
   // The retired sample stand never shows an agreement; its URLs go to Find your stand.
   if (standNumber === SAMPLE_STAND_NUMBER) return <Navigate to="/stands" replace />;
   // A sold-stand resume carries the verified purchaser and uses the retype-and-print sheet.
   // A saved wizard session keeps the wet-signature path, quote, and prepaid DHL step.
   if (purchaser?.standNumber === standNumber) return <ReservationAgreementPage />;
+  // From the welcome step the buyer still holds this stand's session: go straight to Check my details.
+  if (state?.checkDetails && session?.standNumber === standNumber) return <ReservationAgreementPage />;
   return <WizardSigningAgreementPage />;
 }
 
@@ -232,13 +235,8 @@ function WizardSigningAgreementPage() {
                   </section>
                 )}
                 {application.agreementDocument && (
-                  <>
-                    <p className="no-print text-sm" data-testid="agreement-open-items">Open item: this lawyer template prices the stand exclusive of VAT and later calls for 15% VAT, a 10% endowment fee, and a USD 525 drawing cost. The wizard quote is inclusive of 15.5% VAT, with a USD 500 legal fee. Those figures are not reconciled.</p>
-                    <pre className="whitespace-pre-wrap text-sm" data-testid="agreement-document">{application.agreementDocument}</pre>
-                  </>
+                  <pre className="whitespace-pre-wrap text-sm" data-testid="agreement-document">{application.agreementDocument}</pre>
                 )}
-                <p data-testid="agreement-draft-banner">{AGREEMENT_DRAFT_BANNER}</p>
-                <p data-testid="agreement-review">{AGREEMENT_REVIEW_DOCUMENT_LABEL}</p>
                 {status === "action_required" && application.actionMessage && <p>{application.actionMessage}</p>}
                 {path === "country_required" && (
                   <p data-testid="country-required">Country required. Your residential country is missing or unknown, so LakeCity has not chosen a signing path.</p>
@@ -308,13 +306,12 @@ function PrintAgreement(props: { standNumber: string; fullName: string; quote?: 
       <style>{AGREEMENT_PRINT_CSS}</style>
       {!props.documentText && <p className="draft-watermark" aria-hidden="true">DRAFT</p>}
       <div className="relative space-y-4">
-        {!props.documentText && <p className="draft-banner" data-testid="print-draft-banner">{AGREEMENT_DRAFT_BANNER}</p>}
+        {!props.documentText && <p className="draft-banner" data-testid="print-draft-banner">{AGREEMENT_PLACEHOLDER_NOTICE}</p>}
         <button type="button" className="no-print rounded-md border border-black px-4 py-2" data-testid="print-agreement" onClick={() => window.print()}>
           Print
         </button>
         {!props.documentText && <h1 className="font-display text-3xl">Agreement of Sale</h1>}
         {!props.documentText && <p data-testid="offshore-print-instructions">{offshorePrintInstructions()}</p>}
-        {!props.documentText && <h2 className="text-xl font-semibold">{AGREEMENT_REVIEW_DOCUMENT_LABEL}</h2>}
         {!props.documentText && <p>No Agreement of Sale has been issued. This page is a draft placeholder. It is not a contract and it is not a signed agreement.</p>}
         {!props.documentText && <p>Stand {props.standNumber}. Purchaser {props.fullName}.</p>}
         {props.quote && (

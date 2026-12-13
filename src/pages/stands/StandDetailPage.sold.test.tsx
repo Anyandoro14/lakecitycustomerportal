@@ -47,6 +47,13 @@ describe("Sold wizard resume", () => {
     expect(api.start).not.toHaveBeenCalled();
     expect(api.saveDraft).not.toHaveBeenCalled();
   });
+  it("shows a format hint under every resume field", async () => {
+    open();
+    await screen.findByLabelText("First name");
+    for (const id of ["purchaserFirstName", "purchaserSurname", "purchaserId", "purchaserAddress", "contactEmail", "contactPhone"]) expect(screen.getByTestId(`${id}-help`)).toBeInTheDocument();
+    expect(screen.getByTestId("purchaserId-help")).toHaveTextContent("Spaces, dashes and capitals don't matter");
+    expect(screen.getByTestId("contactPhone-help")).toHaveTextContent("077 123 4567");
+  });
   it.each(["Reserved", "", "Sold - Cash", "Sold — Cash"])("retains the stop for %j", async (status) => {
     api.listStands.mockResolvedValue({ stands: [{ standNumber: "3033", sizeSqm: 200, available: false, status }] });
     open();

@@ -7,8 +7,11 @@ import {
   idFormatHelp,
   idFileError,
   idFileHelperText,
+  idCompareKey,
   identityError,
   luhnValid,
+  normalizeIdInput,
+  signatureKey,
   offerFieldErrors,
   postalCodeError,
   slicePeople,
@@ -138,5 +141,29 @@ describe("ID saved exactly as typed", () => {
     expect(idFormatHelp({ documentType: "passport", issuingCountry: "ZW" })).toBe("Passport format: capital letters and digits only, no spaces or dashes, e.g. AB123456.");
     expect(idFormatHelp({ documentType: "national_id", issuingCountry: "ZA" })).toMatch(/13 digits, no spaces/);
     expect(idFormatHelp({ documentType: "national_id", issuingCountry: "GB" })).toMatch(/no spaces/);
+  });
+});
+
+describe("ID input tidying and signature compare", () => {
+  const zw = { documentType: "national_id", issuingCountry: "ZW" };
+  const passport = { documentType: "passport", issuingCountry: "GB" };
+  it("turns common Zimbabwe ID spellings into the saved format", () => {
+    for (const typed of ["63 123456 A 12", "63-123456 a 12", "63123456A12", "63 - 1234567 - a - 12"]) {
+      const out = normalizeIdInput(typed, zw);
+      expect(identityError({ ...zw, idNumber: out })).toBeNull();
+    }
+    expect(normalizeIdInput("63 123456 A 12", zw)).toBe("63-123456-A-12");
+    expect(normalizeIdInput("63-12", zw)).toBe("63-12");
+  });
+  it("strips spaces and dashes from passports and upper-cases them", () => {
+    expect(normalizeIdInput("ab 123-456", passport)).toBe("AB123456");
+    expect(identityError({ ...passport, idNumber: normalizeIdInput("ab 123-456", passport) })).toBeNull();
+  });
+  it("compares IDs without case, spaces or dashes", () => {
+    expect(idCompareKey("63-123456-A-12")).toBe(idCompareKey(" 63 123456 a 12 "));
+    expect(idCompareKey("AB 123-456")).toBe("AB123456");
+  });
+  it("collapses whitespace in the typed signature", () => {
+    expect(signatureKey("  Tariro   Jane  MOYO ")).toBe(signatureKey("tariro jane moyo"));
   });
 });

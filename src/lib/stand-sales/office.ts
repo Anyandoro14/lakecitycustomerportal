@@ -22,6 +22,9 @@ export const AGREEMENT_REVIEW_DOCUMENT_URL = "https://example.invalid/agreement-
 /** Shown on screen and in print. There is no issued agreement document yet. */
 export const AGREEMENT_REVIEW_DOCUMENT_LABEL = "Agreement document TBC (OI-144)";
 
+/** Customer-facing line on the printable placeholder. No internal references. */
+export const AGREEMENT_PLACEHOLDER_NOTICE = "DRAFT. This is not a signed Agreement of Sale.";
+
 export const AGREEMENT_DRAFT_BANNER = "DRAFT — Agreement document TBC (OI-144). This is not a signed Agreement of Sale.";
 
 /**

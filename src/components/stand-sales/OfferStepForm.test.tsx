@@ -56,7 +56,7 @@ describe("offer step people", () => {
     expect(document.body.innerHTML).not.toMatch(/id="[^"]*pass/i);
   }, 20000);
 
-  it("shows the saved format under every person's ID field and refuses a spaced ID", async () => {
+  it("shows the saved format under every person's ID field and tidies common ID formats as typed", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
     render(<Harness onSubmit={onSubmit} />);
@@ -68,11 +68,13 @@ describe("offer step people", () => {
     expect(ids[0]).toHaveAccessibleDescription(zimbabwe);
     await user.selectOptions(screen.getAllByLabelText("Document")[1], "passport");
     expect(screen.getByTestId("personIdNumber_2-help")).toHaveTextContent("Passport format: capital letters and digits only, no spaces or dashes, e.g. AB123456.");
-    await user.type(ids[0], "63 123456 A 12");
-    expect(ids[0]).toHaveValue("63 123456 A 12");
-    expect(screen.getByText("Enter your Zimbabwe national ID in this format: 63-123456-A-12 (digits, capital letter, dashes, no spaces).")).toBeInTheDocument();
-    await user.type(ids[1], "AB 123456");
-    expect(screen.getByText("Enter your passport number in capital letters and digits only, with no spaces or dashes, up to 9 characters, e.g. AB123456.")).toBeInTheDocument();
+    await user.type(ids[0], "63 123456 a 12");
+    expect(ids[0]).toHaveValue("63-123456-A-12");
+    expect(ids[0]).toHaveAttribute("autocapitalize", "characters");
+    expect(screen.queryByTestId("personIdNumber_1-error")).not.toBeInTheDocument();
+    await user.type(ids[1], "ab 123-456");
+    expect(ids[1]).toHaveValue("AB123456");
+    expect(screen.queryByTestId("personIdNumber_2-error")).not.toBeInTheDocument();
     expect(screen.getByTestId("continue-to-payment")).toBeDisabled();
     expect(onSubmit).not.toHaveBeenCalled();
   }, 20000);
@@ -84,13 +86,13 @@ describe("offer step people", () => {
     expect(input).toHaveClass("lc-file-native");
     expect(screen.getByText("Upload a photo of the ID or passport")).toBeInTheDocument();
     expect(screen.getByText("JPEG, PNG, HEIC, HEIF or PDF, under 250 MB.")).toBeInTheDocument();
-    expect(screen.getByText("Add a photo of the ID or passport for person 1.")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Add a photo of the ID or passport for person 1.");
 
     const tooBig = new File(["x"], "AN PASSPORT.jpg", { type: "image/jpeg" });
     Object.defineProperty(tooBig, "size", { value: ID_FILE_MAX_BYTES + 1 });
     await user.upload(input, tooBig);
     expect(screen.getByRole("alert")).toHaveTextContent("That file is too large. Use a photo or PDF under 250 MB.");
-    expect(screen.queryByText("Add a photo of the ID or passport for person 1.")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).not.toHaveTextContent("Add a photo of the ID or passport for person 1.");
 
     const photo = new File(["id"], "AN PASSPORT.jpg", { type: "image/jpeg" });
     await user.upload(input, photo);
@@ -99,6 +101,6 @@ describe("offer step people", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Remove" }));
     expect(screen.queryByText("AN PASSPORT.jpg")).not.toBeInTheDocument();
-    expect(screen.getByText("Add a photo of the ID or passport for person 1.")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Add a photo of the ID or passport for person 1.");
   });
 });
