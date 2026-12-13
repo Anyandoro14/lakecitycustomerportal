@@ -293,11 +293,11 @@ export async function buildOfferLetterPdf(input: OfferLetterInput, logoJpeg: Uin
   const pay: Cell[][] = [
     [P("<b>ZikiMall</b>", S.cell), P(esc(ZIKIMALL_REGION_NOTE) + "<br/>" + esc(steps) + "<br/>" + esc(zikimallProofNote(input.standNumber.trim())), S.cell)],
     [P(`<b>Bank deposit (${BANK_NAME})</b>`, S.cell), P(
-      `Deposit or transfer the amount due to the LakeCity ${BANK_NAME} account, then send us your proof of payment on WhatsApp.<br/>Bank: ${BANK_NAME} · Account number: ${BANK_ACCOUNT_NUMBER}<br/>1. Deposit at any bank branch, or make a transfer, to the ${BANK_NAME} account ${BANK_ACCOUNT_NUMBER}. 2. Use your stand number ${stand} as the reference. 3. Pay the exact amount due: ${due}. 4. Keep the deposit slip or transfer confirmation. It is your proof of payment.`,
+      `Deposit or transfer the amount due to the LakeCity ${BANK_NAME} account, then email your proof of payment to ${PROOF_OF_PAYMENT_EMAIL}.<br/>Bank: ${BANK_NAME} · Account number: ${BANK_ACCOUNT_NUMBER}<br/>1. Deposit at any bank branch, or make a transfer, to the ${BANK_NAME} account ${BANK_ACCOUNT_NUMBER}. 2. Use your stand number ${stand} as the reference. 3. Pay the exact amount due: ${due}. 4. Keep the deposit slip or transfer confirmation. It is your proof of payment.`,
       S.cell,
     )],
     [P("<b>EcoCash</b>", S.cell), P(
-      `Pay the amount due to the LakeCity EcoCash merchant code, then send us your proof of payment on WhatsApp.<br/>Merchant code: ${ECOCASH_MERCHANT_CODE}<br/>1. Open your EcoCash menu or app and choose to pay a merchant. 2. Enter the merchant code ${ECOCASH_MERCHANT_CODE}. 3. Enter the exact amount due: ${due}. 4. Keep the confirmation SMS. It is your proof of payment.`,
+      `Pay the amount due to the LakeCity EcoCash merchant code, then email your proof of payment to ${PROOF_OF_PAYMENT_EMAIL}.<br/>Merchant code: ${ECOCASH_MERCHANT_CODE}<br/>1. Open your EcoCash menu or app and choose to pay a merchant. 2. Enter the merchant code ${ECOCASH_MERCHANT_CODE}. 3. Enter the exact amount due: ${due}. 4. Keep the confirmation SMS. It is your proof of payment.`,
       S.cell,
     )],
   ];

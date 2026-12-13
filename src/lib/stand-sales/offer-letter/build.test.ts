@@ -58,6 +58,14 @@ describe("Offer to Purchase PDF (locked format)", () => {
     expect(all).toContain("How to Pay the Amount Due Now (USD 2,250.00)");
   });
 
+  it("sends bank deposit and EcoCash proof of payment to accounts@, never to a WhatsApp number", async () => {
+    const all = (await render()).pages.join(" ");
+    expect(all).toContain("then email your proof of payment to accounts@lakecity.co.zw.");
+    expect(all).toContain("After paying, email your proof of payment to accounts@lakecity.co.zw. Make sure to let us know your name and stand number.");
+    expect(all.match(/email your proof of payment to accounts@lakecity\.co\.zw/g)?.length).toBeGreaterThanOrEqual(4);
+    expect(all).not.toMatch(/7567|WhatsApp|Proof of payment must be sent/);
+  });
+
   it("keeps the locked wording", async () => {
     const all = (await render()).pages.join(" ");
     expect(all).toContain("I agree that in the event of my offer being accepted I will pay a NON-REFUNDABLE fee of $500.00 (Five Hundred United States Dollars) for Agreement of Sale preparation to Chigwanda Legal Practitioners.");
@@ -84,11 +92,11 @@ describe("Offer to Purchase PDF (locked format)", () => {
     for (const name of OFFER_LETTER_FIELD_NAMES.slice(0, 12)) expect(pageOf(name)).toBe(0);
     for (const name of OFFER_LETTER_FIELD_NAMES.slice(12)) expect(pageOf(name)).toBe(3);
     const rect = (name: string) => (doc.getForm().getField(name) as PDFTextField).acroField.getWidgets()[0].getRectangle();
-    // Same boxes as the reference (add_fields_3567.py), to the hundredth of a point.
+    // Same boxes as the reference (add_fields_3567.py), to the hundredth of a point. The page-4 boxes sit 13 pt lower than before 12 Dec 2026 because the proof-of-payment note now wraps to two lines.
     expect(rect("purchaser_dob")).toMatchObject({ x: 202.4, y: 513.34 });
     expect(rect("nok_alt_address").y).toBeCloseTo(161.34, 1);
-    expect(rect("signed_at_place")).toMatchObject({ x: 94.25, y: 633.53 });
-    expect(rect("warwickshire_date").y).toBeCloseTo(493.33, 1);
+    expect(rect("signed_at_place")).toMatchObject({ x: 94.25, y: 620.53 });
+    expect(rect("warwickshire_date").y).toBeCloseTo(480.33, 1);
   });
 
   it("prefills ID and source of funds from the offer into their fillable fields", async () => {

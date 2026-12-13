@@ -5,8 +5,6 @@ import {
   BANK_NAME,
   ECOCASH_MERCHANT_CODE,
   PROOF_OF_PAYMENT_NOTE,
-  PROOF_OF_PAYMENT_WHATSAPP_DISPLAY,
-  PROOF_OF_PAYMENT_WHATSAPP_E164,
   TANAKA_WHATSAPP_E164,
   buildAlternatePaymentMessage,
   buildProofOfPaymentMessage,
@@ -22,26 +20,24 @@ describe("Zimbabwe payment details", () => {
     expect(ECOCASH_MERCHANT_CODE).toBe("026042");
     expect(BANK_NAME).toBe("CABS");
     expect(BANK_ACCOUNT_NUMBER).toBe("1129888509");
-    expect(PROOF_OF_PAYMENT_WHATSAPP_E164).toBe("263779077567");
-    expect(PROOF_OF_PAYMENT_WHATSAPP_DISPLAY).toBe("+263 77907 7567");
     expect(PROOF_OF_PAYMENT_NOTE).toBe(
-      "Proof of payment must be sent to +263 77907 7567. Make sure to let us know your name and stand number.",
+      "After paying, email your proof of payment to accounts@lakecity.co.zw. Make sure to let us know your name and stand number.",
     );
+    expect(PROOF_OF_PAYMENT_NOTE).toContain("email your proof of payment to accounts@lakecity.co.zw");
+    expect(PROOF_OF_PAYMENT_NOTE).not.toMatch(/7567|WhatsApp/);
   });
 
-  it("sends alternate-payment requests to Tanaka and proof of payment to the payments WhatsApp", () => {
+  it("sends alternate-payment requests to Tanaka on WhatsApp, and proof of payment to the accounts email", () => {
     expect(TANAKA_WHATSAPP_E164).toBe("263789006266");
     expect(ALTERNATE_PAYMENT_WHATSAPP_E164).toBe("263789006266");
     expect(buildWhatsAppUrl(ALTERNATE_PAYMENT_WHATSAPP_E164, "Hi").startsWith("https://wa.me/263789006266?text=")).toBe(true);
-    expect(PROOF_OF_PAYMENT_WHATSAPP_E164).toBe("263779077567");
-    expect(buildWhatsAppUrl(PROOF_OF_PAYMENT_WHATSAPP_E164, "Hi").startsWith("https://wa.me/263779077567?text=")).toBe(true);
   });
 });
 
 describe("WhatsApp links and messages", () => {
   it("builds an encoded wa.me link", () => {
-    const url = buildWhatsAppUrl("263779077567", "Name: Tari & Co\nStand number: 3076");
-    expect(url).toBe("https://wa.me/263779077567?text=Name%3A%20Tari%20%26%20Co%0AStand%20number%3A%203076");
+    const url = buildWhatsAppUrl("263789006266", "Name: Tari & Co\nStand number: 3076");
+    expect(url).toBe("https://wa.me/263789006266?text=Name%3A%20Tari%20%26%20Co%0AStand%20number%3A%203076");
     expect(decodeURIComponent(url.split("?text=")[1])).toBe("Name: Tari & Co\nStand number: 3076");
   });
 

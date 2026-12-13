@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Check, Clock, Copy, Info, Loader2, MessageCircle } from "lucide-react";
+import { ArrowLeft, Check, Clock, Copy, Info, Loader2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PreviewBanner } from "@/components/stand-sales/PreviewBanner";
 import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
@@ -12,14 +12,13 @@ import {
   ECOCASH_MERCHANT_CODE,
   PENDING_CONFIRMATION_MESSAGE,
   PROOF_OF_PAYMENT_NOTE,
-  PROOF_OF_PAYMENT_WHATSAPP_E164,
   UNLOCK_NOTICE,
   buildProofOfPaymentMessage,
-  buildWhatsAppUrl,
   markProofSent,
   readProofSent,
   type LocalPaymentMethod,
 } from "@/lib/stand-sales/payment-options";
+import { PROOF_OF_PAYMENT_EMAIL, proofMailtoWith } from "@/lib/stand-sales/proof-of-payment";
 import { readStandSession } from "@/lib/stand-sales/session";
 import { wizardPreviewActive } from "@/lib/stand-sales/wizard-preview";
 import ecocashHeader from "@/assets/stand-sales/ecocash-header.jpg";
@@ -45,7 +44,7 @@ const CONTENT: Record<Variant, {
     image: ecocashHeader,
     bannerLabel: "EcoCash",
     title: "Pay with EcoCash",
-    intro: "Pay the amount due to the LakeCity EcoCash merchant code, then send us your proof of payment on WhatsApp.",
+    intro: "Pay the amount due to the LakeCity EcoCash merchant code, then email your proof of payment to " + PROOF_OF_PAYMENT_EMAIL + ".",
     otherPath: "bank-deposit",
     otherLabel: "Pay by bank deposit instead",
     steps: (amount) => [
@@ -61,7 +60,7 @@ const CONTENT: Record<Variant, {
     image: bankHeader,
     bannerLabel: "Bank deposit",
     title: "Local payment in Zimbabwe (bank deposit)",
-    intro: "Deposit or transfer the amount due to the LakeCity CABS account, then send us your proof of payment on WhatsApp.",
+    intro: "Deposit or transfer the amount due to the LakeCity CABS account, then email your proof of payment to " + PROOF_OF_PAYMENT_EMAIL + ".",
     otherPath: "ecocash",
     otherLabel: "Pay with EcoCash instead",
     steps: (amount, standNumber) => [
@@ -159,8 +158,8 @@ export function LocalPaymentPage({ variant }: { variant: Variant }) {
 
   const name = preview ? "Test Client" : application?.fullName?.trim() || "";
   const amount = formatMoney(DUE_NOW_CENTS);
-  const proofUrl = buildWhatsAppUrl(
-    PROOF_OF_PAYMENT_WHATSAPP_E164,
+  const proofUrl = proofMailtoWith(
+    `Proof of payment, stand ${standNumber}`,
     buildProofOfPaymentMessage({ name, standNumber, method: content.method, amount }),
   );
 
@@ -206,7 +205,7 @@ export function LocalPaymentPage({ variant }: { variant: Variant }) {
               <dd className="font-display text-3xl !text-[var(--lc-gold-top)]" data-testid="summary-amount">{amount}</dd>
             </div>
           </dl>
-          <p className="mt-4 text-sm text-[var(--lc-soft)]">Quote your name and stand number when you send proof of payment.</p>
+          <p className="mt-4 text-sm text-[var(--lc-soft)]">Quote your name and stand number when you email proof of payment.</p>
         </section>
 
         <section className="lc-glass lc-fade-up lc-stagger-1 space-y-4 p-6 sm:p-8" aria-labelledby="payment-details-heading" data-testid="payment-details">
@@ -233,9 +232,9 @@ export function LocalPaymentPage({ variant }: { variant: Variant }) {
           <h2 id="proof-heading" className="font-display text-2xl">Send your proof of payment</h2>
           <p className="text-sm font-medium text-[var(--lc-cream)]" data-testid="proof-note">{PROOF_OF_PAYMENT_NOTE}</p>
           <Button asChild size="lg" className="lc-btn-gold h-14 w-full text-base">
-            <a href={proofUrl} target="_blank" rel="noopener noreferrer" data-testid="send-proof-whatsapp">
-              <MessageCircle className="mr-2 h-5 w-5" aria-hidden="true" />
-              Send proof of payment on WhatsApp
+            <a href={proofUrl} data-testid="send-proof-email">
+              <Mail className="mr-2 h-5 w-5" aria-hidden="true" />
+              Email proof of payment to {PROOF_OF_PAYMENT_EMAIL}
             </a>
           </Button>
           <Button
