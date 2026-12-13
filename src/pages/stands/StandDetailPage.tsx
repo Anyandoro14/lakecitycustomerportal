@@ -199,9 +199,6 @@ export default function StandDetailPage() {
   return (
     <WizardFrame step={step === "contact" ? 0 : 1} backdrop={WIZARD_BACKDROPS.offer}>
       <Link to="/stands" className="text-sm text-[var(--lc-soft)] hover:text-[var(--lc-cream)]">← All stands</Link>
-      <Button asChild variant="outline" className="lc-btn-outline ml-4 mt-4 sm:mt-0">
-        <Link to="/stands/0000/agreement">View sample agreement</Link>
-      </Button>
       {loading && <Loader2 className="mt-8 h-6 w-6 animate-spin text-[var(--lc-gold-top)]" aria-label="Loading stand" />}
       {error && <p className="mt-8">{error}</p>}
       {!loading && !error && !stand && <p className="mt-8">Stand {standNumber} was not found.</p>}
