@@ -1,6 +1,9 @@
 // LakeCity stand campaign pricing. One quoteStand() in integer cents.
 // Price = round(m² × 45 × 100) cents, VAT inclusive. Deposit and legal fee are fixed.
 // The legal fee is added to the amount due now and is not taken off the balance.
+// VAT follows the Kumvura sheet's Inventory tab: VAT = 15.5% OF the VAT-inclusive price (column Q = P × 0.155),
+// and price excluding VAT = price − VAT (column R). Owner decision, 12 December 2026. vatSplit() is the only
+// place that computes it; the offer letter, the portal and the emails all go through it.
 
 export const VAT_RATE_BPS = 1550;
 export const DOWN_PAYMENT_CENTS = 175000;
@@ -20,6 +23,15 @@ export const DUE_NOW_CENTS = DOWN_PAYMENT_CENTS + LEGAL_FEE_CENTS;
 export const DUE_AT_START_USD = DUE_NOW_CENTS / 100;
 /** Source for buyer-facing campaign prices. */
 export const SALE_PRICE_CITATION = "LC-SAL-POL-002, 4 December 2026";
+
+/** VAT as a share of the VAT-inclusive price: 155 per mille = 15.5%. Same figure as VAT_RATE_BPS (1550 bps). */
+const VAT_PER_MILLE = VAT_RATE_BPS / 10;
+
+/** The sheet's VAT split of a VAT-inclusive price in cents. 54,000.00 gives VAT 8,370.00 and 45,630.00 excl. VAT. */
+export function vatSplit(priceCents: number): { vatCents: number; netCents: number } {
+  const vatCents = Math.round((priceCents * VAT_PER_MILLE) / 1000);
+  return { vatCents, netCents: priceCents - vatCents };
+}
 
 export interface StandQuote {
   sizeSqm: number;
@@ -41,8 +53,7 @@ export interface StandQuote {
 
 export function quoteStand(sizeSqm: number): StandQuote {
   const price = Math.round(sizeSqm * 45 * 100);
-  const net = Math.round(price * 1000 / 1155);
-  const vat = price - net;
+  const { vatCents: vat, netCents: net } = vatSplit(price);
   const deposit = DOWN_PAYMENT_CENTS;
   const legalFee = LEGAL_FEE_CENTS;
   const dueNow = deposit + legalFee;
@@ -98,8 +109,8 @@ export function quoteFromOffer(offer: unknown): StandQuote | null {
     pricePerSqmCents: row.pricePerSqmCents as number,
     vatRateBps: row.vatRateBps,
     priceCents: row.priceCents as number,
-    netCents: row.netCents as number,
-    vatCents: row.vatCents as number,
+    // Quotes saved before 12 Dec 2026 hold VAT worked out as price ÷ 1.155. The price is fixed, so show the sheet's split.
+    ...vatSplit(row.priceCents as number),
     depositCents: row.depositCents as number,
     legalFeeCents: row.legalFeeCents as number,
     dueNowCents: row.dueNowCents as number,

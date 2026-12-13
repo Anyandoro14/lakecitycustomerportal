@@ -92,7 +92,7 @@ describe("agreement printing after payment", () => {
     expect(printAgreement).toHaveBeenCalledWith(sheet);
     const text = sheet.textContent ?? "";
     expect(text).toContain("The date of sale is 2 December 2026, the date the purchaser submitted the offer for this stand.");
-    for (const value of ["Test Client", "1 Test Road, Harare, Zimbabwe", "$22,500.00", "$1,750.00", "$20,750.00", "$432.29", "$432.37", "FORTY EIGHT (48) months", "due on the 5th of each month, with effect from 5 December 2026", INK_INSTRUCTION]) expect(text).toContain(value);
+    for (const value of ["Test Client", "1 Test Road, Harare, Zimbabwe", "$22,500.00", "$1,750.00", "$20,750.00", "$432.29", "$432.37", "FORTY EIGHT (48) months", "due on the 5th of each month, with effect from 5 January 2027", INK_INSTRUCTION]) expect(text).toContain(value);
     expect(text.match(/SIGNED AT Harare/g)).toHaveLength(1);
     expect(text).toContain("THUS DONE AND SIGNED AT ____________________ THIS");
     expect(text).toContain("USD$500.00");

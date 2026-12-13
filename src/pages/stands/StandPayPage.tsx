@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { PaymentPanel } from "@/components/stand-sales/PaymentPanel";
 import { PreviewBanner } from "@/components/stand-sales/PreviewBanner";
 import { PriceBreakdown } from "@/components/stand-sales/PriceBreakdown";
+import { OfferLetterDownload } from "@/components/stand-sales/OfferLetterDownload";
 import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { StandSalesApiError, standSalesApi, type ApplicationView, type PaymentView } from "@/lib/stand-sales/api";
 import { clearProofSent, readProofSent } from "@/lib/stand-sales/payment-options";
@@ -154,6 +155,7 @@ export default function StandPayPage() {
     return (
       <WizardFrame step={2} backdrop={WIZARD_BACKDROPS.pay}>
         <PreviewBanner />
+        <div className="mb-6"><OfferLetterDownload preview standNumber={standNumber} /></div>
         <PaymentPanel standNumber={standNumber} amountCents={DUE_NOW_CENTS} paid={false} customer={{ name: "Test Client" }} pendingConfirmation={Boolean(readProofSent(standNumber))} result={null} error={null} busy={false} simulationAllowed={false} onPay={() => undefined} onCheck={() => undefined} onClear={() => undefined} onSelectMethod={selectMethod} />
       </WizardFrame>
     );
@@ -177,6 +179,7 @@ export default function StandPayPage() {
       {loading ? <Loader2 className="h-6 w-6 animate-spin text-[var(--lc-gold-top)]" aria-label="Loading payment" /> : (
         <div className="space-y-6">
           {application?.quote && <PriceBreakdown quote={application.quote} testId="pay-price-breakdown" />}
+          <OfferLetterDownload application={application} standNumber={standNumber} />
           <PaymentPanel
           standNumber={standNumber}
           amountCents={application?.quote?.dueNowCents ?? 0}

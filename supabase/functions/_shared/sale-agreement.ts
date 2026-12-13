@@ -5,6 +5,7 @@
 
 import { HARE_OFFICE_ADDRESS } from "./stand-sales-office.ts";
 import { formatUsd, type StandQuote } from "./stand-pricing.ts";
+import { firstInstalmentDue, longDate } from "./instalment-dates.ts";
 
 export type { StandQuote };
 
@@ -66,19 +67,14 @@ export function formatOfferDate(iso: string | null | undefined): string | null {
   return `${parts.day} ${MONTHS[parts.month - 1]} ${parts.year}`;
 }
 
-/** The first 5th on or after the offer date. An offer after the 5th starts the following month. */
+/**
+ * The first instalment: the 5th of the calendar month after the offer date, the same rule as the Offer to Purchase
+ * letter (instalment-dates.ts). 12 Dec 2026 gives "5 January 2027"; an offer on 3 Mar gives "5 April"; every
+ * December offer rolls to January, whatever the day.
+ */
 export function firstInstalmentDate(iso: string | null | undefined): string | null {
   const parts = calendarParts(iso);
-  if (!parts) return null;
-  let { year, month, day } = parts;
-  if (day > 5) {
-    month += 1;
-    if (month > 12) {
-      month = 1;
-      year += 1;
-    }
-  }
-  return `5 ${MONTHS[month - 1]} ${year}`;
+  return parts ? longDate(firstInstalmentDue(parts)) : null;
 }
 
 function instalmentClause(quote: StandQuote | null, offerSubmittedAt: string | null | undefined): string {

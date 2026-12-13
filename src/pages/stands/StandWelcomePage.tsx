@@ -6,6 +6,7 @@ import { PreviewBanner } from "@/components/stand-sales/PreviewBanner";
 import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { PriceBreakdown } from "@/components/stand-sales/PriceBreakdown";
+import { OfferLetterDownload } from "@/components/stand-sales/OfferLetterDownload";
 import { standSalesApi, type ApplicationView, type PaymentView } from "@/lib/stand-sales/api";
 import { formatMoney } from "@/lib/stand-sales/money";
 import { readStandSession } from "@/lib/stand-sales/session";
@@ -53,6 +54,7 @@ export default function StandWelcomePage() {
             <div className="lc-row"><dt>Reference</dt><dd>PREVIEW</dd></div>
             <div className="lc-row"><dt>Paid on</dt><dd>{today}</dd></div>
           </dl>
+          <div className="mx-auto mt-6 max-w-md"><OfferLetterDownload preview standNumber={standNumber} /></div>
           <Button asChild className="lc-btn-gold mt-8 h-12 px-8 text-base">
             <Link to={`/stands/${standNumber}/agreement`} data-testid="welcome-agreement-cta">Continue to your agreement</Link>
           </Button>
@@ -87,6 +89,7 @@ export default function StandWelcomePage() {
             <div className="lc-row"><dt>Reference</dt><dd>{application.paymentReference}</dd></div>
             <div className="lc-row"><dt>Paid on</dt><dd>{application.paidAt?.slice(0, 10)}</dd></div>
           </dl>
+          <div className="mx-auto mt-6 max-w-md"><OfferLetterDownload application={application} standNumber={standNumber} /></div>
           {secondCharge && (
             <Alert variant="destructive" className="mt-6 border-[var(--lc-input)] bg-[var(--lc-raised)] text-left text-[var(--lc-cream)]" data-testid="welcome-second-charge">
               <AlertTitle>{secondCharge.title}</AlertTitle>
