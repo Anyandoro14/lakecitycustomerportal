@@ -319,6 +319,43 @@ All colors MUST be HSL.
   .lc-wizard input[type="checkbox"] { accent-color: var(--lc-gold); width: 1.125rem; height: 1.125rem; margin-top: 0.125rem; }
   .lc-wizard label { color: var(--lc-soft); }
 
+  /* Offer step: Source of Funds textarea and the Offer to Purchase terms. Layout only. */
+  .lc-wizard textarea {
+    font-size: 16px;
+    line-height: 1.5;
+    min-height: 7rem;
+    padding: 0.75rem 1rem;
+    background: var(--lc-surface);
+    border-color: var(--lc-input);
+    color: var(--lc-cream);
+    border-radius: 0.75rem;
+  }
+  .lc-wizard textarea:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--lc-page), 0 0 0 4px var(--lc-gold-top);
+  }
+  .lc-wizard select { font-size: 16px; }
+  .lc-wizard [data-testid="offer-terms"] fieldset { padding: 1rem; }
+  .lc-wizard [data-testid="offer-terms"] fieldset > legend {
+    float: left;
+    width: 100%;
+    margin: 0 0 0.75rem;
+    padding: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--lc-cream);
+  }
+  .lc-wizard [data-testid="offer-terms"] fieldset > legend + * { clear: both; }
+  .lc-wizard [data-testid="offer-terms"] p,
+  .lc-wizard [data-testid="offer-terms"] li { line-height: 1.6; }
+  .lc-wizard [data-testid="offer-terms"] label { color: var(--lc-cream); padding-top: 0.25rem; }
+  .lc-wizard [data-testid="offer-terms"] input[type="checkbox"] { width: 1.375rem; height: 1.375rem; flex-shrink: 0; margin-top: 0; }
+  @media (max-width: 639px) {
+    .lc-wizard [data-testid="offer-terms"] fieldset { padding: 0.75rem; }
+    .lc-wizard [data-testid="offer-terms"] ol { padding-left: 1.25rem; }
+  }
+
   .lc-glass, .lc-wizard .lc-glass {
     position: relative;
     background: rgba(12, 46, 34, 0.62);
