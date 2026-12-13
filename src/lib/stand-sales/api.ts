@@ -101,6 +101,7 @@ export interface ApplicationView {
   documentLabel?: string;
   inPersonLine?: string;
   residentialCountry?: string | null;
+  sourceOfFunds?: string | null;
   signingPath?: "print_return" | "in_person_lawyers" | "country_required";
   prepaidDhlSentAt?: string | null;
   prepaidDhlTracking?: string | null;
@@ -125,6 +126,7 @@ export interface AgreementStaffRow {
   witnesses: Array<{ name: string; idNumber: string }>;
   domiciliumAddress: string | null;
   residentialCountry: string | null;
+  sourceOfFunds?: string | null;
   signingPath: "print_return" | "in_person_lawyers" | "country_required";
   prepaidDhlSentAt: string | null;
   prepaidDhlTracking: string | null;

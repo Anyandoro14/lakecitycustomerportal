@@ -1,4 +1,16 @@
 import { useState } from "react";
+import type { StandQuote } from "@/lib/stand-sales/api";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  SOURCE_OF_FUNDS_HELP,
+  SOURCE_OF_FUNDS_LABEL,
+  SOURCE_OF_FUNDS_MAX,
+  TERMS_CHECKBOX_LABELS,
+  allTermsAccepted,
+  offerTermsContent,
+  purchaseStatement,
+  type OfferTermsAcceptance,
+} from "../../../supabase/functions/_shared/offer-terms.ts";
 import { IdDocumentField } from "@/components/stand-sales/IdDocumentField";
 import { passwordManagerIgnore, textFieldGuard } from "@/lib/stand-sales/field-guard";
 import type { OfferPersonInput, StructuredAddress } from "../../../supabase/functions/_shared/offer-validation.ts";
@@ -41,18 +53,26 @@ export function OfferStepForm(props: {
   busy?: boolean;
   saved?: boolean;
   formError?: string | null;
+  /** The stand and its saved quote, used to fill the purchase paragraphs and the months in condition 1. */
+  stand?: { standNumber: string; sizeSqm: number | null; quote?: StandQuote | null } | null;
 }) {
   const [fileErrors, setFileErrors] = useState<Record<number, string>>({});
+  const [fundsTouched, setFundsTouched] = useState(false);
   const visible = slicePeople(props.value.people, props.value.peopleCount);
   const errors = offerFieldErrors({
     peopleCount: props.value.peopleCount,
     people: visible.map((person, index) => ({ ...person, fullName: index === 0 ? props.value.purchaserName : person.fullName })),
     address: props.value.address,
-    accepted: props.value.accepted,
+    accepted: allTermsAccepted(props.value.terms),
     signature: props.value.signature,
     purchaserName: props.value.purchaserName,
     requirePhotos: true,
+    sourceOfFunds: props.value.sourceOfFunds,
+    requireSourceOfFunds: true,
   });
+  const months = props.value.installmentMonths ?? props.stand?.quote?.termMonths;
+  const terms = offerTermsContent(props.value.purchaserName, months);
+  const setTerm = (key: keyof OfferTermsAcceptance, checked: boolean) => props.onChange({ ...props.value, terms: { ...props.value.terms, [key]: checked } });
   const ready = Object.keys(errors).length === 0 && !props.busy;
 
   function setCount(count: number) {
@@ -76,7 +96,7 @@ export function OfferStepForm(props: {
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready) return;
-        props.onSubmit(offerPayload(props.value));
+        props.onSubmit(offerPayload({ ...props.value, installmentMonths: months }));
       }}
     >
       <h2 className="font-display text-2xl">Digital offer</h2>
@@ -150,10 +170,63 @@ export function OfferStepForm(props: {
         </fieldset>
       ))}
       <AddressFields address={props.value.address} onChange={(address) => props.onChange({ ...props.value, address })} errors={errors} />
-      <label className="flex items-start gap-2 text-sm">
-        <input id="offerAccepted" name="offerAccepted" type="checkbox" checked={props.value.accepted} onChange={(event) => props.onChange({ ...props.value, accepted: event.target.checked })} />
-        I accept the conditions of the offer.
-      </label>
+      <div className="space-y-2">
+        <Label htmlFor="sourceOfFunds">{SOURCE_OF_FUNDS_LABEL}</Label>
+        <Textarea
+          id="sourceOfFunds"
+          name="sourceOfFunds"
+          rows={4}
+          maxLength={SOURCE_OF_FUNDS_MAX}
+          required
+          value={props.value.sourceOfFunds}
+          aria-describedby="sourceOfFunds-help"
+          aria-invalid={fundsTouched && Boolean(errors.sourceOfFunds)}
+          onBlur={() => setFundsTouched(true)}
+          onChange={(event) => props.onChange({ ...props.value, sourceOfFunds: event.target.value })}
+          {...passwordManagerIgnore}
+        />
+        <p id="sourceOfFunds-help" className="text-xs text-muted-foreground">{SOURCE_OF_FUNDS_HELP}</p>
+        {fundsTouched && errors.sourceOfFunds && <p className="text-sm text-destructive" data-testid="sourceOfFunds-error">{errors.sourceOfFunds}</p>}
+      </div>
+      <section className="min-w-0 space-y-4" aria-labelledby="offer-terms-heading" data-testid="offer-terms">
+        <h3 id="offer-terms-heading" className="font-display text-xl">Offer to Purchase terms</h3>
+        <p className="text-sm text-muted-foreground">Please read the terms below before you tick each box.</p>
+        {props.stand && (
+          <div className="space-y-2 text-sm" data-testid="purchase-statement">
+            {purchaseStatement(props.stand).map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+          </div>
+        )}
+        <fieldset className="min-w-0 space-y-2 rounded-md border p-3" data-testid="terms-legal-fee">
+          <legend className="px-1 text-sm font-medium">{terms.legalFee.heading}</legend>
+          <p className="text-sm">{terms.legalFee.text}</p>
+          <label className="flex items-start gap-2 text-sm">
+            <input id="termsLegalFee" name="termsLegalFee" type="checkbox" className="mt-1" checked={props.value.terms.legalFee} onChange={(event) => setTerm("legalFee", event.target.checked)} />
+            {TERMS_CHECKBOX_LABELS.legalFee}
+          </label>
+        </fieldset>
+        <fieldset className="min-w-0 space-y-2 rounded-md border p-3" data-testid="terms-conditions">
+          <legend className="px-1 text-sm font-medium">{terms.conditions.heading}</legend>
+          <p className="text-sm">{terms.conditions.intro}</p>
+          <ol className="list-decimal space-y-1 pl-6 text-sm">
+            {terms.conditions.clauses.map((clause) => <li key={clause}>{clause}</li>)}
+          </ol>
+          <label className="flex items-start gap-2 text-sm">
+            <input id="termsConditions" name="termsConditions" type="checkbox" className="mt-1" checked={props.value.terms.conditions} onChange={(event) => setTerm("conditions", event.target.checked)} />
+            {TERMS_CHECKBOX_LABELS.conditions}
+          </label>
+        </fieldset>
+        <fieldset className="min-w-0 space-y-2 rounded-md border p-3" data-testid="terms-data-protection">
+          <legend className="px-1 text-sm font-medium">{terms.dataProtection.heading}</legend>
+          <ol className="list-none space-y-2 text-sm" start={10}>
+            {terms.dataProtection.paragraphs.map((paragraph, index) => <li key={paragraph}>{index === 0 ? "10) " : ""}{paragraph}</li>)}
+          </ol>
+          <label className="flex items-start gap-2 text-sm">
+            <input id="termsDataProtection" name="termsDataProtection" type="checkbox" className="mt-1" checked={props.value.terms.dataProtection} onChange={(event) => setTerm("dataProtection", event.target.checked)} />
+            {TERMS_CHECKBOX_LABELS.dataProtection}
+          </label>
+        </fieldset>
+        {!allTermsAccepted(props.value.terms) && <p className="text-xs text-muted-foreground" data-testid="terms-hint">Tick all three boxes to continue.</p>}
+      </section>
       <Field id="offerSignature" label="Type your full name to sign" value={props.value.signature} onChange={(signature) => props.onChange({ ...props.value, signature })} />
       {errors.signature && <p className="text-sm text-destructive">{errors.signature}</p>}
       {props.formError && <p className="text-sm text-destructive">{props.formError}</p>}

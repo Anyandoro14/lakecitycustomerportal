@@ -1,3 +1,4 @@
+import { allTermsAccepted, type OfferTermsAcceptance } from "../../../supabase/functions/_shared/offer-terms.ts";
 import { clampPeopleCount, slicePeople, type OfferPersonInput, type StructuredAddress } from "../../../supabase/functions/_shared/offer-validation.ts";
 
 export const DRAFT_DELAY_MS = 400;
@@ -10,7 +11,10 @@ export interface WizardDraft {
   peopleCount: number;
   people: OfferPersonInput[];
   address: StructuredAddress;
+  /** True only when all three terms boxes are ticked. Kept for drafts saved before the terms boxes. */
   accepted: boolean;
+  terms?: OfferTermsAcceptance;
+  sourceOfFunds?: string;
   signature: string;
   savedAt: string;
 }
@@ -53,6 +57,12 @@ export function sanitizeDraft(input: WizardDraft): WizardDraft {
         }
       : null,
   }));
+  // An older draft's single "accepted" tick never counts as the three new acknowledgements.
+  const terms: OfferTermsAcceptance = {
+    legalFee: input.terms?.legalFee === true,
+    conditions: input.terms?.conditions === true,
+    dataProtection: input.terms?.dataProtection === true,
+  };
   const draft: WizardDraft = {
     fullName: input.fullName ?? "",
     email: input.email ?? "",
@@ -61,7 +71,9 @@ export function sanitizeDraft(input: WizardDraft): WizardDraft {
     peopleCount,
     people,
     address: { ...emptyAddress(), ...input.address },
-    accepted: input.accepted === true,
+    accepted: allTermsAccepted(terms),
+    terms,
+    sourceOfFunds: typeof input.sourceOfFunds === "string" ? input.sourceOfFunds.slice(0, 1000) : "",
     signature: input.signature ?? "",
     savedAt: input.savedAt || new Date().toISOString(),
   };

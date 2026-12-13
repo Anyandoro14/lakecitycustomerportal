@@ -418,6 +418,11 @@ export async function resumeSoldPurchaser(store: SalesStore, input: PurchaserIde
   } };
 }
 
+function sourceOfFundsFromOffer(offer: unknown): string | null {
+  const value = offer && typeof offer === "object" && !Array.isArray(offer) ? (offer as Record<string, unknown>).sourceOfFunds : null;
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
 export async function submitOffer(store: SalesStore, input: { applicationId: string; accessToken: string; offer: Record<string, unknown> }) {
   const app = await requireBuyer(store, input.applicationId, input.accessToken);
   if (app.stage === "paid") throw new SalesError(409, "The offer can no longer be changed.", "already_paid");
@@ -592,6 +597,7 @@ export function toBuyerPayload(app: SalesApplication) {
     documentLabel: AGREEMENT_REVIEW_DOCUMENT_LABEL,
     inPersonLine: inPersonSigningLine(),
     residentialCountry: residentialCountryFromBuyer(app.offer) || null,
+    sourceOfFunds: sourceOfFundsFromOffer(app.offer),
     signingPath: signingPathForResidentialCountry(residentialCountryFromBuyer(app.offer)),
     prepaidDhlSentAt: agreement.prepaidDhlSentAt,
     prepaidDhlTracking: agreement.prepaidDhlTracking,
@@ -719,6 +725,7 @@ export async function agreementsForStaff(store: SalesStore, staffUserId: string,
       witnesses: state.witnesses,
       domiciliumAddress: state.domicilium?.address ?? null,
       residentialCountry: residentialCountryFromBuyer(app.offer) || null,
+      sourceOfFunds: sourceOfFundsFromOffer(app.offer),
       signingPath: signingPathForResidentialCountry(residentialCountryFromBuyer(app.offer)),
       prepaidDhlSentAt: state.prepaidDhlSentAt,
       prepaidDhlTracking: state.prepaidDhlTracking,

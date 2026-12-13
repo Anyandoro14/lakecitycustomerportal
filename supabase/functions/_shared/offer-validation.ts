@@ -1,6 +1,8 @@
 // Shared offer rules for the stand-sales wizard and the edge function.
 // A legacy offer without `people` still validates. New offers allow 1 to 4 people.
 
+import { SERVER_REQUIRES_NEW_OFFER_FIELDS, buildStoredTerms, sourceOfFundsError, termsErrors } from "./offer-terms.ts";
+
 export const MAX_OFFER_PEOPLE = 4;
 
 export type DocumentType = "national_id" | "passport";
@@ -204,6 +206,9 @@ export function offerFieldErrors(input: {
   signature: string;
   purchaserName: string;
   requirePhotos?: boolean;
+  sourceOfFunds?: string;
+  /** True on the offer step, so an empty Source of Funds blocks submit. */
+  requireSourceOfFunds?: boolean;
 }): Record<string, string> {
   const errors: Record<string, string> = {};
   if (input.peopleCount > MAX_OFFER_PEOPLE || input.people.length > MAX_OFFER_PEOPLE) {
@@ -218,6 +223,10 @@ export function offerFieldErrors(input: {
   });
   Object.assign(errors, addressErrors(input.address));
   if (input.accepted !== true) errors.accepted = "Please accept the conditions to continue.";
+  if (input.requireSourceOfFunds || (input.sourceOfFunds ?? "") !== "") {
+    const problem = sourceOfFundsError(input.sourceOfFunds);
+    if (problem) errors.sourceOfFunds = problem;
+  }
   if (clean(input.signature).toLowerCase() !== clean(input.purchaserName).toLowerCase()) {
     errors.signature = "Type your full name as your signature.";
   }
@@ -287,21 +296,41 @@ export function validateOfferRecord(input: Record<string, unknown>, purchaserNam
     if (nextOfKin.length < 3) errors.nextOfKin = "Enter a next of kin.";
     if (input.accepted !== true) errors.accepted = "Please accept the conditions to continue.";
     if (signature.toLowerCase() !== clean(purchaserName).toLowerCase()) errors.signature = "Type your full name as your signature.";
+    Object.assign(errors, termsErrors(input.terms, SERVER_REQUIRES_NEW_OFFER_FIELDS));
+    if (SERVER_REQUIRES_NEW_OFFER_FIELDS || clean(input.sourceOfFunds) !== "") {
+      const problem = sourceOfFundsError(input.sourceOfFunds);
+      if (problem) errors.sourceOfFunds = problem;
+    }
     return errors;
   }
   const count = input.peopleCount == null ? people.length : Number(input.peopleCount);
   if (!Number.isInteger(count) || count < 1 || count > MAX_OFFER_PEOPLE) {
     return { peopleCount: "An offer can include at most 4 people." };
   }
-  return offerFieldErrors({
-    peopleCount: count,
-    people: slicePeople(people, count),
-    address: legacyAddress(input),
-    accepted: input.accepted === true,
-    signature: clean(input.signature),
-    purchaserName,
-    requirePhotos: true,
-  });
+  return {
+    ...offerFieldErrors({
+      peopleCount: count,
+      people: slicePeople(people, count),
+      address: legacyAddress(input),
+      accepted: input.accepted === true,
+      signature: clean(input.signature),
+      purchaserName,
+      requirePhotos: true,
+      sourceOfFunds: clean(input.sourceOfFunds),
+      requireSourceOfFunds: SERVER_REQUIRES_NEW_OFFER_FIELDS,
+    }),
+    ...termsErrors(input.terms, SERVER_REQUIRES_NEW_OFFER_FIELDS),
+  };
+}
+
+/** The acceptance block and the free-text source of funds saved beside the other offer fields. */
+function newOfferFields(input: Record<string, unknown>, submittedAt: string): Record<string, unknown> {
+  const fields: Record<string, unknown> = {};
+  const sourceOfFunds = clean(input.sourceOfFunds);
+  if (sourceOfFunds) fields.sourceOfFunds = sourceOfFunds;
+  const terms = buildStoredTerms(input.terms, submittedAt);
+  if (terms) fields.terms = terms;
+  return fields;
 }
 
 export function buildStoredOffer(input: Record<string, unknown>, purchaserName: string, submittedAt: string): Record<string, unknown> {
@@ -314,6 +343,7 @@ export function buildStoredOffer(input: Record<string, unknown>, purchaserName: 
       signature: clean(input.signature),
       accepted: true,
       submittedAt,
+      ...newOfferFields(input, submittedAt),
     };
   }
   const count = clampPeopleCount(input.peopleCount ?? people.length);
@@ -351,6 +381,7 @@ export function buildStoredOffer(input: Record<string, unknown>, purchaserName: 
     submittedAt,
     peopleCount: visible.length,
     people: visible,
+    ...newOfferFields(input, submittedAt),
   };
 }
 

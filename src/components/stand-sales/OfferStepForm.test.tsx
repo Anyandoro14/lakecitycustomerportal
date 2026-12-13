@@ -13,7 +13,8 @@ function Harness(props: { onSubmit: (payload: unknown) => void }) {
     peopleCount: 1,
     people: [emptyPerson("Tariro Moyo"), emptyPerson()],
     address: { ...emptyAddress(), line1: "1 Lake Road", city: "Harare" },
-    accepted: true,
+    terms: { legalFee: true, conditions: true, dataProtection: true },
+    sourceOfFunds: "Salary and savings",
     signature: "Tariro Moyo",
   });
   return (

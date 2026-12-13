@@ -24,6 +24,8 @@ export interface SaleAgreementInput {
   quote: StandQuote | null;
   /** Offer submission time. Falls back to quote.quotedAt. */
   offerSubmittedAt?: string | null;
+  /** Free text from the offer. Shown on screen beside the other offer details; not part of the printed agreement text. */
+  sourceOfFunds?: string;
   purchaser2?: { name: string; phone?: string; email?: string; address?: string } | null;
 }
 

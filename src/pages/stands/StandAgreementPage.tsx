@@ -224,6 +224,7 @@ function WizardSigningAgreementPage() {
                 <p data-testid="signing-path">{SIGNING_PATH_LABEL[path]}</p>
                 <p>Stand {application.standNumber}. {application.fullName}</p>
                 <p>Residential country: {application.residentialCountry || "not on this reservation"}.</p>
+                {application.sourceOfFunds && <p className="whitespace-pre-wrap" data-testid="agreement-source-of-funds">Source of Funds: {application.sourceOfFunds}</p>}
                 {application.quote && (
                   <section data-testid="price-and-payment-terms">
                     <h2 className="font-medium">Price and payment terms</h2>
