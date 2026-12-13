@@ -19,15 +19,15 @@ vi.mock("@/lib/stand-sales/api", () => ({
 
 function paid(residentialCountry: string | null): ApplicationView {
   return {
-    id: "app-0000",
-    standNumber: "0000",
+    id: "app-3033",
+    standNumber: "3033",
     fullName: "Test Client",
     email: "test.client@example.com",
     phone: "+10000000000",
     stage: "paid",
     offer: null,
     paidAt: "2026-12-01T12:00:00.000Z",
-    paymentReference: "LC0000-TESTONLY",
+    paymentReference: "LC3033-TESTONLY",
     paymentAmountCents: 225000,
     portalReady: false,
     agreementStatus: "pending_review",
@@ -38,7 +38,7 @@ function paid(residentialCountry: string | null): ApplicationView {
 
 function renderPage() {
   render(
-    <MemoryRouter initialEntries={["/stands/0000/agreement"]}>
+    <MemoryRouter initialEntries={["/stands/3033/agreement"]}>
       <Routes>
         <Route path="/stands/:standNumber/agreement" element={<StandAgreementPage />} />
       </Routes>
@@ -49,7 +49,7 @@ function renderPage() {
 describe("agreement signing path", () => {
   beforeEach(() => {
     sessionStorage.clear();
-    saveStandSession({ applicationId: "app-0000", accessToken: "token", standNumber: "0000" });
+    saveStandSession({ applicationId: "app-3033", accessToken: "token", standNumber: "3033" });
   });
 
   it("shows the print and prepaid DHL path for a residential address outside Zimbabwe", async () => {

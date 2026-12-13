@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { AgreementStep, type OfferMatchResult } from "@/components/stand-sales/AgreementStep";
-import { agreementFromReservation } from "../../../supabase/functions/_shared/sale-agreement-record";
-import { OFFER_NOT_FOUND, offerMismatches, type OfferMatchInput } from "../../../supabase/functions/_shared/offer-match";
+import { OFFER_NOT_FOUND, type OfferMatchInput } from "../../../supabase/functions/_shared/offer-match";
 import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,21 +21,16 @@ import {
   prepaidDhlReturnLine,
 } from "@/lib/stand-sales/office";
 import { readStandSession } from "@/lib/stand-sales/session";
+import { SAMPLE_STAND_NUMBER } from "@/lib/stand-sales/sample-stand";
 import { SIGNING_PATH_LABEL, signingPathForResidentialCountry, type SigningPath } from "@/lib/stand-sales/signing-path";
 import { trackAgreementCompleted, trackAgreementViewed, useTrackOnce } from "@/lib/telemetry";
 
 const docusignUi = import.meta.env.VITE_ENABLE_DOCUSIGN_EXECUTION === "true";
 
-/** Synthetic sample only. Never a customer record. */
-/** The sample page never checks a real customer's details. It says so instead of listing every field. */
-const SAMPLE_ONLY_MESSAGE = "This is the sample agreement for stand 0000. It only opens with the sample details shown above, not your own. To open your own agreement, go to your stand's page and enter your purchaser details there.";
-
-const SAMPLE = { standNumber: "0000", fullName: "Test Client", phone: "+263000000000", email: "test@example.test", offer: { idNumber: "TEST-ID-0000", nextOfKin: "Test Kin", signature: "Test Client", address: "1 Test Road, Harare, Zimbabwe", addressParts: { country: "ZW", line1: "1 Test Road", line2: "", city: "Harare", region: "", postalCode: "" }, submittedAt: "2026-12-02T10:00:00Z", quote: { sizeSqm: 500, priceCents: 2250000, depositCents: 175000, legalFeeCents: 50000, balanceCents: 2075000, monthlyCents: 43229, lastInstalmentCents: 43237, termMonths: 48, dueDay: 5, quotedAt: "2026-12-02T10:00:00Z" } } };
 
 function ReservationAgreementPage() {
   const { standNumber = "" } = useParams();
   const location = useLocation();
-  const sample = standNumber === "0000";
   const [paid, setPaid] = useState(false);
   const [purchaser, setPurchaser] = useState<AgreementPurchaser | undefined>();
   const [error, setError] = useState<string | null>(null);
@@ -47,10 +41,6 @@ function ReservationAgreementPage() {
     let cancelled = false;
     setLoading(true); setError(null); setPaid(false); setPurchaser(undefined);
     async function load() {
-      if (standNumber === "0000") {
-        setPaid(new URLSearchParams(location.search).get("paid") !== "0");
-        return;
-      }
       const state = location.state as { purchaser?: AgreementPurchaser } | null;
       if (state?.purchaser?.standNumber === standNumber) {
         setPurchaser(state.purchaser);
@@ -68,15 +58,6 @@ function ReservationAgreementPage() {
     return () => { cancelled = true; };
   }, [standNumber, location.search, location.state]);
   const onMatch = useCallback(async (typed: OfferMatchInput): Promise<OfferMatchResult> => {
-    if (sample) {
-      const mismatches = offerMismatches(SAMPLE.offer, typed);
-      const result = mismatches.length ? { mismatches: [SAMPLE_ONLY_MESSAGE] } : { mismatches, agreement: agreementFromReservation(SAMPLE) };
-      if (!completed.current && result.agreement) {
-        completed.current = true;
-        trackAgreementCompleted(standNumber);
-      }
-      return result;
-    }
     const finish = (result: OfferMatchResult) => {
       if (!completed.current && result.mismatches.length === 0 && result.agreement) {
         completed.current = true;
@@ -92,10 +73,9 @@ function ReservationAgreementPage() {
     const session = readStandSession();
     if (!session || session.standNumber !== standNumber) return { mismatches: ["Open your agreement from your own reservation."] };
     return finish(await standSalesApi.matchOffer(session.applicationId, session.accessToken, typed));
-  }, [sample, purchaser, standNumber]);
+  }, [purchaser, standNumber]);
   return (
     <WizardFrame step={4} agreement backdrop={WIZARD_BACKDROPS.offer}>
-      {sample && <div className="mx-auto mb-6 max-w-4xl space-y-1 border-l-2 border-border pl-4 text-sm" data-testid="sample-agreement-note"><p><strong>This is a sample, not your agreement.</strong> Do not enter your own details on this page. Your own agreement opens from your stand's page after your payment is confirmed. <Link className="underline underline-offset-4" to="/stands">Find your stand</Link>.</p><p>Sample agreement · Stand 0000 · Test Client · No customer records are used. Sample offer to retype: ID TEST-ID-0000 · 1 Test Road · Harare · Zimbabwe · next of kin Test Kin · full name Test Client.</p></div>}
       {loading ? <Loader2 className="mx-auto h-6 w-6 animate-spin" aria-label="Loading agreement" /> : error ? <div className="mx-auto max-w-3xl space-y-4"><p role="alert">{error}</p><Link className="underline" to={`/stands/${standNumber}`}>Return to purchaser details</Link></div> : <AgreementStep key={standNumber} standNumber={standNumber} paid={paid} onMatch={onMatch} idNumber={purchaser?.idNumber} />}
     </WizardFrame>
   );
@@ -105,12 +85,11 @@ export default function StandAgreementPage() {
   const { standNumber = "" } = useParams();
   const location = useLocation();
   const purchaser = (location.state as { purchaser?: AgreementPurchaser } | null)?.purchaser;
-  const session = readStandSession();
+  // The retired sample stand never shows an agreement; its URLs go to Find your stand.
+  if (standNumber === SAMPLE_STAND_NUMBER) return <Navigate to="/stands" replace />;
   // A sold-stand resume carries the verified purchaser and uses the retype-and-print sheet.
-  // Stand 0000 without a wizard session is the public sample of that same sheet.
   // A saved wizard session keeps the wet-signature path, quote, and prepaid DHL step.
   if (purchaser?.standNumber === standNumber) return <ReservationAgreementPage />;
-  if (standNumber === "0000" && session?.standNumber !== standNumber) return <ReservationAgreementPage />;
   return <WizardSigningAgreementPage />;
 }
 

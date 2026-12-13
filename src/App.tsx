@@ -4,7 +4,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import TelemetryProvider from "@/components/TelemetryProvider";
 import { LookingGlassProvider } from "@/contexts/LookingGlassContext";
@@ -120,6 +120,9 @@ const App = () => (
                   <Route path="/pay" element={<Pay />} />
                   <Route path="/pay/return" element={<PayReturn />} />
                   <Route path="/stands" element={<StandsPage />} />
+                  {/* The retired sample stand and every page under it go to Find your stand. */}
+                  <Route path="/stands/0000" element={<Navigate to="/stands" replace />} />
+                  <Route path="/stands/0000/*" element={<Navigate to="/stands" replace />} />
                   <Route path="/stands/pay/result" element={<StandPayResultPage />} />
                   <Route path="/stands/:standNumber" element={<StandDetailPage />} />
                   <Route path="/stands/:standNumber/agreement" element={<StandAgreementPage />} />
