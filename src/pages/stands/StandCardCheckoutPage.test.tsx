@@ -73,7 +73,7 @@ describe("Pay via Stripe placeholder", () => {
     const page = screen.getByTestId("card-return");
     expect(page).toHaveTextContent("waiting for the LakeCity accounts team to confirm");
     expect(page).toHaveTextContent("After paying, email your proof of payment to");
-    expect(screen.getByRole("link", { name: "admin@lakecity.co.zw" })).toHaveAttribute("href", "mailto:admin@lakecity.co.zw");
+    expect(screen.getByRole("link", { name: "accounts@lakecity.co.zw" })).toHaveAttribute("href", "mailto:accounts@lakecity.co.zw");
     expect(page.textContent).not.toMatch(/Payment received/i);
     expect(page.textContent).not.toMatch(/does not mark the stand paid/i);
   });
