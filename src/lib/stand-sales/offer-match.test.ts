@@ -22,16 +22,19 @@ describe("retype check for every purchaser", () => {
   it("treats an ID for a person who was not on the offer as a mismatch", () => {
     expect(offerMismatches(two, { ...rest, idNumber: "63-123456-A-12", idNumbers: ["63-123456-A-12", "AB123456", "CD987654"] })).toEqual(["ID or passport for person 3 does not match the offer you submitted."]);
   });
-  it("refuses a spaced or lower-case Zimbabwe ID and names the saved format", () => {
-    for (const typed of ["63 123456 A 12", "63-123456-a-12", "63123456A12"]) {
-      expect(offerMismatches(two, { ...rest, idNumber: typed, idNumbers: [typed, "AB123456"] })).toEqual([`${PERSON_1} ${ID_FORMAT_REMINDER}`]);
+  it("accepts a spaced, dashed or lower-case Zimbabwe ID", () => {
+    for (const typed of ["63 123456 A 12", "63-123456-a-12", "63123456A12", " 63 - 123456 - a - 12 "]) {
+      expect(offerMismatches(two, { ...rest, idNumber: typed, idNumbers: [typed, "AB123456"] })).toEqual([]);
     }
+    expect(offerMismatches(two, { ...rest, idNumber: "63 999999 A 12", idNumbers: ["63 999999 A 12", "AB123456"] })).toEqual([`${PERSON_1} ${ID_FORMAT_REMINDER}`]);
     expect(ID_FORMAT_REMINDER).toContain("63-123456-A-12");
     expect(ID_FORMAT_REMINDER).toContain("AB123456");
   });
-  it("refuses a passport retyped with a space or dash", () => {
-    expect(offerMismatches(two, { ...rest, idNumber: "63-123456-A-12", idNumbers: ["63-123456-A-12", "AB 123456"] })).toEqual([`${PERSON_2} ${ID_FORMAT_REMINDER}`]);
-    expect(offerMismatches(two, { ...rest, idNumber: "63-123456-A-12", idNumbers: ["63-123456-A-12", "AB-123456"] })).toEqual([PERSON_2]);
+  it("accepts a passport retyped in lower case or with a space or dash", () => {
+    for (const passport of ["AB 123456", "AB-123456", "ab123456"]) {
+      expect(offerMismatches(two, { ...rest, idNumber: "63-123456-A-12", idNumbers: ["63-123456-A-12", passport] })).toEqual([]);
+    }
+    expect(offerMismatches(two, { ...rest, idNumber: "63-123456-A-12", idNumbers: ["63-123456-A-12", "AB123457"] })).toEqual([PERSON_2]);
   });
   it("never includes a saved ID in the answer", () => {
     const lines = offerMismatches(two, { ...rest, idNumber: "WRONG-1", idNumbers: ["WRONG-1", "WRONG-2"] }).join(" ");

@@ -24,7 +24,7 @@ import { buildStoredOffer, countryName, documentOwnedBy, idFileError, validateOf
 import { writeKumvuraOfferToPrimarySheet } from "./kumvura-inventory-sheets.ts";
 import { kumvuraCustomerFromWizardApplication } from "./kumvura-sheet-customer.ts";
 import { agreementFromReservation } from "./sale-agreement-record.ts";
-import { offerMismatches, type OfferMatchInput } from "./offer-match.ts";
+import { namesMatch, offerMismatches, type OfferMatchInput } from "./offer-match.ts";
 import { matchesSoldPurchaser, PURCHASER_MISMATCH, type PurchaserIdentity } from "./sold-purchaser-gate.ts";
 import type { KumvuraSheetRow } from "./kumvura-inventory-sheets.ts";
 import {
@@ -404,8 +404,7 @@ export async function resumeSoldPurchaser(store: SalesStore, input: PurchaserIde
     const customer = kumvuraCustomerFromWizardApplication(app);
     if (app.standNumber !== standNumber || !customer) return false;
     // Stored offers have a full name, not separate given-name/surname fields.
-    const normalizeName = (value: string) => value.trim().toLowerCase().replace(/\s+/g, " ");
-    if (normalizeName(`${customer.firstName} ${customer.surname}`) !== normalizeName(`${firstName} ${surname}`)) return false;
+    if (!namesMatch(`${customer.firstName} ${customer.surname}`, `${firstName} ${surname}`)) return false;
     return matchesSoldPurchaser(primary.customerCells, { ...customer, firstName, surname });
   });
   // Multiple reservations must not select an arbitrary buyer quote.

@@ -70,12 +70,9 @@ describe("offer terms on the offer step", () => {
     expect(payload.terms).toMatchObject({ legalFeeAcknowledged: true, conditionsAcknowledged: true, dataProtectionConsent: true, installmentMonths: 48 });
   }, 20000);
 
-  it("explains an empty Source of Funds once the field has been left", async () => {
-    const user = userEvent.setup();
+  it("explains an empty Source of Funds straight away and lists it beside Continue", async () => {
     render(<Harness onSubmit={vi.fn()} />);
-    expect(screen.queryByTestId("sourceOfFunds-error")).not.toBeInTheDocument();
-    await user.click(screen.getByLabelText("Source of Funds"));
-    await user.tab();
     expect(screen.getByTestId("sourceOfFunds-error")).toHaveTextContent("Tell us the source of the funds for this purchase.");
+    expect(screen.getByTestId("offer-missing-summary")).toHaveTextContent("Tell us the source of the funds for this purchase.");
   });
 });

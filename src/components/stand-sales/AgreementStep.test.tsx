@@ -77,11 +77,11 @@ describe("agreement printing after payment", () => {
     expect(onMatch.mock.calls[0][0].idNumbers).toEqual(["TEST-ID-0000", "AB123456", "", ""]);
     expect(screen.queryByTestId("agreement-document")).not.toBeInTheDocument();
   });
-  it("refuses a spaced Zimbabwe ID and names the saved format", async () => {
+  it("refuses a wrong ID with a format reminder and never shows the saved one", async () => {
     open();
-    retype({ "ID or passport (person 1)": "63 123456 A 12" });
+    retype({ "ID or passport (person 1)": "63 999999 A 12" });
     const alert = await screen.findByTestId("offer-mismatch");
-    expect(alert).toHaveTextContent("ID or passport does not match the offer you submitted. Use the format saved on your offer. Zimbabwe national ID: 63-123456-A-12.");
+    expect(alert).toHaveTextContent("ID or passport does not match the offer you submitted. Check the number against your ID or passport. Spaces, dashes and capital letters do not matter");
     expect(alert).not.toHaveTextContent("TEST-ID-0000");
   });
   it("reveals Print on a full match and prints only the agreement sheet", async () => {

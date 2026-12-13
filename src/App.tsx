@@ -17,6 +17,7 @@ import { isSupabaseConfigured } from "@/integrations/supabase/client";
 
 // Critical path - loaded immediately
 import Login from "./pages/Login";
+import { SampleStandGuard } from "./pages/stands/SampleStandGuard";
 
 // Lazy load all other pages for better FCP
 const Index = lazy(() => import("./pages/Index"));
@@ -124,16 +125,16 @@ const App = () => (
                   <Route path="/stands/0000" element={<Navigate to="/stands" replace />} />
                   <Route path="/stands/0000/*" element={<Navigate to="/stands" replace />} />
                   <Route path="/stands/pay/result" element={<StandPayResultPage />} />
-                  <Route path="/stands/:standNumber" element={<StandDetailPage />} />
-                  <Route path="/stands/:standNumber/agreement" element={<StandAgreementPage />} />
-                  <Route path="/stands/:standNumber/pay" element={<StandPayPage />} />
-                  <Route path="/stands/:standNumber/pay/ecocash" element={<StandPayEcocashPage />} />
-                  <Route path="/stands/:standNumber/pay/bank-deposit" element={<StandPayBankDepositPage />} />
-                  <Route path="/stands/:standNumber/pay/card" element={<StandCardCheckoutPage />} />
-                  <Route path="/stands/:standNumber/pay/card-test/result" element={<StandCardTestResultPage />} />
-                  <Route path="/stands/:standNumber/pay/card-return" element={<StandCardReturnPage />} />
-                  <Route path="/stands/:standNumber/welcome" element={<StandWelcomePage />} />
-                  <Route path="/stands/:standNumber/portal" element={<StandPortalPage />} />
+                  <Route path="/stands/:standNumber" element={<SampleStandGuard><StandDetailPage /></SampleStandGuard>} />
+                  <Route path="/stands/:standNumber/agreement" element={<SampleStandGuard><StandAgreementPage /></SampleStandGuard>} />
+                  <Route path="/stands/:standNumber/pay" element={<SampleStandGuard><StandPayPage /></SampleStandGuard>} />
+                  <Route path="/stands/:standNumber/pay/ecocash" element={<SampleStandGuard><StandPayEcocashPage /></SampleStandGuard>} />
+                  <Route path="/stands/:standNumber/pay/bank-deposit" element={<SampleStandGuard><StandPayBankDepositPage /></SampleStandGuard>} />
+                  <Route path="/stands/:standNumber/pay/card" element={<SampleStandGuard><StandCardCheckoutPage /></SampleStandGuard>} />
+                  <Route path="/stands/:standNumber/pay/card-test/result" element={<SampleStandGuard><StandCardTestResultPage /></SampleStandGuard>} />
+                  <Route path="/stands/:standNumber/pay/card-return" element={<SampleStandGuard><StandCardReturnPage /></SampleStandGuard>} />
+                  <Route path="/stands/:standNumber/welcome" element={<SampleStandGuard><StandWelcomePage /></SampleStandGuard>} />
+                  <Route path="/stands/:standNumber/portal" element={<SampleStandGuard><StandPortalPage /></SampleStandGuard>} />
                   <Route path="/internal/stand-sales" element={<StandSalesDashboard />} />
                   <Route path="/monthly-statements" element={<MonthlyStatements />} />
                   <Route path="/agreement-of-sale" element={<AgreementOfSaleDocuments />} />

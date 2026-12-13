@@ -10,8 +10,9 @@ import { offerPayload, type OfferStepValue } from "@/lib/stand-sales/offer-paylo
 import { AmbientVideo } from "@/components/stand-sales/AmbientVideo";
 import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { textFieldGuard } from "@/lib/stand-sales/field-guard";
-import { stripLocationMetadata } from "@/lib/stand-sales/id-file";
-import { standSalesApi, type StandCard } from "@/lib/stand-sales/api";
+import { ID_UPLOAD_FAILED, stripLocationMetadata } from "@/lib/stand-sales/id-file";
+import { StandSalesApiError, standSalesApi, type StandCard } from "@/lib/stand-sales/api";
+import { PURCHASER_FIELD_HINTS } from "../../../supabase/functions/_shared/sold-purchaser-gate.ts";
 import { sectionTitle } from "@/lib/stand-sales/kumvura-map";
 import { formatMoney } from "@/lib/stand-sales/money";
 import { PriceBreakdown } from "@/components/stand-sales/PriceBreakdown";
@@ -173,7 +174,8 @@ export default function StandDetailPage() {
       trackIdUploadSucceeded(standNumber);
     } catch (err) {
       trackIdUploadFailed(standNumber, failure);
-      setFormError(err instanceof Error ? err.message : "Could not upload that photo.");
+      // Only a message the server wrote for buyers is shown as it is; never a raw browser error.
+      setFormError(err instanceof StandSalesApiError && err.code ? err.message : ID_UPLOAD_FAILED);
     } finally {
       setBusy(false);
     }
@@ -225,13 +227,14 @@ export default function StandDetailPage() {
               <h2 className="font-display text-3xl">Your details</h2>
               {savedHint && <p className="text-sm text-[var(--lc-soft)]">Saved</p>}
               {sold ? <>
-                <TextField id="purchaserFirstName" label="First name" value={firstName} onChange={setFirstName} />
-                <TextField id="purchaserSurname" label="Surname" value={surname} onChange={setSurname} />
-                <TextField id="purchaserId" label="National ID or passport" value={resumeId} onChange={setResumeId} />
-                <TextField id="purchaserAddress" label="Address" value={resumeAddress} onChange={setResumeAddress} />
+                <p className="text-sm text-[var(--lc-soft)]" data-testid="sold-resume-intro">This stand is sold. To open your Agreement of Sale, enter the purchaser details recorded for it.</p>
+                <TextField id="purchaserFirstName" label="First name" value={firstName} onChange={setFirstName} help={PURCHASER_FIELD_HINTS.firstName} />
+                <TextField id="purchaserSurname" label="Surname" value={surname} onChange={setSurname} help={PURCHASER_FIELD_HINTS.surname} />
+                <TextField id="purchaserId" label="National ID or passport" value={resumeId} onChange={setResumeId} help={PURCHASER_FIELD_HINTS.idNumber} autoCapitalize="characters" />
+                <TextField id="purchaserAddress" label="Address" value={resumeAddress} onChange={setResumeAddress} help={PURCHASER_FIELD_HINTS.address} />
               </> : <TextField id="contactFullName" label="Full name" value={fullName} onChange={setFullName} />}
-              <TextField id="contactEmail" label="Email" value={email} onChange={setEmail} />
-              <TextField id="contactPhone" label="Phone" value={phone} onChange={setPhone} />
+              <TextField id="contactEmail" label="Email" value={email} onChange={setEmail} help={sold ? PURCHASER_FIELD_HINTS.email : undefined} inputMode="email" />
+              <TextField id="contactPhone" label="Phone" value={phone} onChange={setPhone} help={sold ? PURCHASER_FIELD_HINTS.phone : undefined} inputMode="tel" />
               {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" className="lc-btn-outline h-12" asChild><Link to="/stands">Back</Link></Button>
@@ -265,11 +268,12 @@ export default function StandDetailPage() {
   );
 }
 
-function TextField(props: { id: string; label: string; value: string; onChange: (value: string) => void }) {
+function TextField(props: { id: string; label: string; value: string; onChange: (value: string) => void; help?: string; autoCapitalize?: string; inputMode?: "email" | "tel" }) {
   return (
     <div className="space-y-2">
       <Label htmlFor={props.id}>{props.label}</Label>
-      <input className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" {...textFieldGuard(props.id)} value={props.value} onChange={(event) => props.onChange(event.target.value)} required />
+      <input className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" {...textFieldGuard(props.id)} value={props.value} autoCapitalize={props.autoCapitalize} inputMode={props.inputMode} aria-describedby={props.help ? `${props.id}-help` : undefined} onChange={(event) => props.onChange(event.target.value)} required />
+      {props.help && <p id={`${props.id}-help`} className="text-xs text-[var(--lc-soft)]" data-testid={`${props.id}-help`}>{props.help}</p>}
     </div>
   );
 }
