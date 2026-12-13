@@ -38,11 +38,13 @@ function open(path: string) {
   );
 }
 
-function proofMessage() {
-  const href = screen.getByTestId("send-proof-whatsapp").getAttribute("href") ?? "";
-  expect(href.startsWith("https://wa.me/263779077567?text=")).toBe(true);
+function proofMail() {
+  const href = screen.getByTestId("send-proof-email").getAttribute("href") ?? "";
+  expect(href.startsWith("mailto:accounts@lakecity.co.zw?subject=")).toBe(true);
   expect(href).not.toContain(" ");
-  return decodeURIComponent(href.split("?text=")[1]);
+  expect(href).not.toContain("wa.me");
+  const [head, body] = href.split("&body=");
+  return { subject: decodeURIComponent(head.split("?subject=")[1]), body: decodeURIComponent(body) };
 }
 
 beforeEach(() => {
@@ -64,10 +66,13 @@ describe("EcoCash page", () => {
     expect(screen.getByTestId("summary-name")).toHaveTextContent("Tari Moyo");
     expect(screen.getByTestId("summary-stand")).toHaveTextContent("3076");
     expect(screen.getByTestId("summary-amount")).toHaveTextContent("$2,250.00");
-    expect(screen.getByText("Quote your name and stand number when you send proof of payment.")).toBeInTheDocument();
     expect(screen.getByTestId("proof-note")).toHaveTextContent(
-      "Proof of payment must be sent to +263 77907 7567. Make sure to let us know your name and stand number.",
+      "After paying, email your proof of payment to accounts@lakecity.co.zw. Make sure to let us know your name and stand number.",
     );
+    expect(screen.getByText("Quote your name and stand number when you email proof of payment.")).toBeInTheDocument();
+    expect(screen.getByText(/then email your proof of payment to accounts@lakecity\.co\.zw\./)).toBeInTheDocument();
+    expect(screen.getByTestId("send-proof-email")).toHaveTextContent("Email proof of payment to accounts@lakecity.co.zw");
+    expect(document.body.textContent).not.toMatch(/7567|WhatsApp/);
     expect(screen.getByTestId("unlock-notice")).toHaveTextContent(
       "Your agreement of sale unlocks only after LakeCity confirms your payment. Confirmation can take time after we receive your proof.",
     );
@@ -76,11 +81,10 @@ describe("EcoCash page", () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("026042"));
     expect(await screen.findByText("Copied")).toBeInTheDocument();
 
-    expect(proofMessage()).toBe(
-      "Hello LakeCity.\nName: Tari Moyo\nStand number: 3076\nPayment method: EcoCash\nAmount due: $2,250.00\nPlease find my proof of payment attached.",
-    );
-    expect(screen.getByTestId("send-proof-whatsapp")).toHaveAttribute("target", "_blank");
-    expect(screen.getByTestId("send-proof-whatsapp")).toHaveAttribute("rel", "noopener noreferrer");
+    expect(proofMail()).toEqual({
+      subject: "Proof of payment, stand 3076",
+      body: "Hello LakeCity.\nName: Tari Moyo\nStand number: 3076\nPayment method: EcoCash\nAmount due: $2,250.00\nPlease find my proof of payment attached.",
+    });
     expect(screen.getAllByRole("link", { name: /Back to other payment options/ })[0]).toHaveAttribute("href", "/stands/3076/pay");
     expect(screen.getByTestId("other-method-link")).toHaveAttribute("href", "/stands/3076/pay/bank-deposit");
   });
@@ -123,7 +127,9 @@ describe("Bank deposit page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copy account number" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("1129888509"));
 
-    expect(proofMessage()).toContain("Payment method: Bank deposit");
+    expect(proofMail().body).toContain("Payment method: Bank deposit");
+    expect(document.body.textContent).toContain("then email your proof of payment to accounts@lakecity.co.zw.");
+    expect(document.body.textContent).not.toMatch(/7567|WhatsApp/);
     fireEvent.click(screen.getByTestId("proof-sent"));
     expect(standSalesApi.proofSent).toHaveBeenCalledWith("app-1", "token", "bank_deposit");
     expect(screen.queryByText("Payment received")).not.toBeInTheDocument();

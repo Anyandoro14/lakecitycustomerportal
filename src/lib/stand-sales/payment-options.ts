@@ -2,19 +2,19 @@
  * Zimbabwe payment options shown on the stand-purchase Pay step, alongside ZikiMall.
  * These details are owner-supplied and must stay verbatim.
  */
+import { PROOF_OF_PAYMENT_EMAIL } from "./proof-of-payment";
+
 export const ECOCASH_MERCHANT_CODE = "026042";
 export const BANK_NAME = "CABS";
 export const BANK_ACCOUNT_NUMBER = "1129888509";
 
-/** LakeCity payments WhatsApp. Digits only, as wa.me needs it. */
-export const PROOF_OF_PAYMENT_WHATSAPP_E164 = "263779077567";
-export const PROOF_OF_PAYMENT_WHATSAPP_DISPLAY = "+263 77907 7567";
-export const PROOF_OF_PAYMENT_NOTE = `Proof of payment must be sent to ${PROOF_OF_PAYMENT_WHATSAPP_DISPLAY}. Make sure to let us know your name and stand number.`;
+/** Bank deposit and EcoCash proof of payment goes to the accounts inbox by email (owner decision, 12 December 2026). */
+export const PROOF_OF_PAYMENT_NOTE = `After paying, email your proof of payment to ${PROOF_OF_PAYMENT_EMAIL}. Make sure to let us know your name and stand number.`;
 
 // Tanaka (LakeCity accounts), confirmed by the owner
 export const TANAKA_WHATSAPP_E164 = "263789006266";
 
-// Alternate-payment requests go to Tanaka. Proof of payment stays on the number above.
+// Alternate-payment requests go to Tanaka on WhatsApp. Proof of payment does not: it goes to the accounts inbox by email.
 export const ALTERNATE_PAYMENT_WHATSAPP_E164 = TANAKA_WHATSAPP_E164;
 
 export const PENDING_CONFIRMATION_MESSAGE =

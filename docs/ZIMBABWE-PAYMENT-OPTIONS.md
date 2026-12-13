@@ -15,11 +15,10 @@ All details live in `src/lib/stand-sales/payment-options.ts`:
 
 - EcoCash merchant code `026042`
 - CABS account number `1129888509`
-- Proof of payment WhatsApp `+263 77907 7567`
 - Alternate-payment WhatsApp (Tanaka, LakeCity accounts, confirmed by the owner) `+263 78 900 6266`
-  (`TANAKA_WHATSAPP_E164 = "263789006266"`). Proof of payment does not go to this number.
+  (`TANAKA_WHATSAPP_E164 = "263789006266"`). Proof of payment does not go to this number or to any WhatsApp number.
 
-Proof of payment by email goes to `accounts@lakecity.co.zw` (locked by the owner on 12 December 2026). Every customer-facing proof-of-payment email line reads the single constant `PROOF_OF_PAYMENT_EMAIL` in `src/lib/stand-sales/proof-of-payment.ts`.
+Bank deposit, EcoCash and ZikiMall proof of payment all go by email to `accounts@lakecity.co.zw` (locked by the owner on 12 December 2026). Every customer-facing proof-of-payment email line reads the single constant `PROOF_OF_PAYMENT_EMAIL` in `src/lib/stand-sales/proof-of-payment.ts`.
 
 "I have sent my proof of payment" stores a timestamp in the customer's own browser
 (`lakecity.standSales.proofSent.<stand>`). It shows the "Payment pending confirmation" banner on that device
