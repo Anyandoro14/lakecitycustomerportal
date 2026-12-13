@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { printAgreement } from "@/lib/stand-sales/agreement-print";
 import { Label } from "@/components/ui/label";
 import { COUNTRIES } from "@/components/stand-sales/OfferStepForm";
-import type { OfferMatchInput } from "../../../supabase/functions/_shared/offer-match";
+import { OFFER_NOT_FOUND, type OfferMatchInput } from "../../../supabase/functions/_shared/offer-match";
 import { MAX_OFFER_PEOPLE, RETYPE_ID_FORMAT_HELP } from "../../../supabase/functions/_shared/offer-validation";
 import { renderSaleAgreement, type SaleAgreementInput } from "../../../supabase/functions/_shared/sale-agreement";
 
@@ -88,7 +88,7 @@ export function AgreementStep({ standNumber, paid, onMatch, idNumber }: {
       if (result.mismatches.length === 0 && result.agreement) {
         setWitnesses([0, 1].map((index) => result.agreement?.witnesses[index] ?? ""));
         setAgreement(result.agreement);
-      } else setMismatches(result.mismatches.length ? result.mismatches : ["The saved offer for this stand is unavailable."]);
+      } else setMismatches(result.mismatches.length ? result.mismatches : [OFFER_NOT_FOUND]);
     } catch (err) {
       setMismatches([err instanceof Error ? err.message : "Could not check your details."]);
     } finally {
@@ -112,7 +112,7 @@ export function AgreementStep({ standNumber, paid, onMatch, idNumber }: {
       <AgreementInstructions />
       {!agreement ? (
         <form onSubmit={check} className="space-y-4" data-testid="offer-match" autoComplete="off">
-          <p className="text-sm">To open the print view, retype the details from the offer you submitted. Enter each ID or passport in the format saved on your offer, and the other details exactly as you entered them.</p>
+          <p className="text-sm">To open the print view, retype the details from the offer you submitted. Enter each ID or passport in the format saved on your offer. Names and addresses do not need to match capital letters, spacing or punctuation.</p>
           <div className="grid gap-4 sm:grid-cols-2">
             {idNumbers.map((value, index) => <div key={index} className="space-y-2">
               <Label htmlFor={`match-idNumber-${index + 1}`}>ID or passport (person {index + 1})</Label>
