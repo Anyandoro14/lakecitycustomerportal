@@ -107,59 +107,90 @@ async function must(result: { data: unknown; error: { message?: string } | null 
   return result.data;
 }
 
-async function mirrorSheetRowsToInventory(
+const STAND_COLUMNS = "id, stand_number, phase, land_use, area_sqm, status, wizard_sale_status";
+
+/** What the sheet row changes on its inventory row; null when the row already agrees. */
+export function sheetInventoryPatch(row: KumvuraSheetRow, current: Record<string, unknown>): Record<string, unknown> | null {
+  const normalized = normalizeKumvuraSheetStatus(row.statusRaw);
+  if (!normalized) return null;
+  const status = normalized === "Available" ? "available" : "sold";
+  const wizardSaleStatus = normalized === "Available" ? "available" : "paid";
+  const area = row.areaSqm != null && row.areaSqm > 0 ? row.areaSqm : null;
+  const areaChanged = area != null && (current.area_sqm == null || Number(current.area_sqm) !== area);
+  if (current.status === status && current.wizard_sale_status === wizardSaleStatus && !areaChanged) return null;
+  const patch: Record<string, unknown> = { status, wizard_sale_status: wizardSaleStatus, updated_at: new Date().toISOString() };
+  if (area != null) patch.area_sqm = area;
+  return patch;
+}
+
+/** Writes only the campaign rows the sheet changed, together. Returns how many were written. */
+export async function mirrorSheetRowsToInventory(
   db: Db,
   tenantId: string,
   sourceByStand: Map<string, KumvuraSheetRow>,
-): Promise<void> {
-  for (const row of sourceByStand.values()) {
-    const normalized = normalizeKumvuraSheetStatus(row.statusRaw);
-    if (!normalized) continue;
-    const patch: Record<string, unknown> = {
-      status: normalized === "Available" ? "available" : "sold",
-      wizard_sale_status: normalized === "Available" ? "available" : "paid",
-      updated_at: new Date().toISOString(),
-    };
-    if (row.areaSqm != null && row.areaSqm > 0) patch.area_sqm = row.areaSqm;
-    await must(
+  currentRows: Record<string, unknown>[],
+): Promise<number> {
+  const updates: Array<{ standNumber: string; patch: Record<string, unknown> }> = [];
+  for (const current of currentRows) {
+    const standNumber = String(current.stand_number);
+    const row = sourceByStand.get(standNumber);
+    const patch = row ? sheetInventoryPatch(row, current) : null;
+    if (patch) updates.push({ standNumber, patch });
+  }
+  await Promise.all(updates.map(async ({ standNumber, patch }) =>
+    must(
       await db
         .from("stand_inventory")
         .update(patch)
         .eq("tenant_id", tenantId)
-        .eq("stand_number", row.standNumber)
+        .eq("stand_number", standNumber)
         .eq("campaign_stand", true),
-      `sheet inventory ${row.standNumber}`,
-    );
-  }
+      `sheet inventory ${standNumber}`,
+    )));
+  return updates.length;
 }
 
 export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
   return {
     readPrimaryStand: readKumvuraPrimaryStand,
     async listStands() {
-      let sourceByStand: Map<string, KumvuraSheetRow> | null = null;
-      try {
-        const sync = await syncKumvuraInventorySheets();
-        sourceByStand = sync.sourceByStand;
-        await mirrorSheetRowsToInventory(db, tenantId, sourceByStand);
-      } catch (error) {
-        console.error(
-          "[stand-sales] Kumvura inventory sheet sync failed",
-          error instanceof Error ? error.message : "unknown",
-        );
-      }
-
-      const stands = await must(
-        await db.from("stand_inventory").select("id, stand_number, phase, land_use, area_sqm, status, wizard_sale_status").eq("tenant_id", tenantId).eq("campaign_stand", true),
+      const readStands = async () => asRows(await must(
+        await db.from("stand_inventory").select(STAND_COLUMNS).eq("tenant_id", tenantId).eq("campaign_stand", true),
         "list stands",
-      );
-      const paid = await must(
+      ));
+      const readPaid = async () => must(
         await db.from("stand_sales_applications").select("stand_number").eq("tenant_id", tenantId).eq("stage", "paid"),
         "list paid",
       );
+      // The sheet read and the two database reads do not depend on each other.
+      const [sheet, firstStands, paid] = await Promise.all([
+        syncKumvuraInventorySheets().then((sync) => sync.sourceByStand).catch((error) => {
+          console.error(
+            "[stand-sales] Kumvura inventory sheet sync failed",
+            error instanceof Error ? error.message : "unknown",
+          );
+          return null;
+        }),
+        readStands(),
+        readPaid(),
+      ]);
+      const sourceByStand: Map<string, KumvuraSheetRow> | null = sheet;
+      let stands = firstStands;
+      if (sourceByStand) {
+        try {
+          const written = await mirrorSheetRowsToInventory(db, tenantId, sourceByStand, firstStands);
+          if (written > 0) stands = await readStands();
+        } catch (error) {
+          console.error(
+            "[stand-sales] Kumvura inventory sheet sync failed",
+            error instanceof Error ? error.message : "unknown",
+          );
+          stands = await readStands();
+        }
+      }
       const paidSet = new Set(asRows(paid).map((row) => String(row.stand_number)));
       return decorateStands(
-        asRows(stands).map((row) => {
+        stands.map((row) => {
           const standNumber = String(row.stand_number);
           const sheetRow = sourceByStand?.get(standNumber) ?? null;
           return {
@@ -205,19 +236,19 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
       const wizardFree = !row.wizard_sale_status || row.wizard_sale_status === "available";
       return { id: String(row.id), standNumber: String(row.stand_number), status, available: (status ?? "").trim().toLowerCase() === "available" && wizardFree && paid.length === 0 };
     },
-    async findOpenContact(standNumber, email) {
+    async openApplicationsForStand(standNumber) {
       const rows = asRows(await must(
-        await db.from("stand_sales_applications").select("*").eq("tenant_id", tenantId).eq("stand_number", standNumber).eq("stage", "contact").is("offer", null).order("created_at", { ascending: true }),
-        "open contact",
+        await db.from("stand_sales_applications").select("*").eq("tenant_id", tenantId).eq("stand_number", standNumber).in("stage", ["contact", "offer"]).order("updated_at", { ascending: false }),
+        "open applications",
       ));
-      const wanted = email.trim().toLowerCase();
-      const found = rows.find((row) => String(row.email ?? "").trim().toLowerCase() === wanted);
-      return found ? rowApp(found) : null;
+      return rows.map(rowApp);
     },
-    async reuseContact(id, patch) {
+    async resumeApplication(id, patch) {
+      const row: Record<string, unknown> = { access_token_hash: patch.accessTokenHash };
+      if (patch.fullName) row.full_name = patch.fullName;
       await must(
-        await db.from("stand_sales_applications").update({ full_name: patch.fullName, phone: patch.phone, access_token_hash: patch.accessTokenHash }).eq("id", id).eq("stage", "contact").is("offer", null),
-        "reuse contact",
+        await db.from("stand_sales_applications").update(row).eq("id", id).in("stage", ["contact", "offer"]),
+        "resume application",
       );
     },
     async applicationForPortalUser(userId) {

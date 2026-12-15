@@ -283,8 +283,8 @@ describe("start payment uses the re-check", () => {
       listStands: async () => [],
       standByNumber: async () => ({ id: "inv-1", standNumber: "3076", available: true, sizeSqm: 1622 }),
       standForStart: async () => null,
-      findOpenContact: async () => null,
-      reuseContact: async () => undefined,
+      openApplicationsForStand: async () => [],
+      resumeApplication: async () => undefined,
       insertApplication: async () => { throw new Error("unused"); },
       getApplication: async () => ({
         id: "app-1",

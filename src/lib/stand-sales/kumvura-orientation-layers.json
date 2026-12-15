@@ -13,8 +13,8 @@
     }
   },
   "textures": {
-    "lake": "/media/kumvura-map/lake-context.png",
-    "park": "/media/kumvura-map/park-context.png"
+    "lake": "/media/kumvura-map/lake-context.webp",
+    "park": "/media/kumvura-map/park-context.webp"
   },
   "road_west_clip": 106.7,
   "road_centerline": [

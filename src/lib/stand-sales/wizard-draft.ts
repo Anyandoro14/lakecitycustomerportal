@@ -97,3 +97,47 @@ export function writeWizardDraft(standNumber: string, draft: WizardDraft, storag
 export function clearWizardDraft(standNumber: string, storage: Storage = sessionStorage) {
   storage.removeItem(draftKey(standNumber));
 }
+
+function record(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+/**
+ * Progress returned by the server for a returning buyer, as a draft on the offer step.
+ * The saved draft is used when it has people; otherwise the fields come from the submitted offer.
+ */
+export function draftFromResume(input: { draft?: unknown; offer?: unknown; contact: { fullName: string; email: string; phone: string } }): WizardDraft | null {
+  const { contact } = input;
+  const draft = record(input.draft) as Partial<WizardDraft> | null;
+  if (draft && Array.isArray(draft.people) && draft.people.length > 0) {
+    return sanitizeDraft({
+      ...(draft as WizardDraft),
+      fullName: draft.fullName || contact.fullName,
+      email: contact.email,
+      phone: contact.phone,
+      step: "offer",
+    });
+  }
+  const offer = record(input.offer);
+  if (!offer) return null;
+  const saved = Array.isArray(offer.people) ? (offer.people as OfferPersonInput[]).filter((person) => record(person)) : [];
+  const people = saved.length
+    ? saved
+    : [{ ...emptyPerson(contact.fullName), idNumber: String(offer.idNumber ?? ""), nextOfKin: String(offer.nextOfKin ?? "") }];
+  const parts = record(offer.addressParts) as Partial<StructuredAddress> | null;
+  const terms = record(offer.terms);
+  return sanitizeDraft({
+    fullName: people[0]?.fullName || contact.fullName,
+    email: contact.email,
+    phone: contact.phone,
+    step: "offer",
+    peopleCount: people.length,
+    people,
+    address: parts ? { ...emptyAddress(), ...parts } : { ...emptyAddress(), line1: String(offer.address ?? "") },
+    accepted: false,
+    terms: { legalFee: terms?.legalFee === true, conditions: terms?.conditions === true, dataProtection: terms?.dataProtection === true },
+    sourceOfFunds: typeof offer.sourceOfFunds === "string" ? offer.sourceOfFunds : "",
+    signature: String(offer.signature ?? ""),
+    savedAt: new Date().toISOString(),
+  });
+}

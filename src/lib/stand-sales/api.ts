@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { OfferMatchInput } from "../../../supabase/functions/_shared/offer-match";
 import type { SaleAgreementInput } from "../../../supabase/functions/_shared/sale-agreement";
 import type { StandQuote } from "../../../supabase/functions/_shared/stand-pricing.ts";
+import { writeStandsCache } from "./stands-cache";
 
 export type { StandQuote };
 
@@ -174,9 +175,22 @@ export interface CardTestRunView {
 export const standSalesApi = {
   resumeSold: (input: { standNumber: string; firstName: string; surname: string; idNumber: string; phone: string; email: string; address: string; match?: OfferMatchInput }) =>
     invoke<{ kind: "agreement"; purchaser: AgreementPurchaser; mismatches?: string[] } | { kind: "new-buyer" }>("stand-sales", { action: "resume-sold", ...input }),
-  listStands: () => invoke<{ stands: StandCard[] }>("stand-sales", { action: "list-stands" }),
+  listStands: () => invoke<{ stands: StandCard[] }>("stand-sales", { action: "list-stands" }).then((res) => {
+    // Lets a stand page open at once from the list just fetched; it still refreshes from the server.
+    if (Array.isArray(res?.stands)) writeStandsCache(res.stands);
+    return res;
+  }),
   start: (input: { standNumber: string; fullName: string; email: string; phone: string }) =>
-    invoke<{ applicationId: string; accessToken: string; standNumber: string }>("stand-sales", { action: "start", ...input }, 20000),
+    invoke<{
+      applicationId: string;
+      accessToken: string;
+      standNumber: string;
+      /** Present only when the same email and phone returned to their own unpaid application. */
+      resumed?: boolean;
+      stage?: "contact" | "offer";
+      draft?: Record<string, unknown> | null;
+      offer?: Record<string, unknown> | null;
+    }>("stand-sales", { action: "start", ...input }, 20000),
   matchOffer: (applicationId: string, accessToken: string, match: OfferMatchInput) =>
     invoke<{ mismatches: string[]; agreement?: SaleAgreementInput }>("stand-sales", { action: "match-offer", applicationId, accessToken, match }),
   portalAgreement: () =>

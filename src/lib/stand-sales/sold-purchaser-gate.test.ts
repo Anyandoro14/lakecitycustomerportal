@@ -109,7 +109,7 @@ describe("primary Sold purchaser gate", () => {
     const { store } = fixture("Available");
     const insert = vi.fn(async () => ({ id: "new-application", standNumber: "3033" }));
     store.standForStart = vi.fn(async () => ({ id: "inventory", standNumber: "3033", available: true, status: "available" }));
-    store.findOpenContact = vi.fn(async () => null);
+    store.openApplicationsForStand = vi.fn(async () => []);
     store.insertApplication = insert as unknown as SalesStore["insertApplication"];
     const result = await createApplication(store, { standNumber: "3033", fullName: "Tariro Jane Moyo", email: "tariro@example.test", phone: "+263771234567" });
     expect(result.applicationId).toBe("new-application");
@@ -124,14 +124,15 @@ describe("primary Sold purchaser gate", () => {
     const insert = vi.fn();
     const reuse = vi.fn(async () => undefined);
     store.standForStart = vi.fn(async () => ({ id: "inventory", standNumber: "3033", available: true, status: "available" }));
-    store.findOpenContact = vi.fn(async () => ({ id: "171cb6f3-8b74-4ca4-9e53-c800d9e6d9a5", standNumber: "3033" })) as unknown as SalesStore["findOpenContact"];
-    store.reuseContact = reuse;
+    store.openApplicationsForStand = vi.fn(async () => [{ id: "171cb6f3-8b74-4ca4-9e53-c800d9e6d9a5", standNumber: "3033", stage: "contact", email: "test@example.test", phone: "0000000000", offer: null, wizardDraft: null, paidAt: null }]) as unknown as SalesStore["openApplicationsForStand"];
+    store.resumeApplication = reuse;
     store.insertApplication = insert as unknown as SalesStore["insertApplication"];
     const result = await createApplication(store, { standNumber: "3033", fullName: " Test Client ", email: "TEST@Example.test", phone: " +263000000000 " });
     expect(result.applicationId).toBe("171cb6f3-8b74-4ca4-9e53-c800d9e6d9a5");
     expect(result.accessToken).toMatch(/^[0-9a-f]{64}$/);
-    expect(store.findOpenContact).toHaveBeenCalledWith("3033", "TEST@Example.test");
-    expect(reuse).toHaveBeenCalledWith("171cb6f3-8b74-4ca4-9e53-c800d9e6d9a5", expect.objectContaining({ fullName: "Test Client", phone: "+263000000000", accessTokenHash: expect.stringMatching(/^[0-9a-f]{64}$/) }));
+    expect(result).not.toHaveProperty("resumed");
+    expect(store.openApplicationsForStand).toHaveBeenCalledWith("3033");
+    expect(reuse).toHaveBeenCalledWith("171cb6f3-8b74-4ca4-9e53-c800d9e6d9a5", expect.objectContaining({ fullName: "Test Client", accessTokenHash: expect.stringMatching(/^[0-9a-f]{64}$/) }));
     expect(insert).not.toHaveBeenCalled();
   });
   it("fails closed if the primary read fails instead of using the mirror or database", async () => {

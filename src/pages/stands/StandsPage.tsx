@@ -47,6 +47,8 @@ export default function StandsPage() {
   return (
     <WizardFrame step={0} backdrop={WIZARD_BACKDROPS.stands}>
       <KumvuraSiteMap inventory={stands} inventoryError={error} onRetry={() => load()} />
+      {/* Room to scroll the map clear of the analytics banner while it is showing. */}
+      <div aria-hidden="true" style={{ height: "var(--analytics-consent-height, 0px)" }} />
     </WizardFrame>
   );
 }

@@ -116,8 +116,10 @@ export interface SalesStore {
   }): Promise<SalesApplication>;
   /** One database row. Never reads or synchronizes the inventory sheets. */
   standForStart(standNumber: string): Promise<{ id: string; standNumber: string; available: boolean; status: string | null } | null>;
-  findOpenContact(standNumber: string, email: string): Promise<SalesApplication | null>;
-  reuseContact(id: string, patch: { fullName: string; phone: string; accessTokenHash: string }): Promise<void>;
+  /** Unpaid applications (stage contact or offer) on one stand, most recently updated first. */
+  openApplicationsForStand(standNumber: string): Promise<SalesApplication[]>;
+  /** Rotates the access token of an unpaid application; the name changes only when one is given. */
+  resumeApplication(id: string, patch: { accessTokenHash: string; fullName?: string }): Promise<void>;
   applicationForPortalUser?(userId: string): Promise<SalesApplication | null>;
   getApplication(id: string): Promise<SalesApplication | null>;
   applicationsForStand?(standNumber: string): Promise<SalesApplication[]>;
@@ -346,6 +348,33 @@ export function validateOffer(input: Record<string, unknown>, fullName: string) 
   return errors;
 }
 
+function digitsOnly(value: unknown): string {
+  return String(value ?? "").replace(/\D/g, "");
+}
+
+/** A leading 0 and a 263 prefix are the same Zimbabwe number: the last nine digits decide. */
+export function sameBuyerPhone(left: unknown, right: unknown): boolean {
+  const a = digitsOnly(left), b = digitsOnly(right);
+  if (!a || !b) return false;
+  if (a.length >= 9 && b.length >= 9) return a.slice(-9) === b.slice(-9);
+  return a === b;
+}
+
+export function sameBuyerEmail(left: unknown, right: unknown): boolean {
+  const a = String(left ?? "").trim().toLowerCase();
+  return a !== "" && a === String(right ?? "").trim().toLowerCase();
+}
+
+/**
+ * The returning buyer's own unpaid application: email AND phone must both match.
+ * `apps` is ordered most recently updated first; one with a submitted offer wins.
+ */
+export function pickResumableApplication(apps: SalesApplication[], email: string, phone: string): SalesApplication | null {
+  const mine = apps.filter((app) =>
+    (app.stage === "contact" || app.stage === "offer") && !app.paidAt && sameBuyerEmail(app.email, email) && sameBuyerPhone(app.phone, phone));
+  return mine.find((app) => app.stage === "offer" && app.offer) ?? mine[0] ?? null;
+}
+
 /** Start answers from the database only; the sheet sync stays on the listing and payment paths. */
 export async function createApplication(store: SalesStore, input: { standNumber: string; fullName: string; email: string; phone: string }) {
   const errors = validateContact(input);
@@ -359,11 +388,15 @@ export async function createApplication(store: SalesStore, input: { standNumber:
   const accessToken = newAccessToken();
   const accessTokenHash = await sha256Hex(accessToken);
   const fullName = input.fullName.trim(), email = input.email.trim(), phone = input.phone.trim();
-  // A retry by the same email continues its unfinished contact row instead of adding another.
-  const open = await store.findOpenContact(stand.standNumber, email);
+  // The same buyer (email and phone) continues their unpaid application instead of adding another.
+  const open = pickResumableApplication(await store.openApplicationsForStand(stand.standNumber), email, phone);
   if (open) {
-    await store.reuseContact(open.id, { fullName, phone, accessTokenHash });
-    return { applicationId: open.id, accessToken, standNumber: open.standNumber };
+    const untouched = open.stage === "contact" && !open.offer && !open.wizardDraft;
+    await store.resumeApplication(open.id, untouched ? { accessTokenHash, fullName } : { accessTokenHash });
+    const session = { applicationId: open.id, accessToken, standNumber: open.standNumber };
+    if (untouched) return session;
+    // Saved progress goes back only because both identifiers matched.
+    return { ...session, resumed: true as const, stage: open.stage, draft: open.wizardDraft, offer: open.stage === "offer" ? open.offer : null };
   }
   const app = await store.insertApplication({ standInventoryId: stand.id, standNumber: stand.standNumber, fullName, email, phone, accessTokenHash });
   return { applicationId: app.id, accessToken, standNumber: app.standNumber };

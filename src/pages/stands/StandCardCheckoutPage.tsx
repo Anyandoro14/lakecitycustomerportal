@@ -2,7 +2,7 @@ import { Link, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { cardAmountLabel, cardCheckoutHandoff } from "@/lib/stand-sales/card-checkout";
-import { DUE_NOW_CENTS, SALE_PRICE_CITATION } from "../../../supabase/functions/_shared/stand-pricing.ts";
+import { DUE_NOW_CENTS } from "../../../supabase/functions/_shared/stand-pricing.ts";
 import { trackCardCheckoutStarted, useTrackOnce } from "@/lib/telemetry";
 
 export default function StandCardCheckoutPage({ checkoutUrl = import.meta.env.VITE_STAND_CARD_CHECKOUT_URL }: { checkoutUrl?: string }) {
@@ -19,7 +19,7 @@ export default function StandCardCheckoutPage({ checkoutUrl = import.meta.env.VI
           <div className="flex justify-between gap-4"><dt>Stand</dt><dd data-testid="card-reference">{standNumber}</dd></div>
           <div className="flex justify-between gap-4">
             <dt>Amount due</dt>
-            <dd data-testid="card-amount">{cardAmountLabel(DUE_NOW_CENTS)} ({SALE_PRICE_CITATION})</dd>
+            <dd data-testid="card-amount">{cardAmountLabel(DUE_NOW_CENTS)}</dd>
           </div>
         </dl>
         {handoff.ok && (

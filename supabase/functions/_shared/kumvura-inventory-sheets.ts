@@ -25,6 +25,21 @@ export function customerCellsFromSheetLine(line: string[]): string[] {
   return cells;
 }
 
+/** Position of the phone (column E) inside the B–G purchaser cells. */
+const CUSTOMER_PHONE_INDEX = 3;
+
+/**
+ * Purchaser cells as sent with USER_ENTERED. The phone carries a leading apostrophe so
+ * Sheets keeps it as text and shows it as typed (0771234567, +263771234567).
+ */
+export function customerCellsForUserEntered(cells: string[]): string[] {
+  return cells.map((value, index) => {
+    if (index !== CUSTOMER_PHONE_INDEX) return value;
+    const phone = String(value ?? "");
+    return phone === "" || phone.startsWith("'") ? phone : `'${phone}`;
+  });
+}
+
 export function customerCellsEqual(left: string[], right: string[]): boolean {
   if (left.length !== CUSTOMER_COL_COUNT || right.length !== CUSTOMER_COL_COUNT) return false;
   return left.every((value, index) => value === right[index]);
@@ -156,7 +171,7 @@ async function writeCustomerCells(
   const response = await fetch(url, {
     method: "PUT",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ values: [kumvuraCustomerRowValues(customer)] }),
+    body: JSON.stringify({ values: [customerCellsForUserEntered(kumvuraCustomerRowValues(customer))] }),
   });
   if (!response.ok) {
     throw new Error(`Sheets customer write failed (${spreadsheetId} ${range}): ${await response.text()}`);
@@ -209,7 +224,7 @@ async function batchWriteMirrorCells(
   for (const item of customerUpdates) {
     data.push({
       range: `${sheetTitle}!${CUSTOMER_COLUMN_START}${item.row1Based}:${CUSTOMER_COLUMN_END}${item.row1Based}`,
-      values: [item.customerCells],
+      values: [customerCellsForUserEntered(item.customerCells)],
     });
   }
   for (const item of statusUpdates) {

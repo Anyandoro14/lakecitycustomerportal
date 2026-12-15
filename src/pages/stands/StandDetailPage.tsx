@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,8 @@ import { sectionTitle } from "@/lib/stand-sales/kumvura-map";
 import { formatMoney } from "@/lib/stand-sales/money";
 import { PriceBreakdown } from "@/components/stand-sales/PriceBreakdown";
 import { readStandSession, saveStandSession } from "@/lib/stand-sales/session";
-import { DRAFT_DELAY_MS, emptyAddress, emptyPerson, readWizardDraft, writeWizardDraft, type WizardDraft } from "@/lib/stand-sales/wizard-draft";
+import { DRAFT_DELAY_MS, draftFromResume, emptyAddress, emptyPerson, readWizardDraft, writeWizardDraft, type WizardDraft } from "@/lib/stand-sales/wizard-draft";
+import { readCachedStand } from "@/lib/stand-sales/stands-cache";
 import { supabase } from "@/integrations/supabase/client";
 import {
   trackIdUploadFailed,
@@ -33,9 +34,12 @@ export default function StandDetailPage() {
   const { standNumber = "" } = useParams();
   const navigate = useNavigate();
   const saved = readWizardDraft(standNumber);
-  const [stand, setStand] = useState<StandCard | null>(null);
+  // A list fetched in the last minute shows the stand at once; the server answer below replaces it.
+  const [stand, setStand] = useState<StandCard | null>(() => readCachedStand(standNumber));
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => readCachedStand(standNumber) === null);
+  /** Set once the sold-stand check has changed the stand locally, so a late refresh cannot undo it. */
+  const standOverridden = useRef(false);
   const [step, setStep] = useState<"contact" | "offer">(saved?.step ?? "contact");
   const [fullName, setFullName] = useState(saved?.fullName ?? "");
   const [email, setEmail] = useState(saved?.email ?? "");
@@ -58,13 +62,19 @@ export default function StandDetailPage() {
 
   useEffect(() => {
     let cancelled = false;
+    const cached = readCachedStand(standNumber);
+    standOverridden.current = false;
+    setStand(cached);
+    setError(null);
+    setLoading(cached === null);
     standSalesApi.listStands().then((res) => {
       if (cancelled) return;
-      setStand(res.stands.find((item) => item.standNumber === standNumber) ?? null);
+      // The server answer always wins, so a stand it reports as taken stops being offered.
+      if (!standOverridden.current) setStand(res.stands.find((item) => item.standNumber === standNumber) ?? null);
       setLoading(false);
     }).catch((err) => {
       if (!cancelled) {
-        setError(err instanceof Error ? err.message : "Could not load this stand.");
+        if (!cached) setError(err instanceof Error ? err.message : "Could not load this stand.");
         setLoading(false);
       }
     });
@@ -124,6 +134,7 @@ export default function StandDetailPage() {
           navigate(`/stands/${standNumber}/agreement`, { state: { purchaser: result.purchaser } });
         }
         else {
+          standOverridden.current = true;
           setStand((current) => current ? { ...current, available: true, status: "Available" } : current);
           setStep("contact");
         }
@@ -132,7 +143,19 @@ export default function StandDetailPage() {
       const existing = readStandSession();
       if (!existing || existing.standNumber !== standNumber) {
         const started = await standSalesApi.start({ standNumber, fullName, email, phone });
-        saveStandSession(started);
+        saveStandSession({ applicationId: started.applicationId, accessToken: started.accessToken, standNumber: started.standNumber });
+        // A returning buyer (same email and phone) gets their saved offer fields back.
+        const restored = started.resumed ? draftFromResume({ draft: started.draft, offer: started.offer, contact: { fullName, email, phone } }) : null;
+        if (restored) {
+          setFullName(restored.fullName);
+          setPeopleCount(restored.peopleCount);
+          setPeople(restored.people);
+          setAddress(restored.address);
+          setSignature(restored.signature);
+          setTerms(restored.terms ?? EMPTY_TERMS_ACCEPTANCE);
+          setSourceOfFunds(restored.sourceOfFunds ?? "");
+          writeWizardDraft(standNumber, restored);
+        }
       }
       setStep("offer");
     } catch (err) {

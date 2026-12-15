@@ -45,6 +45,7 @@ describe("Pay via Stripe placeholder", () => {
     );
     expect(screen.queryByText(/MichaelT/)).not.toBeInTheDocument();
     expect(screen.getByTestId("card-reference")).toHaveTextContent("3033");
+    expect(screen.getByTestId("card-amount").textContent).toBe("$2,250.00");
     const checkout = screen.getByTestId("continue-secure-checkout");
     const url = new URL(checkout.getAttribute("href") ?? "");
     expect(url.origin + url.pathname).toBe("https://checkout.example.test/pay");

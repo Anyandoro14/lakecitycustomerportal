@@ -98,8 +98,8 @@ def main() -> None:
             },
         },
         "textures": {
-            "lake": "/media/kumvura-map/lake-context.png",
-            "park": "/media/kumvura-map/park-context.png",
+            "lake": "/media/kumvura-map/lake-context.webp",
+            "park": "/media/kumvura-map/park-context.webp",
         },
         "road_west_clip": road_west,
         "road_centerline": road_centerline,
