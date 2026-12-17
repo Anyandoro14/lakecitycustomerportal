@@ -21,9 +21,14 @@ import { DRAFT_DELAY_MS, draftFromResume, emptyAddress, emptyPerson, readWizardD
 import { readCachedStand } from "@/lib/stand-sales/stands-cache";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  markTestTrafficFromEmail,
+  trackContactStepCompleted,
+  trackContactStepViewed,
+  trackDraftSaved,
   trackIdUploadFailed,
   trackIdUploadStarted,
   trackIdUploadSucceeded,
+  trackOfferStepViewed,
   trackOfferSubmitted,
   trackStandDetailViewed,
   useTrackOnce,
@@ -59,6 +64,14 @@ export default function StandDetailPage() {
   const [resumeAddress, setResumeAddress] = useState("");
   const sold = stand?.status?.trim().toLowerCase() === "sold";
   useTrackOnce(standNumber ? `detail:${standNumber}` : "", () => trackStandDetailViewed(standNumber));
+  const inWizard = Boolean(standNumber && stand?.available && !sold);
+  useTrackOnce(inWizard && step === "contact" ? `contact:${standNumber}` : "", () => trackContactStepViewed(standNumber));
+  useTrackOnce(inWizard && step === "offer" ? `offer:${standNumber}` : "", () => trackOfferStepViewed(standNumber));
+  const draftSavedFor = useRef("");
+  // Test traffic: the address is checked here and dropped. Only a boolean reaches telemetry.
+  useEffect(() => {
+    markTestTrafficFromEmail(email);
+  }, [email]);
 
   useEffect(() => {
     let cancelled = false;
@@ -112,6 +125,12 @@ export default function StandDetailPage() {
       };
       writeWizardDraft(standNumber, draft);
       setSavedHint(true);
+      // Once per step per page view, and only once the visitor has typed something.
+      const draftKey = `${standNumber}:${step}`;
+      if ((fullName || email || phone) && draftSavedFor.current !== draftKey) {
+        draftSavedFor.current = draftKey;
+        trackDraftSaved(standNumber, step);
+      }
       const session = readStandSession();
       if (session && session.standNumber === standNumber) {
         standSalesApi.saveDraft(session.applicationId, session.accessToken, draft, { fullName, email, phone }).catch(() => undefined);
@@ -158,6 +177,7 @@ export default function StandDetailPage() {
         }
       }
       setStep("offer");
+      trackContactStepCompleted(standNumber);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Could not start your application.");
     } finally {

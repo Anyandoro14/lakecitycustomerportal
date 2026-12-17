@@ -18,6 +18,14 @@ import {
 } from "./consent";
 import { hashUserIdForTelemetry } from "./identify";
 import { sanitizeProperties, sanitizeUrl, scrubExceptionText } from "./sanitize";
+import {
+  getPageStand,
+  getStandNumber,
+  isTestTraffic,
+  standFromPath,
+  subscribeStandContext,
+  __resetStandContextForTests,
+} from "./stand-context";
 
 export type TelemetryCaptureProperties = Record<string, unknown>;
 
@@ -32,12 +40,56 @@ let posthogStarted = false;
 let envCache: TelemetryEnv = readTelemetryEnv();
 /** Test-only: capture what would be sent without hitting the network. */
 let testTransport: TransportHook | null = null;
+/** stand_number passed to the captureEvent call that is running right now (sync). */
+let explicitStand: string | undefined;
+
+/**
+ * Which stand this event belongs to.
+ * 1. a stand passed explicitly to captureEvent
+ * 2. the stand in the event's own URL (/stands/<n>...), right even while a route change settles
+ * 3. a stand set by a page whose path has no stand (/stands/pay/result?stand=...)
+ * Anything else is outside stand context and carries no stand_number.
+ */
+function resolveEventStand(props: Record<string, unknown>): string | undefined {
+  if (explicitStand) return explicitStand;
+  const url =
+    typeof props.$current_url === "string"
+      ? props.$current_url
+      : typeof props.$pathname === "string"
+        ? props.$pathname
+        : undefined;
+  const fromUrl = standFromPath(url);
+  if (fromUrl) return fromUrl;
+  // The URL says this is not a stand route unless a page claimed a stand explicitly.
+  return getPageStand();
+}
+
+/**
+ * Keep the super properties current on the live PostHog instance.
+ * stand_number is registered while a stand is in context and unregistered when the
+ * visitor leaves. is_test is always a boolean. Both only touch posthog after consent.
+ */
+export function syncSuperProperties(): void {
+  if (!posthogStarted || !hasAnalyticsConsent()) return;
+  try {
+    const stand = getStandNumber();
+    if (stand) posthog.register?.({ stand_number: stand });
+    else posthog.unregister?.("stand_number");
+    posthog.register?.({ is_test: isTestTraffic() });
+  } catch {
+    /* ignore */
+  }
+}
+subscribeStandContext(syncSuperProperties);
 
 export function __resetTelemetryForTests(): void {
   initialized = false;
   posthogStarted = false;
   envCache = readTelemetryEnv();
   testTransport = null;
+  explicitStand = undefined;
+  lastPageview = null;
+  __resetStandContextForTests();
   __resetAnalyticsConsentUiForTests();
   try {
     posthog.reset?.(true);
@@ -59,8 +111,21 @@ export function getSessionRecordingDisabled(): boolean {
   return SESSION_RECORDING_DISABLED;
 }
 
+/** Last page view that left, to drop an exact duplicate sent in the same moment. */
+let lastPageview: { url: string; at: number } | null = null;
+const DUPLICATE_PAGEVIEW_MS = 2000;
+
+function isDuplicatePageview(url: string): boolean {
+  const now = Date.now();
+  const duplicate = lastPageview !== null && lastPageview.url === url && now - lastPageview.at < DUPLICATE_PAGEVIEW_MS;
+  lastPageview = { url, at: now };
+  return duplicate;
+}
+
 function scrubCaptureResult(event: CaptureResult | null): CaptureResult | null {
   if (!event) return event;
+  // Resolve from the raw URL first: the sanitizer below removes the query string.
+  const stand = resolveEventStand((event.properties ?? {}) as Record<string, unknown>);
   const props = sanitizeProperties(
     (event.properties ?? {}) as Record<string, unknown>,
   );
@@ -70,9 +135,17 @@ function scrubCaptureResult(event: CaptureResult | null): CaptureResult | null {
   if (typeof props.$pathname === "string") {
     props.$pathname = sanitizeUrl(String(props.$pathname).split("?")[0] || "/");
   }
+  // Accept can send the same page view twice (posthog's initial one plus ours). Keep one.
+  if (event.event === "$pageview" && typeof props.$current_url === "string" && isDuplicatePageview(props.$current_url)) {
+    return null;
+  }
   // STATUTE: never enrich with GeoIP / IP on the client.
   props.$geoip_disable = true;
   props.$ip = null;
+  // Authoritative per event: super properties can lag a route change by a tick.
+  if (stand) props.stand_number = stand;
+  else delete props.stand_number;
+  props.is_test = isTestTraffic();
   if (event.event === "$exception") {
     for (const key of [
       "$exception_message",
@@ -138,7 +211,17 @@ export function initTelemetry(env: TelemetryEnv = readTelemetryEnv()): boolean {
 
   initialized = true;
   posthogStarted = true;
+  syncSuperProperties();
   return true;
+}
+
+function currentHref(): string | undefined {
+  try {
+    if (typeof location !== "undefined" && location.href) return location.href;
+  } catch {
+    /* ignore */
+  }
+  return undefined;
 }
 
 function captureCurrentPageview(): void {
@@ -166,6 +249,7 @@ export function grantAnalyticsConsent(): void {
   } catch {
     /* ignore */
   }
+  syncSuperProperties();
   captureCurrentPageview();
   settleAnalyticsConsentPrompt();
 }
@@ -235,14 +319,24 @@ export function captureEvent(
   const cleaned = sanitizeProperties(properties ?? {});
   cleaned.$geoip_disable = true;
   cleaned.$ip = null;
-  if (testTransport) {
-    testTransport({ event, properties: cleaned });
-  }
-  if (!isTelemetryActive()) return;
+  const explicit = typeof cleaned.stand_number === "string" ? cleaned.stand_number : undefined;
+  if (!explicit) delete cleaned.stand_number;
+  explicitStand = explicit;
   try {
+    const standForEvent = resolveEventStand(
+      explicit ? cleaned : { ...cleaned, $current_url: cleaned.$current_url ?? currentHref() },
+    );
+    if (standForEvent) cleaned.stand_number = standForEvent;
+    cleaned.is_test = isTestTraffic();
+    if (testTransport) {
+      testTransport({ event, properties: cleaned });
+    }
+    if (!isTelemetryActive()) return;
     posthog.capture(event, cleaned, { send_instantly: true });
   } catch {
     /* never break the app for analytics */
+  } finally {
+    explicitStand = undefined;
   }
 }
 
