@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import LakeCityMasterMap from "@/components/master-map/LakeCityMasterMap";
 import { readMapboxToken } from "@/lib/master-map/stands";
+import EstateAtmosphere from "@/components/master-map/EstateAtmosphere";
 
 /** Preview route: LakeCity Master Map. Public, zero buyer PII, no prices or offers. */
 export default function MasterMapPage() {
@@ -34,6 +35,7 @@ export default function MasterMapPage() {
         <div className="mt-8">
           <LakeCityMasterMap token={token} />
         </div>
+        <EstateAtmosphere />
         <p className="mt-4 text-xs text-[var(--lc-muted)]">
           Preview build. Availability is indicative and confirmed by LakeCity before any offer. Lake shoreline © OpenStreetMap contributors.
         </p>

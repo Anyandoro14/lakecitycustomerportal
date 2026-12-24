@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
+import { AmbientVideo } from "@/components/stand-sales/AmbientVideo";
 import { Layers, Mountain, Search, X } from "lucide-react";
 import {
   buildStandIndex,
@@ -71,6 +72,18 @@ const DATA_FILES = {
 
 type DataKey = keyof typeof DATA_FILES;
 type LoadedData = Record<DataKey, FeatureCollection<Record<string, unknown>>>;
+
+/**
+ * This Mapbox account answers the classic raster endpoint (/v4/mapbox.satellite/...)
+ * with HTTP 429 (x-rate-limit-limit: -1), while the same imagery is served normally
+ * through the Styles tiles endpoint. Route satellite raster tiles there.
+ */
+function rewriteSatelliteTiles(url: string, resourceType?: string): { url: string } {
+  if (resourceType && resourceType !== "Tile") return { url };
+  const m = url.match(/^(?:https?:)?\/\/(?:[a-d]\.tiles\.mapbox\.com|api\.mapbox\.com)\/v4\/mapbox\.satellite\/(\d+\/\d+\/\d+)(?:@2x)?\.(?:webp|jpg90|png)(\?.*)?$/);
+  if (!m) return { url };
+  return { url: "https://api.mapbox.com/styles/v1/mapbox/satellite-v9/tiles/" + m[1] + (m[2] ?? "") };
+}
 
 const STYLE_SATELLITE = "mapbox://styles/mapbox/satellite-streets-v12";
 const STYLE_DARK = "mapbox://styles/mapbox/dark-v11";
@@ -177,6 +190,7 @@ export function LakeCityMasterMap({ token }: LakeCityMasterMapProps) {
   const [terrain3d, setTerrain3d] = useState(false);
   const [visibility, setVisibility] = useState<Record<string, boolean>>(visibilityRef.current);
   const [layersOpen, setLayersOpen] = useState(false);
+  const [ambientBackdrop, setAmbientBackdrop] = useState(true);
   const [query, setQuery] = useState("");
   const [searchMessage, setSearchMessage] = useState<string | null>(null);
   const [selected, setSelected] = useState<PublicStand | null>(null);
@@ -504,6 +518,7 @@ export function LakeCityMasterMap({ token }: LakeCityMasterMapProps) {
         bearing: 0,
         maxPitch: 75,
         attributionControl: true,
+        transformRequest: rewriteSatelliteTiles,
       });
     } catch (err) {
       setMapError(err instanceof Error ? err.message : "The map could not start.");
@@ -785,7 +800,7 @@ export function LakeCityMasterMap({ token }: LakeCityMasterMapProps) {
         <div className="relative h-[62vh] min-h-[420px] w-full bg-[var(--lc-page)]">
           {hasToken ? (
             <>
-              <div ref={containerRef} className="absolute inset-0" data-testid="master-map-canvas" />
+              <div ref={containerRef} className="h-full w-full" data-testid="master-map-canvas" />
               {!mapReady && !mapError && (
                 <div className="absolute inset-0 flex items-center justify-center text-sm text-[var(--lc-soft)]">Loading the estate map…</div>
               )}
@@ -843,7 +858,7 @@ export function LakeCityMasterMap({ token }: LakeCityMasterMapProps) {
               </div>
             </>
           ) : (
-            <MissingTokenState counts={counts} />
+            <MissingTokenState counts={counts} backdrop={ambientBackdrop} onToggleBackdrop={() => setAmbientBackdrop((v) => !v)} />
           )}
         </div>
       </div>
@@ -911,7 +926,7 @@ function StatusBadge({ status }: { status: PublicStand["status"] }) {
   );
 }
 
-function MissingTokenState({ counts }: { counts: { total: number; available: number } | null }) {
+function MissingTokenState({ counts, backdrop, onToggleBackdrop }: { counts: { total: number; available: number } | null; backdrop: boolean; onToggleBackdrop: () => void }) {
   const inventory = [
     "CAD parcels: 1,854 closed parcels (398 numbered)",
     "1 m contours: 1,369.5–1,441.5 m",
@@ -921,7 +936,17 @@ function MissingTokenState({ counts }: { counts: { total: number; available: num
   ];
   return (
     <div className="absolute inset-0 flex items-center justify-center p-6" data-testid="master-map-missing-token">
-      <div className="max-w-xl text-center">
+      {backdrop && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0" data-testid="master-map-missing-token-backdrop">
+          <AmbientVideo
+            src="/media/master-map/hero-flyover.mp4"
+            poster="/media/master-map/hero-flyover-poster.jpg"
+            className="h-full w-full"
+          />
+          <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(7,38,28,0.72), rgba(7,38,28,0.86))" }} />
+        </div>
+      )}
+      <div className="relative max-w-xl text-center">
         <p className="lc-eyebrow">Interactive map paused</p>
         <h2 className="mt-3 font-display text-2xl text-[var(--lc-cream)] sm:text-3xl">The satellite and 3D terrain view needs a Mapbox token</h2>
         <div className="mx-auto mt-4 h-0.5 w-20 bg-[var(--lc-gold)]" aria-hidden="true" />
@@ -942,6 +967,15 @@ function MissingTokenState({ counts }: { counts: { total: number; available: num
             {counts.total.toLocaleString("en-US")} stands · {counts.available.toLocaleString("en-US")} available
           </p>
         )}
+        <button
+          type="button"
+          className="lc-btn-outline mt-5 inline-flex h-9 items-center rounded-md px-4 text-sm"
+          aria-pressed={backdrop}
+          onClick={onToggleBackdrop}
+          data-testid="master-map-backdrop-toggle"
+        >
+          {backdrop ? "Hide ambient flyover" : "Show ambient flyover"}
+        </button>
       </div>
     </div>
   );
