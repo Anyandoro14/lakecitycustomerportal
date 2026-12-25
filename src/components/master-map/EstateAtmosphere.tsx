@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { ChevronDown, Film } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { ChevronDown, ChevronLeft, ChevronRight, Expand, Film, X } from "lucide-react";
 import { AmbientVideo } from "@/components/stand-sales/AmbientVideo";
 
 const MEDIA = "/media/master-map";
@@ -48,6 +49,48 @@ const ESTATE_CLIPS: EstateClip[] = [
   },
 ];
 
+/**
+ * Estate Cinema playlist. To drop in the V5 Render AI film, replace these entries with
+ * v5-01 ... v5-04 (and lakecity-immersive-drone-film-v5.mp4) under /media/master-map/.
+ * The player, picker and captions below read only from this list.
+ */
+const ESTATE_CINEMA_CLIPS: EstateClip[] = ESTATE_CLIPS;
+
+interface VisionRender {
+  id: string;
+  src: string;
+  title: string;
+  caption: string;
+  alt: string;
+}
+
+const SAT400M_RENDERS: VisionRender[] = [
+  {
+    id: "full-estate",
+    src: "sat400m-full-estate-aerial.jpg",
+    title: "Full estate aerial on real satellite",
+    caption:
+      "The whole LakeCity estate fully built out, placed on real Esri World Imagery (zoom 17) of Lake Chivero. The natural wooded shoreline green belt, about 403 m median along the main lakeside frontage, separates the estate from the water.",
+    alt: "Aerial render of the fully built-out LakeCity estate on real satellite imagery, with a wide wooded green belt between the estate and Lake Chivero",
+  },
+  {
+    id: "golf-valley",
+    src: "sat400m-lakeview-golf-valley.jpg",
+    title: "Section A ridge & golf valley",
+    caption:
+      "3D perspective from the Section A ridge across the 6-hole golf valley and LakeView Park, grounded on the real satellite shoreline. The true ~400 m wooded green belt runs along the lake on the right, with no homes on the water's edge.",
+    alt: "3D render from the Section A ridge across the golf valley toward Lake Chivero, with the wooded shoreline green belt on the right",
+  },
+  {
+    id: "verification",
+    src: "sat400m-shoreline-buffer-verification.jpg",
+    title: "Satellite distance check",
+    caption:
+      "Top-down Esri satellite view with the estate boundary, section footprints and measured lines to the satellite water's edge. Along the closest lakeside stretches the wooded buffer measures about 282–547 m, with a median of about 403 m.",
+    alt: "Top-down satellite map showing the LakeCity estate boundary, Lake Chivero shoreline and measured distances across the wooded shoreline buffer",
+  },
+];
+
 const GOLF_HOLES = [
   { hole: 1, par: 4, metres: 342 },
   { hole: 2, par: 4, metres: 292 },
@@ -83,7 +126,7 @@ const LIFESTYLE_POINTS = [
   "Sports clubhouses",
 ];
 
-type Tab = "films" | "vision";
+type Tab = "films" | "satellite" | "vision";
 
 function Bullets({ items }: { items: string[] }) {
   return (
@@ -113,8 +156,27 @@ function VisionImage({ src, alt, className }: { src: string; alt: string; classN
 export function EstateAtmosphere() {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("films");
-  const [activeId, setActiveId] = useState(ESTATE_CLIPS[0].id);
-  const active = ESTATE_CLIPS.find((c) => c.id === activeId) ?? ESTATE_CLIPS[0];
+  const [activeId, setActiveId] = useState(ESTATE_CINEMA_CLIPS[0].id);
+  const [lightbox, setLightbox] = useState<number | null>(null);
+  const stepLightbox = useCallback((delta: number) => {
+    setLightbox((i) => (i == null ? i : (i + delta + SAT400M_RENDERS.length) % SAT400M_RENDERS.length));
+  }, []);
+  useEffect(() => {
+    if (lightbox == null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightbox(null);
+      if (e.key === "ArrowRight") stepLightbox(1);
+      if (e.key === "ArrowLeft") stepLightbox(-1);
+    };
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [lightbox, stepLightbox]);
+  const active = ESTATE_CINEMA_CLIPS.find((c) => c.id === activeId) ?? ESTATE_CINEMA_CLIPS[0];
 
   const tabClass = (t: Tab) =>
     "rounded-full border px-4 py-1.5 text-sm font-semibold " +
@@ -146,10 +208,56 @@ export function EstateAtmosphere() {
             <button type="button" role="tab" aria-selected={tab === "films"} className={tabClass("films")} onClick={() => setTab("films")} data-testid="estate-tab-films">
               Drone flyovers
             </button>
+            <button type="button" role="tab" aria-selected={tab === "satellite"} className={tabClass("satellite")} onClick={() => setTab("satellite")} data-testid="estate-tab-satellite">
+              Satellite Vision &amp; 400 m Green Belt
+            </button>
             <button type="button" role="tab" aria-selected={tab === "vision"} className={tabClass("vision")} onClick={() => setTab("vision")} data-testid="estate-tab-vision">
               Potential Masterplan Vision
             </button>
           </div>
+
+          {tab === "satellite" && (
+            <div role="tabpanel" data-testid="estate-panel-satellite">
+              <div className="mb-4 max-w-3xl">
+                <p className="lc-eyebrow">Satellite-grounded vision · Lake Chivero, Zimbabwe</p>
+                <h3 className="mt-1 font-display text-2xl text-[var(--lc-cream)]">A ~400 m natural wooded shoreline green belt</h3>
+                <p className="mt-2 text-sm text-[var(--lc-soft)]">
+                  These renders are grounded on real Esri World Imagery (zoom 17) satellite data of Lake Chivero, using the surveyed estate boundary.
+                  Along the main lakeside frontage the wooded green belt between the estate and the water is about 400 m (median about 403 m). No homes
+                  sit on the water&apos;s edge, and the estate is nestled next to Lake Chivero Recreational Park. Select any image to open it full screen.
+                </p>
+              </div>
+              <div className="grid gap-4 lg:grid-cols-2">
+                {SAT400M_RENDERS.map((r, i) => (
+                  <figure
+                    key={r.id}
+                    className={"overflow-hidden rounded-lg border border-[rgba(232,181,86,0.25)] bg-black " + (i === 0 ? "lg:col-span-2" : "")}
+                    data-testid={"sat400m-card-" + r.id}
+                  >
+                    <button
+                      type="button"
+                      className="group relative block w-full"
+                      onClick={() => setLightbox(i)}
+                      aria-label={"Open " + r.title + " full screen"}
+                      data-testid={"sat400m-open-" + r.id}
+                    >
+                      <img src={MEDIA + "/" + r.src} alt={r.alt} loading="lazy" className={"w-full object-cover " + (i === 0 ? "aspect-[16/9]" : "aspect-[16/9]")} />
+                      <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-md bg-[rgba(7,38,28,0.85)] px-2 py-1 text-xs text-[var(--lc-cream)] opacity-90 group-hover:opacity-100">
+                        <Expand className="h-3.5 w-3.5" aria-hidden="true" /> Expand
+                      </span>
+                    </button>
+                    <figcaption className="bg-[rgba(7,38,28,0.9)] px-4 py-3 text-sm">
+                      <span className="block font-semibold text-[var(--lc-cream)]">{r.title}</span>
+                      <span className="mt-1 block text-[var(--lc-soft)]">{r.caption}</span>
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+              <p className="mt-3 text-xs text-[var(--lc-muted)]">
+                Illustrative concept renders of a fully built-out estate vision. They are not survey imagery and do not show individual stands.
+              </p>
+            </div>
+          )}
 
           {tab === "films" && (
             <div role="tabpanel" data-testid="estate-panel-films">
@@ -162,7 +270,7 @@ export function EstateAtmosphere() {
                   </figcaption>
                 </figure>
                 <ul className="grid grid-cols-2 gap-3 lg:grid-cols-1" aria-label="Choose a film">
-                  {ESTATE_CLIPS.map((clip) => (
+                  {ESTATE_CINEMA_CLIPS.map((clip) => (
                     <li key={clip.id}>
                       <button
                         type="button"
@@ -265,6 +373,60 @@ export function EstateAtmosphere() {
             </div>
           )}
         </div>
+      )}
+      {lightbox != null && createPortal(
+        <div
+          className="fixed inset-0 z-50 flex flex-col bg-[rgba(3,14,10,0.96)] p-3 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label={SAT400M_RENDERS[lightbox].title}
+          onClick={() => setLightbox(null)}
+          data-testid="sat400m-lightbox"
+        >
+          <div className="flex items-center justify-between gap-3 pb-3">
+            <p className="font-display text-lg text-[var(--lc-cream)]">{SAT400M_RENDERS[lightbox].title}</p>
+            <button
+              type="button"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[rgba(250,248,245,0.2)] text-[var(--lc-cream)]"
+              onClick={() => setLightbox(null)}
+              aria-label="Close full screen image"
+              data-testid="sat400m-lightbox-close"
+              autoFocus
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="relative flex min-h-0 flex-1 items-center justify-center" onClick={(e) => e.stopPropagation()}>
+            <img
+              src={MEDIA + "/" + SAT400M_RENDERS[lightbox].src}
+              alt={SAT400M_RENDERS[lightbox].alt}
+              className="max-h-full max-w-full rounded-md object-contain"
+              data-testid="sat400m-lightbox-image"
+            />
+            <button
+              type="button"
+              className="absolute left-2 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-[rgba(7,38,28,0.85)] text-[var(--lc-cream)]"
+              onClick={() => stepLightbox(-1)}
+              aria-label="Previous image"
+              data-testid="sat400m-lightbox-prev"
+            >
+              <ChevronLeft className="h-6 w-6" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="absolute right-2 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-[rgba(7,38,28,0.85)] text-[var(--lc-cream)]"
+              onClick={() => stepLightbox(1)}
+              aria-label="Next image"
+              data-testid="sat400m-lightbox-next"
+            >
+              <ChevronRight className="h-6 w-6" aria-hidden="true" />
+            </button>
+          </div>
+          <p className="mx-auto max-w-4xl pt-3 text-center text-sm text-[var(--lc-soft)]" onClick={(e) => e.stopPropagation()}>
+            {SAT400M_RENDERS[lightbox].caption} ({lightbox + 1} / {SAT400M_RENDERS.length})
+          </p>
+        </div>,
+        document.body,
       )}
     </section>
   );

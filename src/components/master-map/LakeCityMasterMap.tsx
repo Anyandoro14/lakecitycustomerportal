@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { AmbientVideo } from "@/components/stand-sales/AmbientVideo";
-import { Layers, Mountain, Search, X } from "lucide-react";
+import { Layers, Mountain, Search, Video, X } from "lucide-react";
+import { CAMERA_PRESETS, type CameraPresetId } from "@/lib/master-map/cameraPresets";
 import {
   buildStandIndex,
   formatArea,
@@ -196,6 +197,7 @@ export function LakeCityMasterMap({ token }: LakeCityMasterMapProps) {
   const [selected, setSelected] = useState<PublicStand | null>(null);
   const [selectedMapped, setSelectedMapped] = useState(false);
   const [hoverLabel, setHoverLabel] = useState<{ text: string; x: number; y: number } | null>(null);
+  const [activePreset, setActivePreset] = useState<CameraPresetId | null>(null);
 
   const index: StandIndex | null = useMemo(() => (stands ? buildStandIndex(stands) : null), [stands]);
   const hasToken = token.length > 0;
@@ -676,7 +678,50 @@ export function LakeCityMasterMap({ token }: LakeCityMasterMapProps) {
     map.setStyle(next === "satellite" ? STYLE_SATELLITE : STYLE_DARK);
   };
 
+  const flyToPreset = (id: CameraPresetId) => {
+    const map = mapRef.current;
+    const preset = CAMERA_PRESETS.find((p) => p.id === id);
+    if (!map || !preset || !dataRef.current) return;
+    setActivePreset(id);
+    if (preset.terrain3d !== terrain3dRef.current) {
+      setTerrain3d(preset.terrain3d);
+      terrain3dRef.current = preset.terrain3d;
+    }
+    if (preset.terrain3d && basemap !== "satellite") {
+      // Terrain needs the satellite style; it is applied when the new style finishes loading.
+      setBasemap("satellite");
+      styleReadyRef.current = false;
+      map.setStyle(STYLE_SATELLITE);
+    } else {
+      applyTerrain(map, preset.terrain3d);
+    }
+    if (preset.center && preset.zoom != null) {
+      map.flyTo({
+        center: preset.center,
+        zoom: preset.zoom,
+        pitch: preset.pitch,
+        bearing: preset.bearing,
+        duration: 3200,
+        curve: 1.5,
+        essential: true,
+      });
+    } else {
+      const bounds = collectionBounds(dataRef.current.boundary);
+      // Include the nearby Lake Chivero shore west and south of the estate.
+      bounds.extend([bounds.getWest() - 0.006, bounds.getSouth() - 0.004]);
+      map.fitBounds(bounds, {
+        padding: 40,
+        pitch: preset.pitch,
+        bearing: preset.bearing,
+        duration: 3000,
+        curve: 1.4,
+        essential: true,
+      });
+    }
+  };
+
   const toggle3d = () => {
+    setActivePreset(null);
     const next = !terrain3d;
     setTerrain3d(next);
     terrain3dRef.current = next;
@@ -807,6 +852,39 @@ export function LakeCityMasterMap({ token }: LakeCityMasterMapProps) {
               {mapError && (
                 <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-[#f08a85]" role="alert">
                   {mapError}
+                </div>
+              )}
+              {mapReady && (
+                <div
+                  className="absolute left-3 top-3 z-10 flex max-w-[calc(100%-72px)] flex-wrap gap-1.5 rounded-lg border border-[rgba(232,181,86,0.3)] bg-[rgba(7,38,28,0.86)] p-1.5 shadow-lg backdrop-blur"
+                  role="group"
+                  aria-label="Guided camera views"
+                  data-testid="master-map-presets"
+                >
+                  <span className="hidden items-center gap-1 px-1.5 text-[11px] uppercase tracking-[0.12em] text-[var(--lc-gold-top)] sm:inline-flex">
+                    <Video className="h-3.5 w-3.5" aria-hidden="true" />
+                    Views
+                  </span>
+                  {CAMERA_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      title={preset.label + " — " + preset.description}
+                      aria-label={preset.label}
+                      aria-pressed={activePreset === preset.id}
+                      onClick={() => flyToPreset(preset.id)}
+                      className={
+                        "rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors " +
+                        (activePreset === preset.id
+                          ? "border-[var(--lc-gold)] bg-[rgba(221,162,60,0.22)] text-[var(--lc-cream)]"
+                          : "border-[rgba(250,248,245,0.14)] text-[var(--lc-soft)] hover:border-[var(--lc-gold)]")
+                      }
+                      data-testid={"master-map-preset-" + preset.id}
+                    >
+                      <span className="sm:hidden">{preset.shortLabel}</span>
+                      <span className="hidden sm:inline">{preset.label}</span>
+                    </button>
+                  ))}
                 </div>
               )}
               {hoverLabel && (
