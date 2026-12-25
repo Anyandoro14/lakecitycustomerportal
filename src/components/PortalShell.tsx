@@ -9,7 +9,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const { bannerVisible } = useAnalyticsConsentSnapshot();
   const normalizedPath = pathname.replace(/\/+$/, "") || "/";
-  const isStandaloneMarketingPage = normalizedPath === "/landdevelopertools" || normalizedPath === "/land-developer-tools";
+  const isStandaloneMarketingPage = normalizedPath === "/landdevelopertools" || normalizedPath === "/land-developer-tools" || normalizedPath === "/master-map";
 
   return (
     <div className={`flex min-h-screen flex-col ${bannerVisible ? "lc-consent-open pb-[21rem] sm:pb-48 lg:pb-40" : ""}`}>
