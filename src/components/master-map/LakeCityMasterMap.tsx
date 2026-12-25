@@ -1017,8 +1017,8 @@ function MissingTokenState({ counts, backdrop, onToggleBackdrop }: { counts: { t
       {backdrop && (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0" data-testid="master-map-missing-token-backdrop">
           <AmbientVideo
-            src="/media/master-map/hero-flyover.mp4"
-            poster="/media/master-map/hero-flyover-poster.jpg"
+            src="/media/master-map/v5-01-full-city-aerial.mp4"
+            poster="/media/master-map/v5-01-full-city-aerial-poster.jpg"
             className="h-full w-full"
           />
           <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(7,38,28,0.72), rgba(7,38,28,0.86))" }} />

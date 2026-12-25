@@ -12,49 +12,58 @@ interface EstateClip {
   src: string;
   poster: string;
   duration: string;
+  /** Full film: native controls so the viewer can play, pause, seek and use full screen. */
+  controls?: boolean;
 }
 
-const ESTATE_CLIPS: EstateClip[] = [
+/**
+ * Estate Cinema playlist. The full V5 film leads, followed by the four V5 drone chapters.
+ * The player, picker and captions below read only from this list.
+ */
+const ESTATE_CINEMA_CLIPS: EstateClip[] = [
   {
-    id: "hero",
-    title: "Hero flyover · LakeView Park & Golf Course",
-    caption: "Midday drone glide along the black asphalt road over LakeView Park (Sections A, B, O) and the 6-hole golf course, with the wooded shoreline buffer and Lake Chivero beyond.",
-    src: MEDIA + "/hero-flyover.mp4",
-    poster: MEDIA + "/hero-flyover-poster.jpg",
+    id: "film-v5",
+    title: "LakeCity Drone Film · Full V5",
+    caption:
+      "The full 90-second V5 drone film of the fully built-out LakeCity vision: the whole estate on Lake Chivero, LakeView Park and the 6-hole golf valley, KuMvura Estate, and the ~400 m wooded shoreline green belt.",
+    src: MEDIA + "/lakecity-film-v5.mp4",
+    poster: MEDIA + "/lakecity-film-v5-poster.jpg",
+    duration: "90 s",
+    controls: true,
+  },
+  {
+    id: "v5-01",
+    title: "Full City Aerial",
+    caption: "High aerial pull-back revealing the whole built-out LakeCity estate between the wooded shoreline green belt and Lake Chivero.",
+    src: MEDIA + "/v5-01-full-city-aerial.mp4",
+    poster: MEDIA + "/v5-01-full-city-aerial-poster.jpg",
+    duration: "8 s",
+  },
+  {
+    id: "v5-02",
+    title: "Golf Valley & Section A Ridge",
+    caption: "Glide over the Section A ridge villas and the 6-hole golf valley, with the wooded shoreline and lake beyond.",
+    src: MEDIA + "/v5-02-golf-valley-sweep.mp4",
+    poster: MEDIA + "/v5-02-golf-valley-sweep-poster.jpg",
+    duration: "9 s",
+  },
+  {
+    id: "v5-03",
+    title: "Descent over 400 m Green Belt",
+    caption: "High-altitude descent over Lake Chivero and the ~400 m natural wooded green belt, with the estate set back from the water.",
+    src: MEDIA + "/v5-03-descent-lakeview-kumvura.mp4",
+    poster: MEDIA + "/v5-03-descent-lakeview-kumvura-poster.jpg",
     duration: "10 s",
   },
   {
-    id: "lakeview-golf",
-    title: "LakeView Park A/B/O & Golf Course",
-    caption: "Drone glide over the fairways, ponds, clubhouse and lifestyle club grounds of LakeView Park, with minimalist modern homes in the woodland.",
-    src: MEDIA + "/ambient-lakeview-golf.mp4",
-    poster: MEDIA + "/ambient-lakeview-golf-poster.jpg",
-    duration: "8 s",
-  },
-  {
-    id: "kumvura",
-    title: "KuMvura Estate M/K/J",
-    caption: "Drone glide over KuMvura Estate: pavilion and multi-storey modern homes among miombo woodland and granite boulders, toward the shoreline buffer and lake.",
-    src: MEDIA + "/ambient-kumvura-estate.mp4",
-    poster: MEDIA + "/ambient-kumvura-estate-poster.jpg",
-    duration: "8 s",
-  },
-  {
-    id: "shoreline-parks",
-    title: "Shoreline & National Parks",
-    caption: "High-altitude pull-out over the natural wooded shoreline buffer along Lake Chivero and the national park bushland and hills, with the estate set back inland.",
-    src: MEDIA + "/ambient-shoreline-parks.mp4",
-    poster: MEDIA + "/ambient-shoreline-parks-poster.jpg",
-    duration: "8 s",
+    id: "v5-04",
+    title: "Ridge-to-City Parallax",
+    caption: "Ridge-to-city pull-back reveal across the built-out estate, the shoreline green belt and Lake Chivero.",
+    src: MEDIA + "/v5-04-ridge-to-city-parallax.mp4",
+    poster: MEDIA + "/v5-04-ridge-to-city-parallax-poster.jpg",
+    duration: "9 s",
   },
 ];
-
-/**
- * Estate Cinema playlist. To drop in the V5 Render AI film, replace these entries with
- * v5-01 ... v5-04 (and lakecity-immersive-drone-film-v5.mp4) under /media/master-map/.
- * The player, picker and captions below read only from this list.
- */
-const ESTATE_CINEMA_CLIPS: EstateClip[] = ESTATE_CLIPS;
 
 interface VisionRender {
   id: string;
@@ -263,7 +272,21 @@ export function EstateAtmosphere() {
             <div role="tabpanel" data-testid="estate-panel-films">
               <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
                 <figure className="overflow-hidden rounded-lg border border-[rgba(232,181,86,0.25)] bg-black">
-                  <AmbientVideo key={active.id} src={active.src} poster={active.poster} className="aspect-video h-auto w-full" />
+                  {active.controls ? (
+                    <video
+                      key={active.id}
+                      src={active.src}
+                      poster={active.poster}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="aspect-video h-auto w-full bg-black"
+                      aria-label={active.title}
+                      data-testid="estate-film-v5-player"
+                    />
+                  ) : (
+                    <AmbientVideo key={active.id} src={active.src} poster={active.poster} className="aspect-video h-auto w-full" />
+                  )}
                   <figcaption className="flex flex-wrap items-baseline justify-between gap-2 bg-[rgba(7,38,28,0.9)] px-4 py-2 text-sm">
                     <span className="font-semibold text-[var(--lc-cream)]">{active.title}</span>
                     <span className="text-[var(--lc-soft)]">{active.caption}</span>
@@ -285,7 +308,7 @@ export function EstateAtmosphere() {
                         <img src={clip.poster} alt="" className="h-12 w-20 shrink-0 rounded object-cover" loading="lazy" />
                         <span>
                           <span className="block text-sm font-semibold text-[var(--lc-cream)]">{clip.title}</span>
-                          <span className="block text-xs text-[var(--lc-muted)]">{clip.duration} · muted loop</span>
+                          <span className="block text-xs text-[var(--lc-muted)]">{clip.duration} · {clip.controls ? "full film with controls" : "muted loop"}</span>
                         </span>
                       </button>
                     </li>
