@@ -5,8 +5,9 @@
 **Primary workbook (manual overrides only here):**  
 [Inventory spreadsheet](https://docs.google.com/spreadsheets/d/1b_ZLUR1WXjQfyhnNBc7oYSspiEJOOd9aKwuhzYR42u0/edit) — tab `Inventory`, columns **B–G** (purchaser) and **K** (`Status`: `Available` or `Sold`).
 
-**Mirror workbook (system-maintained):**  
-[Public mirror](https://docs.google.com/spreadsheets/d/1toYZvqU9OSP5GZpHBFnnqaPdruH2mL3wxhwC9XW6FeM/edit) — tab `Sheet1`, column **K** — updated automatically from the primary sheet. Do not edit availability on the mirror.
+**Mirror workbook (system-maintained, "HOLIDAY SPECIAL - Stand allocation"):**  
+[Public mirror](https://docs.google.com/spreadsheets/d/1toYZvqU9OSP5GZpHBFnnqaPdruH2mL3wxhwC9XW6FeM/edit#gid=1533468163) — active tab `UPDATED OFFER` (`gid=1533468163`, legacy `Sheet1` retired), columns **B–G** and **K** — updated automatically from the primary sheet. Do not edit availability on the mirror.  
+Mirror column layout: `A–N` match legacy `Sheet1`; `O` = VAT, `P` = Price less VAT, `Q` = After Deposit, `R` = Monthly Payment. All Sheets API ranges quote the tab name as `'UPDATED OFFER'!…`.
 
 **Interactive map:** [lakecity.standledger.io/stands](https://lakecity.standledger.io/stands/) reads availability via `stand-sales` → `list-stands`, which syncs from the primary sheet on every request (the page also polls every **5s**).
 
@@ -42,7 +43,7 @@ Purchaser mapping uses person 1 on the offer (ID, name) plus application email a
   - `KUMVURA_INVENTORY_SOURCE_SPREADSHEET_ID`
   - `KUMVURA_INVENTORY_MIRROR_SPREADSHEET_ID`
   - `KUMVURA_INVENTORY_SOURCE_SHEET` (default `Inventory`)
-  - `KUMVURA_INVENTORY_MIRROR_SHEET` (default `Sheet1`)
+  - `KUMVURA_INVENTORY_MIRROR_SHEET` (default `UPDATED OFFER` — **verify/update deployed Supabase secret from `Sheet1` to `UPDATED OFFER` before deploying**)
   - `KUMVURA_SHEET_SYNC_SECRET` — shared secret for the primary-sheet webhook (generate a long random string)
 
 - Google: `GOOGLE_SERVICE_ACCOUNT_KEY` / `GOOGLE_CLIENT_EMAIL` with **edit** access to both workbooks.

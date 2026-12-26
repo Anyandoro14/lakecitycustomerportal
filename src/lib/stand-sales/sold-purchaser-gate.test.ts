@@ -180,7 +180,7 @@ describe("primary Sold purchaser gate", () => {
     expect((await readKumvuraPrimaryStand("3033"))?.statusRaw).toBe("Sold");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const url = decodeURIComponent(String(fetchMock.mock.calls[0]?.[0]));
-    expect(url).toContain("/spreadsheets/primary-test/values/Inventory!A2:K2000");
+    expect(url).toContain("/spreadsheets/primary-test/values/Inventory!A2:T2000");
     expect(url).not.toContain("mirror-test");
   });
 });

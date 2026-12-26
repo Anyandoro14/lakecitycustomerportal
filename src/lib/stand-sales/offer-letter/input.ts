@@ -1,6 +1,7 @@
 // Offer to Purchase letter input: what the wizard knows about the buyer and the stand. No pdf-lib here,
 // so pages can import it without loading the PDF engine.
 import type { CalendarDate } from "./figures";
+import type { LakeviewTier, StandEstate } from "../../../../supabase/functions/_shared/stand-pricing.ts";
 
 export interface OfferLetterPerson {
   fullName: string;
@@ -23,14 +24,19 @@ export interface OfferLetterInput {
   offerDate: CalendarDate;
   purchaser: OfferLetterPerson & { sourceOfFunds?: string | null };
   nextOfKin?: OfferLetterPerson | null;
-  /** The price saved with the offer, when there is one. Otherwise size × $45. */
+  /** The price saved with the offer, when there is one. Otherwise computed from estate & size. */
   priceCents?: number | null;
+  /** Optional estate override ("kumvura" | "lakeview"); inferred from standNumber/section when omitted. */
+  estate?: StandEstate | null;
+  /** Optional Lakeview tier ("premium" | "regular") or price/sqm in cents. */
+  tier?: LakeviewTier | null;
+  pricePerSqmCents?: number | null;
 }
 
 export const OFFER_LETTER_FIELD_NAMES = [
   "purchaser_dob", "purchaser_id", "purchaser_bus", "purchaser_alt_address", "source_of_funds",
   "nok_dob", "nok_id", "nok_address", "nok_cell", "nok_bus", "nok_email", "nok_alt_address",
-  "signed_at_place", "signed_day", "signed_month", "purchaser_signature", "warwickshire_signature",
+  "purchaser_signature", "warwickshire_signature",
   "warwickshire_name", "purchaser_date", "warwickshire_date",
 ] as const;
 

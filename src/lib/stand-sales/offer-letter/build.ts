@@ -90,7 +90,14 @@ export interface BuildOptions {
 }
 
 export async function buildOfferLetterPdf(input: OfferLetterInput, logoJpeg: Uint8Array, options: BuildOptions = {}): Promise<Uint8Array> {
-  const figures = offerLetterFigures(input.sizeSqm, input.priceCents);
+  const figures = offerLetterFigures(input.sizeSqm, input.priceCents, {
+    standNumber: input.standNumber,
+    section: input.section,
+    estate: input.estate,
+    tier: input.tier,
+    pricePerSqmCents: input.pricePerSqmCents,
+  });
+  const isLakeview = figures.estate === "lakeview";
   const firstDue = firstInstalmentDue(input.offerDate, figures.dueDay);
   const stand = esc(input.standNumber.trim());
   const doc = await PDFDocument.create();
@@ -172,10 +179,11 @@ export async function buildOfferLetterPdf(input: OfferLetterInput, logoJpeg: Uin
   ]));
 
   const section = present(input.section);
+  const estateLabel = isLakeview ? "LakeView Park" : "Kumvura estate";
   story.push(P("The Property", S.h2));
   story.push(kv([
     ["Stand Number", stand],
-    ["Estate / Section", section ? `Kumvura estate · Section ${esc(section)}` : "Kumvura estate"],
+    ["Estate / Section", section ? `${estateLabel} · Section ${esc(section)}` : estateLabel],
     ["Measuring", `${sqm(figures.sizeSqm)} square metres`],
     ["Land use", esc(present(input.landUse) || "Residential")],
   ]));
@@ -185,27 +193,45 @@ export async function buildOfferLetterPdf(input: OfferLetterInput, logoJpeg: Uin
   story.push(P(`Having fully satisfied myself with all conditions relating to the said property, its sale, and the terms of finance for the purchase thereof, I/we hereby agree to purchase Stand Number <b>${stand}</b> measuring <b>${figures.sizeSqm}</b> square metres at a total purchase price of <b>USD${usd(figures.priceCents)}</b> (inclusive of VAT).`, S.body));
   story.push(new Spacer(1, 1.5 * MM));
   story.push(P(
-    `I/We further agree to pay a deposit of <b>USD${usd(figures.depositCents)}</b> followed by minimum monthly installments of <b>USD${monthly}</b> over a period of <b>${figures.termMonths}</b> months, until the full purchase price has been settled. ` +
-      `Monthly instalments of <b>${monthly}</b> begin the month after this offer. They are due on the <b>${ordinal(figures.dueDay)}</b> of every month, and your first monthly instalment is due on <b>${longDate(firstDue)}</b>.`,
+    isLakeview
+      ? `I/We further agree to pay a deposit of <b>USD${usd(figures.depositCents)}</b> (schedule: 2 × USD$2,500.00 over 60 days — Period 0 at 0% interest; Period 1 where 10% p.a. reducing-balance interest begins) followed by <b>${figures.termMonths}</b> equal monthly installments of <b>USD${monthly}</b> (Periods 2–50 of 51) at <b>10% p.a. reducing-balance interest</b>, with penalty-free early settlement, until the full purchase price has been settled. ` +
+        `Monthly instalments are due on the <b>${ordinal(figures.dueDay)}</b> of every month, with the first scheduled payment date on <b>${longDate(firstDue)}</b>.`
+      : `I/We further agree to pay a deposit of <b>USD${usd(figures.depositCents)}</b> followed by minimum monthly installments of <b>USD${monthly}</b> over a period of <b>${figures.termMonths}</b> months, until the full purchase price has been settled. ` +
+        `Monthly instalments of <b>${monthly}</b> begin the month after this offer. They are due on the <b>${ordinal(figures.dueDay)}</b> of every month, and your first monthly instalment is due on <b>${longDate(firstDue)}</b>.`,
     S.body,
   ));
 
   // Price and payment terms
   story.push(P("Price and Payment Terms", S.h2));
-  const schedule = figures.finalInstalmentCents === figures.monthlyCents
-    ? `${figures.termMonths} monthly instalments of ${monthly} due on the ${ordinal(figures.dueDay)}.`
-    : `${figures.termMonths} monthly instalments of ${monthly} due on the ${ordinal(figures.dueDay)}. The last instalment is ${usd(figures.finalInstalmentCents)}.`;
-  const priceRows: Array<[string, string]> = [
-    ["Stand price incl. VAT", usd(figures.priceCents)],
-    ["of which VAT at 15.5%", usd(figures.vatCents)],
-    ["Price excl. VAT", usd(figures.netCents)],
-    ["Deposit", usd(figures.depositCents)],
-    ["Agreement of Sale legal fee", usd(figures.legalFeeCents)],
-    ["Due now", usd(figures.dueNowCents)],
-    ["Balance", usd(figures.balanceCents)],
-    ["Instalments", schedule],
-    ["Transfer and conveyancing costs", "TBC"],
-  ];
+  const schedule = isLakeview
+    ? `${figures.termMonths} equal monthly instalments of ${monthly} due on the ${ordinal(figures.dueDay)} (Periods 2–50 of 51).`
+    : figures.finalInstalmentCents === figures.monthlyCents
+      ? `${figures.termMonths} monthly instalments of ${monthly} due on the ${ordinal(figures.dueDay)}.`
+      : `${figures.termMonths} monthly instalments of ${monthly} due on the ${ordinal(figures.dueDay)}. The last instalment is ${usd(figures.finalInstalmentCents)}.`;
+  const priceRows: Array<[string, string]> = isLakeview
+    ? [
+        ["Stand price incl. VAT", usd(figures.priceCents)],
+        ["of which VAT at 15.5%", usd(figures.vatCents)],
+        ["Price excl. VAT", usd(figures.netCents)],
+        ["Deposit", `${usd(figures.depositCents)} (2 × $2,500.00 over 60 days)`],
+        ["Agreement of Sale legal fee", usd(figures.legalFeeCents)],
+        ["Due now", usd(figures.dueNowCents)],
+        ["Balance", usd(figures.balanceCents)],
+        ["Interest", "10% p.a. reducing-balance (penalty-free early settlement)"],
+        ["Instalments", schedule],
+        ["Transfer and conveyancing costs", "TBC"],
+      ]
+    : [
+        ["Stand price incl. VAT", usd(figures.priceCents)],
+        ["of which VAT at 15.5%", usd(figures.vatCents)],
+        ["Price excl. VAT", usd(figures.netCents)],
+        ["Deposit", usd(figures.depositCents)],
+        ["Agreement of Sale legal fee", usd(figures.legalFeeCents)],
+        ["Due now", usd(figures.dueNowCents)],
+        ["Balance", usd(figures.balanceCents)],
+        ["Instalments", schedule],
+        ["Transfer and conveyancing costs", "TBC"],
+      ];
   const bold = new Set(["Due now", "Stand price incl. VAT", "Balance"]);
   const priceData: Cell[][] = [[P("Item", { ...S.cellb, color: WHITE }), P("Amount (USD)", { ...S.cellrb, color: WHITE })]];
   for (const [label, value] of priceRows) {
@@ -323,15 +349,10 @@ export async function buildOfferLetterPdf(input: OfferLetterInput, logoJpeg: Uin
     P(SIG_LINE, S.body, ["warwickshire_name"]), P("Name - On behalf of Warwickshire (Pvt) Ltd", S.cell), new Spacer(1, 7 * MM),
     P(SIG_LINE, S.body, ["warwickshire_date"]), P("Date", S.cell),
   ];
-  story.push(new CondPageBreak(95 * MM));
+  // 24 Dec 2026: "Signed at ... 2026" line and its 3 AcroForm fields removed per Alex (17 fields total).
+  story.push(new CondPageBreak(85 * MM));
   story.push(P("Signatures", S.h2));
-  story.push(new Spacer(1, 2 * MM));
-  story.push(P(
-    `Signed at <font color="#9aa8a2">______________________________</font> &nbsp;&nbsp; This <font color="#9aa8a2">__________</font> Day of <font color="#9aa8a2">______________________</font> ${input.offerDate.year}`,
-    S.body,
-    ["signed_at_place", "signed_day", "signed_month"],
-  ));
-  story.push(new Spacer(1, 9 * MM));
+  story.push(new Spacer(1, 6 * MM));
   story.push(new Table([[left, right]], [CW / 2, CW / 2], [
     { op: "VALIGN", from: [0, 0], to: [-1, -1], value: "TOP" },
     { op: "LEFTPADDING", from: [0, 0], to: [-1, -1], value: 0 },

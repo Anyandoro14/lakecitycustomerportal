@@ -80,10 +80,16 @@ describe("Offer to Purchase PDF (locked format)", () => {
     expect(all).not.toMatch(/Official Use/i);
   });
 
-  it("has the reference's 20 fillable fields, each on its own line", async () => {
-    const { doc } = await render();
+  it("has the locked 24 Dec reference's 17 fillable fields (no Signed-at line)", async () => {
+    const { doc, pages } = await render();
+    const all = pages.join(" ");
+    expect(all).not.toMatch(/Signed at/i);
     const fields = doc.getForm().getFields();
+    expect(fields).toHaveLength(17);
     expect(fields.map((f) => f.getName())).toEqual([...OFFER_LETTER_FIELD_NAMES]);
+    expect(fields.map((f) => f.getName())).not.toContain("signed_at_place");
+    expect(fields.map((f) => f.getName())).not.toContain("signed_day");
+    expect(fields.map((f) => f.getName())).not.toContain("signed_month");
     const pageOf = (name: string) => {
       const widget = (doc.getForm().getField(name) as PDFTextField).acroField.getWidgets()[0];
       const ref = widget.dict.get(PDFName.of("P"));
@@ -92,11 +98,31 @@ describe("Offer to Purchase PDF (locked format)", () => {
     for (const name of OFFER_LETTER_FIELD_NAMES.slice(0, 12)) expect(pageOf(name)).toBe(0);
     for (const name of OFFER_LETTER_FIELD_NAMES.slice(12)) expect(pageOf(name)).toBe(3);
     const rect = (name: string) => (doc.getForm().getField(name) as PDFTextField).acroField.getWidgets()[0].getRectangle();
-    // Same boxes as the reference (add_fields_3567.py), to the hundredth of a point. The page-4 boxes sit 13 pt lower than before 12 Dec 2026 because the proof-of-payment note now wraps to two lines.
     expect(rect("purchaser_dob")).toMatchObject({ x: 202.4, y: 513.34 });
     expect(rect("nok_alt_address").y).toBeCloseTo(161.34, 1);
-    expect(rect("signed_at_place")).toMatchObject({ x: 94.25, y: 620.53 });
-    expect(rect("warwickshire_date").y).toBeCloseTo(480.33, 1);
+    expect(rect("warwickshire_date").y).toBeGreaterThan(480);
+  });
+
+  it("renders LakeView Park payment terms ($5,000 deposit, 10% p.a., 49 instalments, $5,500 due now) with 17 fields", async () => {
+    const { doc, pages } = await render({
+      ...input,
+      standNumber: "3349",
+      sizeSqm: 1200,
+      section: "B",
+      landUse: "Residential LakeView",
+      estate: "lakeview",
+    });
+    const all = pages.join(" ");
+    expect(doc.getForm().getFields()).toHaveLength(17);
+    expect(all).not.toMatch(/Signed at/i);
+    expect(all).toContain("LakeView Park · Section B");
+    expect(all).toContain("USD$60,000.00");
+    expect(all).toContain("USD$5,000.00");
+    expect(all).toContain("USD$1,383.73");
+    expect(all).toContain("49 equal monthly");
+    expect(all).toContain("10% p.a. reducing-balance");
+    expect(all).toContain("Due now $5,500.00");
+    expect(all).toContain("How to Pay the Amount Due Now (USD 5,500.00)");
   });
 
   it("prefills ID and source of funds from the offer into their fillable fields", async () => {

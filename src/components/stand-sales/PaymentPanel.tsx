@@ -23,7 +23,7 @@ import {
   zikimallProofNote,
   zikimallSteps,
 } from "@/lib/stand-sales/zikimall";
-import { PRICING, TERM_MONTHS, VAT_NOTE } from "../../../supabase/functions/_shared/stand-pricing.ts";
+import { LAKEVIEW_PRICING, PRICING, TERM_MONTHS, VAT_NOTE, lakeviewTierForStand, resolveStandEstate } from "../../../supabase/functions/_shared/stand-pricing.ts";
 import type { PayMethod } from "@/lib/telemetry";
 
 export function PaymentPanel(props: {
@@ -185,20 +185,33 @@ export function PaymentPanel(props: {
 }
 
 function OrderSummary({ standNumber, amountCents }: { standNumber: string; amountCents: number }) {
+  const isLakeview = resolveStandEstate({ standNumber }) === "lakeview";
+  const lvTier = isLakeview ? lakeviewTierForStand(standNumber) : null;
+  const perSqm = isLakeview
+    ? (lvTier === "premium" ? LAKEVIEW_PRICING.premiumPricePerSqmUsd : LAKEVIEW_PRICING.regularPricePerSqmUsd)
+    : PRICING.pricePerSqmUsd;
+  const depositCents = isLakeview ? LAKEVIEW_PRICING.depositUsd * 100 : PRICING.downPaymentUsd * 100;
+  const legalCents = isLakeview ? LAKEVIEW_PRICING.legalFeeUsd * 100 : PRICING.legalFeeUsd * 100;
   return (
     <aside className="lc-glass lc-fade-up p-6 sm:p-8" aria-label="Order summary">
       <p className="lc-eyebrow">Order summary</p>
       <h2 className="mt-2 font-display text-4xl">Stand {standNumber}</h2>
-      <p className="mt-1 text-sm text-[var(--lc-soft)]">Kumvura estate · USD {PRICING.pricePerSqmUsd} per m², {VAT_NOTE}</p>
+      <p className="mt-1 text-sm text-[var(--lc-soft)]">
+        {isLakeview ? "LakeView Park" : "Kumvura estate"} · USD {perSqm} per m², {VAT_NOTE}
+      </p>
       <dl className="mt-5">
-        <div className="lc-row"><dt>Down payment</dt><dd>{formatMoney(PRICING.downPaymentUsd * 100)}</dd></div>
-        <div className="lc-row"><dt>Legal fee</dt><dd>{formatMoney(PRICING.legalFeeUsd * 100)}</dd></div>
+        <div className="lc-row"><dt>{isLakeview ? "Deposit" : "Down payment"}</dt><dd>{formatMoney(depositCents)}</dd></div>
+        <div className="lc-row"><dt>Legal fee</dt><dd>{formatMoney(legalCents)}</dd></div>
         <div className="lc-row items-baseline">
           <dt className="text-base text-[var(--lc-cream)]">Due now</dt>
           <dd className="font-display text-3xl !text-[var(--lc-gold-top)]">{formatMoney(amountCents)}</dd>
         </div>
       </dl>
-      <p className="mt-4 text-xs text-[var(--lc-muted)]">Balance paid over {TERM_MONTHS} monthly instalments after this payment.</p>
+      <p className="mt-4 text-xs text-[var(--lc-muted)]">
+        {isLakeview
+          ? `Balance paid over ${LAKEVIEW_PRICING.termMonths} equal monthly instalments at ${LAKEVIEW_PRICING.interestRatePercent}% p.a. reducing-balance (penalty-free early settlement).`
+          : `Balance paid over ${TERM_MONTHS} monthly instalments after this payment.`}
+      </p>
     </aside>
   );
 }

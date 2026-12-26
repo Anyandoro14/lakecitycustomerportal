@@ -2,7 +2,7 @@
 // The edge functions queue HTML and do not call Resend. A test can pass a mock transport.
 
 import { inPersonSigningLine, offshorePrintInstructions, STAFF_AGREEMENT_NOTIFY_EMAIL } from "./stand-sales-office.ts";
-import { DUE_AT_START_USD, formatUsd, type StandQuote } from "./stand-pricing.ts";
+import { dueNowCentsForStand, formatUsd, type StandQuote } from "./stand-pricing.ts";
 
 export const OUTBOX_STATUS = "queued_dev_only" as const;
 
@@ -65,7 +65,8 @@ export function renderStandSalesEmail(input: {
   executionMethod?: string | null;
 }): StandEmail {
   const stand = input.standNumber;
-  const due = formatUsd(DUE_AT_START_USD * 100);
+  const defaultDueCents = input.quote?.dueNowCents ?? input.amountCents ?? dueNowCentsForStand(stand);
+  const due = formatUsd(defaultDueCents);
   const name = escapeHtml(input.fullName);
   const standHtml = escapeHtml(stand);
   if (input.template === "offer_completed") {
@@ -89,7 +90,7 @@ export function renderStandSalesEmail(input: {
         `<p>Hello ${escapeHtml(input.fullName)}, stand ${escapeHtml(stand)} is reserved for you.</p>
 <table role="presentation" cellpadding="8" cellspacing="0" style="border:1px solid ${GOLD};border-collapse:collapse;">
 <tr style="background:${GREEN};color:#fff;"><th align="left">Item</th><th align="left">Detail</th></tr>
-<tr><td>Amount</td><td>${escapeHtml(formatUsd(input.amountCents ?? DUE_AT_START_USD * 100))}</td></tr>
+<tr><td>Amount</td><td>${escapeHtml(formatUsd(input.amountCents ?? defaultDueCents))}</td></tr>
 <tr><td>Reference</td><td>${escapeHtml(input.reference ?? "")}</td></tr>
 </table>
 <p>Your card payment was confirmed by the bank. LakeCity Accounts will not ask you to pay this amount again.</p>`,

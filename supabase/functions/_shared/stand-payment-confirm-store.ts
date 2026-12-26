@@ -5,7 +5,7 @@
 import { newMerchantReference, newNonce } from "./iveri.ts";
 import { applyKumvuraPaidCustomerToSheets, markKumvuraStandSoldInSheets } from "./kumvura-inventory-sheets.ts";
 import { kumvuraCustomerFromWizardApplication } from "./kumvura-sheet-customer.ts";
-import { DUE_NOW_CENTS } from "./stand-pricing.ts";
+import { dueNowCentsForStand, quoteFromOffer } from "./stand-pricing.ts";
 import { renderStandSalesEmail } from "./stand-sales-email.ts";
 import { SalesError, type SalesApplication, type SalesStore } from "./stand-sales-service.ts";
 import type { ConfirmStore, ConfirmationRow } from "./stand-payment-confirm.ts";
@@ -121,7 +121,7 @@ export function createConfirmStore(
         to: app.email,
         standNumber: app.standNumber,
         fullName: app.fullName,
-        amountCents: DUE_NOW_CENTS,
+        amountCents: quoteFromOffer(app.offer)?.dueNowCents ?? dueNowCentsForStand(app.standNumber),
         reference,
       });
       const { data, error } = await db.rpc("confirm_stand_sales_payment_by_staff", {

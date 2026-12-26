@@ -1,4 +1,5 @@
 import { KumvuraHowToVideo } from "./KumvuraHowToVideo";
+import { EstateSwitcher } from "./EstateSwitcher";
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -115,6 +116,7 @@ export function KumvuraSiteMap({
 
   return (
     <section className="lc-fade-up" data-testid="kumvura-site-map">
+      <div><EstateSwitcher active="kumvura" /></div>
       <span
         className="lc-availability-label"
         data-testid="kumvura-available-badge"

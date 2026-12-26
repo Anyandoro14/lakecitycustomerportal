@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { KumvuraSiteMap } from "@/components/stand-sales/KumvuraSiteMap";
 import { WIZARD_BACKDROPS, WizardFrame } from "@/components/stand-sales/WizardFrame";
 import { standSalesApi, type StandCard } from "@/lib/stand-sales/api";
+import { resolveStandEstate } from "../../../supabase/functions/_shared/stand-pricing.ts";
 import { trackStandWizardViewed, useTrackOnce } from "@/lib/telemetry";
 
 /** Poll often so mirror + map follow primary sheet K soon after the Apps Script webhook. */
@@ -21,7 +22,11 @@ export default function StandsPage() {
     standSalesApi
       .listStands()
       .then((res) => {
-        setStands(res.stands);
+        setStands(
+          res.stands.filter(
+            (row) => resolveStandEstate({ standNumber: row.standNumber, phase: row.phase, estate: row.estate }) === "kumvura",
+          ),
+        );
         setError(null);
       })
       .catch((err) => {

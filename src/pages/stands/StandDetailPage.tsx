@@ -14,6 +14,8 @@ import { ID_UPLOAD_FAILED, stripLocationMetadata } from "@/lib/stand-sales/id-fi
 import { StandSalesApiError, standSalesApi, type StandCard } from "@/lib/stand-sales/api";
 import { PURCHASER_FIELD_HINTS } from "../../../supabase/functions/_shared/sold-purchaser-gate.ts";
 import { sectionTitle } from "@/lib/stand-sales/kumvura-map";
+import { lakeviewSectionTitle } from "@/lib/stand-sales/lakeview-map";
+import { resolveStandEstate } from "../../../supabase/functions/_shared/stand-pricing.ts";
 import { formatMoney } from "@/lib/stand-sales/money";
 import { PriceBreakdown } from "@/components/stand-sales/PriceBreakdown";
 import { readStandSession, saveStandSession } from "@/lib/stand-sales/session";
@@ -121,7 +123,9 @@ export default function StandDetailPage() {
   }, [standNumber, stand?.available, fullName, email, phone, step, peopleCount, people, address, terms, sourceOfFunds, signature]);
 
   const offerValue: OfferStepValue = { purchaserName: fullName, peopleCount, people, address, terms, sourceOfFunds, signature, installmentMonths: stand?.quote?.termMonths };
-  const section = sectionTitle(standNumber);
+  const estate = resolveStandEstate({ standNumber, phase: stand?.phase, estate: stand?.estate });
+  const allStandsPath = estate === "lakeview" ? "/stands/lakeview" : "/stands";
+  const section = estate === "lakeview" ? (lakeviewSectionTitle(standNumber) ?? sectionTitle(standNumber)) : sectionTitle(standNumber);
 
   async function saveContact(event: React.FormEvent) {
     event.preventDefault();
@@ -226,7 +230,7 @@ export default function StandDetailPage() {
 
   return (
     <WizardFrame step={step === "contact" ? 0 : 1} backdrop={WIZARD_BACKDROPS.offer}>
-      <Link to="/stands" className="text-sm text-[var(--lc-soft)] hover:text-[var(--lc-cream)]">← All stands</Link>
+      <Link to={allStandsPath} className="text-sm text-[var(--lc-soft)] hover:text-[var(--lc-cream)]">← All stands</Link>
       {loading && <Loader2 className="mt-8 h-6 w-6 animate-spin text-[var(--lc-gold-top)]" aria-label="Loading stand" />}
       {error && <p className="mt-8">{error}</p>}
       {!loading && !error && !stand && <p className="mt-8">Stand {standNumber} was not found.</p>}
@@ -260,7 +264,7 @@ export default function StandDetailPage() {
               <TextField id="contactPhone" label="Phone" value={phone} onChange={setPhone} help={sold ? PURCHASER_FIELD_HINTS.phone : undefined} inputMode="tel" />
               {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" className="lc-btn-outline h-12" asChild><Link to="/stands">Back</Link></Button>
+                <Button type="button" variant="outline" className="lc-btn-outline h-12" asChild><Link to={allStandsPath}>Back</Link></Button>
                 <Button type="submit" className="lc-btn-gold h-12 w-full sm:w-auto sm:px-8" disabled={busy}>{busy ? (sold ? "Checking…" : "Saving…") : (sold ? "Continue to Agreement of Sale" : "Continue to the offer")}</Button>
               </div>
             </form>
