@@ -23,12 +23,12 @@ import { LAKEVIEW_RELEASE_STANDS } from "./lakeview-map";
 import { LakeviewSiteMap } from "@/components/stand-sales/LakeviewSiteMap";
 
 describe("LakeView Park pricing & Column T penny-accuracy", () => {
-  it("tracks all 35 LakeView stands (6 Premium, 29 Regular) and keeps production gate enabled", () => {
+  it("tracks all 35 LakeView stands (6 Premium, 29 Regular) and un-gates stands routes for launch", () => {
     expect(LAKEVIEW_PREMIUM_STANDS).toHaveLength(6);
     expect(LAKEVIEW_REGULAR_STANDS).toHaveLength(29);
     expect(LAKEVIEW_STAND_NUMBERS).toHaveLength(35);
     expect(LAKEVIEW_RELEASE_STANDS).toHaveLength(35);
-    expect(STANDS_SITE_IN_PROGRESS).toBe(true);
+    expect(STANDS_SITE_IN_PROGRESS).toBe(false);
   });
 
   it("matches all four Inventory Column T reducing-balance instalments to the exact cent", () => {
