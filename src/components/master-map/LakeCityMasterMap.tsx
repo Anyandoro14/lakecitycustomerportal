@@ -166,9 +166,11 @@ function labelPoints(parcels: FeatureCollection<ParcelProperties>): FeatureColle
 
 export interface LakeCityMasterMapProps {
   token: string;
+  /** True while the runtime token request is in flight. Shows loading instead of the missing-token screen. */
+  tokenLoading?: boolean;
 }
 
-export function LakeCityMasterMap({ token }: LakeCityMasterMapProps) {
+export function LakeCityMasterMap({ token, tokenLoading = false }: LakeCityMasterMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const dataRef = useRef<LoadedData | null>(null);
@@ -937,7 +939,13 @@ export function LakeCityMasterMap({ token }: LakeCityMasterMapProps) {
               </div>
             </>
           ) : (
-            <MissingTokenState counts={counts} backdrop={ambientBackdrop} onToggleBackdrop={() => setAmbientBackdrop((v) => !v)} />
+            tokenLoading ? (
+              <div className="absolute inset-0 flex items-center justify-center text-sm text-[var(--lc-soft)]" data-testid="master-map-token-loading" role="status">
+                Loading the estate map…
+              </div>
+            ) : (
+              <MissingTokenState counts={counts} backdrop={ambientBackdrop} onToggleBackdrop={() => setAmbientBackdrop((v) => !v)} />
+            )
           )}
         </div>
       </div>

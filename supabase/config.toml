@@ -152,3 +152,7 @@ verify_jwt = false
 [functions.iveri-portal-test-return]
 verify_jwt = false
 
+
+# Public /master-map runtime config. Returns only the public pk.* Mapbox token.
+[functions.master-map-config]
+verify_jwt = false
