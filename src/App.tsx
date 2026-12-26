@@ -1,10 +1,10 @@
 /* build-refresh 2026-05-12 */
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import TelemetryProvider from "@/components/TelemetryProvider";
 import { LookingGlassProvider } from "@/contexts/LookingGlassContext";
@@ -13,11 +13,13 @@ import MaintenanceGate, { MaintenanceRibbon } from "@/components/MaintenanceGate
 import PortalShell from "@/components/PortalShell";
 import SupabaseConfigMissing from "@/components/SupabaseConfigMissing";
 import { KumvuraPromoSeo } from "@/components/stand-sales/KumvuraPromoSeo";
+import { STANDS_SITE_IN_PROGRESS } from "@/lib/stand-sales/siteFlags";
 import { isSupabaseConfigured } from "@/integrations/supabase/client";
 
 // Critical path - loaded immediately
 import Login from "./pages/Login";
 import { SampleStandGuard } from "./pages/stands/SampleStandGuard";
+import SiteInProgressPage from "./pages/stands/SiteInProgressPage";
 
 // Lazy load all other pages for better FCP
 const Index = lazy(() => import("./pages/Index"));
@@ -91,6 +93,14 @@ const PageLoader = () => (
   </div>
 );
 
+function StandsSiteGate({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  const isStandsPath = pathname === "/stands" || pathname.startsWith("/stands/");
+
+  if (STANDS_SITE_IN_PROGRESS && isStandsPath) return <SiteInProgressPage />;
+  return <>{children}</>;
+}
+
 const App = () => (
   <ErrorBoundary>
     <QueryClientProvider client={queryClient}>
@@ -104,6 +114,7 @@ const App = () => (
           <Toaster />
           <Sonner />
           <BrowserRouter>
+            <StandsSiteGate>
             <KumvuraPromoSeo />
             <MaintenanceRibbon />
             <MaintenanceGate>
@@ -187,6 +198,7 @@ const App = () => (
               </Suspense>
               </PortalShell>
             </MaintenanceGate>
+            </StandsSiteGate>
           </BrowserRouter>
         </LookingGlassProvider>
         </TenantProvider>
