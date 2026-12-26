@@ -49,7 +49,7 @@ export default function LakeviewStandsPage() {
   }, [load]);
 
   return (
-    <WizardFrame step={0} backdrop={WIZARD_BACKDROPS.stands}>
+    <WizardFrame step={0} backdrop={WIZARD_BACKDROPS.stands} estate="lakeview">
       <LakeviewSiteMap inventory={stands} inventoryError={error} onRetry={() => load()} />
       <div aria-hidden="true" style={{ height: "var(--analytics-consent-height, 0px)" }} />
     </WizardFrame>

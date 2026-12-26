@@ -229,7 +229,7 @@ export default function StandDetailPage() {
   }
 
   return (
-    <WizardFrame step={step === "contact" ? 0 : 1} backdrop={WIZARD_BACKDROPS.offer}>
+    <WizardFrame step={1} backdrop={WIZARD_BACKDROPS.offer}>
       <Link to={allStandsPath} className="text-sm text-[var(--lc-soft)] hover:text-[var(--lc-cream)]">← All stands</Link>
       {loading && <Loader2 className="mt-8 h-6 w-6 animate-spin text-[var(--lc-gold-top)]" aria-label="Loading stand" />}
       {error && <p className="mt-8">{error}</p>}
@@ -238,7 +238,9 @@ export default function StandDetailPage() {
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,440px)_1fr] lg:items-start">
           <Card className="lc-glass lc-fade-up overflow-hidden" data-testid="stand-summary">
             <div className="relative h-[200px] overflow-hidden rounded-t-2xl">
-              <AmbientVideo src="/media/wizard/step2-offer-roads-runway.mp4" poster="/media/wizard/step2-offer-roads-runway-poster.jpg" className="h-full w-full" />
+              {estate === "lakeview"
+              ? <img src="/media/lakeview-map/lakeview-section-b-golf-lake-perspective.jpg" alt="LakeView Park overlooking the 6-hole golf valley and Lake Chivero green belt" className="h-full w-full object-cover" />
+              : <AmbientVideo src="/media/wizard/step2-offer-roads-runway.mp4" poster="/media/wizard/step2-offer-roads-runway-poster.jpg" className="h-full w-full" />}
               <div className="absolute inset-0 bg-gradient-to-b from-transparent to-[rgba(12,46,34,0.85)]" aria-hidden="true" />
             </div>
             <CardContent className="space-y-2 p-6 [&>p]:text-[var(--lc-soft)]">

@@ -23,4 +23,28 @@ describe("wizard progress", () => {
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
   });
+  it("shows USD 5,500 due at the start on LakeView routes and USD 2,250 on KuMvura", () => {
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/stands/lakeview"]}>
+        <WizardFrame step={0}>LakeView</WizardFrame>
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("wizard-due-amount").textContent).toBe("5,500");
+    unmount();
+
+    const { unmount: unmountStand } = render(
+      <MemoryRouter initialEntries={["/stands/3449"]}>
+        <WizardFrame step={1}>LakeView Stand</WizardFrame>
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("wizard-due-amount").textContent).toBe("5,500");
+    unmountStand();
+
+    render(
+      <MemoryRouter initialEntries={["/stands"]}>
+        <WizardFrame step={0}>KuMvura</WizardFrame>
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("wizard-due-amount").textContent).toBe("2,250");
+  });
 });

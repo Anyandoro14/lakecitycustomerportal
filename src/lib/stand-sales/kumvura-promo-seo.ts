@@ -1,4 +1,6 @@
-/** SEO and Open Graph metadata for the public Kumvura stand-sales routes. */
+/** SEO and Open Graph metadata for the public KuMvura, LakeView, and Low Density stand-sales routes. */
+
+import { resolveStandEstate } from "../../../supabase/functions/_shared/stand-pricing.ts";
 
 export const KUMVURA_PROMO_ORIGIN = "https://lakecity.standledger.io";
 
@@ -6,6 +8,22 @@ export const KUMVURA_PROMO_SEO = {
   title: "Kumvura Estate Release – Select Your Stand | LakeCity",
   description: "Kumvura Estate Release by LakeCity. Browse available stands, pick yours and reserve it online.",
   imagePath: "/og-kumvura-estate-release.jpg",
+  imageType: "image/jpeg",
+  siteName: "LakeCity",
+} as const;
+
+export const LAKEVIEW_PROMO_SEO = {
+  title: "LakeView Park Stands · LakeCity",
+  description: "LakeView Park low-density stands in Sections A & B overlooking the 6-hole golf valley and ~400 m wooded Lake Chivero green belt.",
+  imagePath: "/media/master-map/sat400m-lakeview-golf-valley.jpg",
+  imageType: "image/jpeg",
+  siteName: "LakeCity",
+} as const;
+
+export const LOW_DENSITY_SEO = {
+  title: "LakeCity Low Density · LakeView Park Vision",
+  description: "Discover LakeCity Low Density: Sections A & B overlooking the 6-hole Par 22 golf valley, ~400 m wooded Lake Chivero green belt, and Minimalistic Modern living in nature.",
+  imagePath: "/media/master-map/sat400m-full-estate-aerial.jpg",
   imageType: "image/jpeg",
   siteName: "LakeCity",
 } as const;
@@ -22,6 +40,8 @@ const LAKECITY_PORTAL_SEO = {
 export function kumvuraPromoCanonicalPath(pathname: string): string | null {
   const path = (pathname.split(/[?#]/)[0] ?? pathname).replace(/\/+$/, "") || "/";
   if (path === "/stands") return "/stands/";
+  if (path === "/stands/lakeview") return "/stands/lakeview";
+  if (path === "/low-density") return "/low-density";
 
   const match = /^\/stands\/(\d{4})$/.exec(path);
   return match ? `/stands/${match[1]}` : null;
@@ -85,9 +105,24 @@ export function applyKumvuraPromoSeo(pathname: string = window.location.pathname
   const canonicalPath = kumvuraPromoCanonicalPath(pathname);
   if (!canonicalPath) return;
 
+  if (canonicalPath === "/low-density") {
+    applySeo({
+      ...LOW_DENSITY_SEO,
+      socialDescription: LOW_DENSITY_SEO.description,
+      canonicalPath,
+    });
+    return;
+  }
+
+  const standMatch = /^\/stands\/(\d{4})$/.exec(canonicalPath);
+  const isLakeview =
+    canonicalPath === "/stands/lakeview" ||
+    (standMatch !== null && resolveStandEstate({ standNumber: standMatch[1] }) === "lakeview");
+
+  const meta = isLakeview ? LAKEVIEW_PROMO_SEO : KUMVURA_PROMO_SEO;
   applySeo({
-    ...KUMVURA_PROMO_SEO,
-    socialDescription: KUMVURA_PROMO_SEO.description,
+    ...meta,
+    socialDescription: meta.description,
     canonicalPath,
   });
 }

@@ -104,7 +104,7 @@ describe("Inventory A2:T sheet parsing & estate filtering", () => {
 });
 
 describe("LakeviewSiteMap UI", () => {
-  it("renders LakeView Park map, estate switcher, V5 visuals, and opens popup with direct offer link", () => {
+  it("matches KuMvura 1:1 with zero card list, zero vision section, rich orientation layers, and clickable map popup", () => {
     render(
       <MemoryRouter>
         <LakeviewSiteMap inventory={null} />
@@ -112,9 +112,12 @@ describe("LakeviewSiteMap UI", () => {
     );
     expect(screen.getByTestId("lakeview-site-map")).toBeTruthy();
     expect(screen.getByTestId("estate-switcher")).toBeTruthy();
-    expect(screen.getByTestId("lakeview-v5-visuals")).toBeTruthy();
+    expect(screen.getByTestId("lakeview-map-orientation")).toBeTruthy();
+    // Card list and vision section must be absent on /stands/lakeview
+    expect(screen.queryByTestId("lakeview-card-3349")).toBeNull();
+    expect(screen.queryByTestId("lakeview-v5-visuals")).toBeNull();
 
-    fireEvent.click(screen.getByTestId("lakeview-card-3349"));
+    fireEvent.click(screen.getByTestId("lakeview-stand-3349"));
     const popup = screen.getByTestId("lakeview-stand-popup");
     expect(popup.textContent).toContain("Stand 3349");
     expect(popup.textContent).toContain("$5,500");

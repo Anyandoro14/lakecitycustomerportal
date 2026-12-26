@@ -73,6 +73,7 @@ const PayReturn = lazy(() => import("./pages/PayReturn"));
 const StandsPage = lazy(() => import("./pages/stands/StandsPage"));
 const LakeviewStandsPage = lazy(() => import("./pages/stands/LakeviewStandsPage"));
 const MasterMapPage = lazy(() => import("./pages/master-map/MasterMapPage"));
+const LowDensityPage = lazy(() => import("./pages/LowDensityPage"));
 const StandDetailPage = lazy(() => import("./pages/stands/StandDetailPage"));
 const StandAgreementPage = lazy(() => import("./pages/stands/StandAgreementPage"));
 const StandPayPage = lazy(() => import("./pages/stands/StandPayPage"));
@@ -136,6 +137,7 @@ const App = () => (
                   <Route path="/stands" element={<StandsPage />} />
                   <Route path="/stands/lakeview" element={<LakeviewStandsPage />} />
                   <Route path="/master-map" element={<MasterMapPage />} />
+                  <Route path="/low-density" element={<LowDensityPage />} />
                   {/* The retired sample stand and every page under it go to Find your stand. */}
                   <Route path="/stands/0000" element={<Navigate to="/stands" replace />} />
                   <Route path="/stands/0000/*" element={<Navigate to="/stands" replace />} />
