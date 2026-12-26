@@ -8,7 +8,7 @@ import { useAnalyticsConsentSnapshot } from "@/components/useAnalyticsConsent";
  * A filled primary next to a quiet outline would push people toward Accept.
  */
 const CHOICE_BUTTON_CLASS =
-  "inline-flex h-11 min-h-11 flex-1 basis-0 items-center justify-center rounded-xl border border-[#dda23c] bg-[#123a2c] px-3 text-sm font-semibold text-[#faf8f5] transition-colors hover:bg-[#0c2e22] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e8b556] focus-visible:ring-offset-2 focus-visible:ring-offset-[#07261c] sm:w-44 sm:flex-none sm:basis-auto";
+  "inline-flex h-9 min-h-9 flex-1 basis-0 items-center justify-center rounded-lg border border-[#dda23c] bg-[#123a2c] px-3 text-xs font-semibold text-[#faf8f5] transition-colors hover:bg-[#0c2e22] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e8b556] focus-visible:ring-offset-2 focus-visible:ring-offset-[#07261c] sm:w-36 sm:flex-none sm:basis-auto sm:text-sm";
 
 /** Height of the visible banner plus its margin; unset while the banner is hidden. */
 export const BANNER_HEIGHT_VAR = "--analytics-consent-height";
@@ -71,25 +71,25 @@ export function AnalyticsConsentBanner() {
   if (!bannerVisible) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center p-2 sm:p-4">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50">
       <div
         ref={regionRef}
         role="region"
         aria-label="Analytics consent"
         tabIndex={-1}
         data-testid="analytics-consent-banner"
-        className="pointer-events-auto w-full max-w-5xl rounded-2xl border border-[#dda23c]/50 bg-[#07261c] p-3 text-[#faf8f5] shadow-2xl outline-none focus-visible:ring-2 focus-visible:ring-[#e8b556] sm:p-5"
+        className="pointer-events-auto w-full border-t border-[#dda23c]/45 bg-[#07261c]/95 px-3 py-2.5 text-[#faf8f5] shadow-2xl backdrop-blur-md outline-none focus-visible:ring-2 focus-visible:ring-[#e8b556] sm:px-6 sm:py-3"
       >
         <h2 id="analytics-consent-heading" className="sr-only">
           Analytics consent
         </h2>
-        <div className="flex flex-col gap-2 sm:gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
           <p id="analytics-consent-text" className="text-xs leading-snug sm:text-sm sm:leading-relaxed lg:max-w-3xl">
             We use privacy-friendly analytics (PostHog, hosted in the EU) to see how the portal
             is used and improve it. No advertising cookies, and PostHog does not store your IP
             address. You can change this any time.
           </p>
-          <div className="flex w-full flex-col items-stretch gap-1.5 sm:max-w-md sm:gap-2 lg:w-auto lg:min-w-[22rem]">
+          <div className="flex w-full flex-row items-center gap-2 sm:gap-3 lg:w-auto">
             <AnalyticsChoiceButtons idPrefix="analytics-consent" />
             <Link
               to="/privacy-analytics"

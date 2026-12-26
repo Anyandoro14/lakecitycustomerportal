@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { resolveStandEstate, type StandEstate } from "../../../supabase/functions/_shared/stand-pricing.ts";
 import { Check } from "lucide-react";
 import { AmbientVideo } from "./AmbientVideo";
 
@@ -78,7 +79,24 @@ function Stepper({ step }: { step: number }) {
   );
 }
 
-export function WizardFrame({ step, children, backdrop, agreement = false }: { step?: number; children: ReactNode; backdrop?: WizardBackdrop; agreement?: boolean }) {
+function detectWizardEstate(pathname: string, explicit?: StandEstate): StandEstate {
+  if (explicit) return explicit;
+  const normalized = pathname.replace(/\/+$/, "");
+  if (normalized === "/stands/lakeview" || normalized.startsWith("/stands/lakeview/")) {
+    return "lakeview";
+  }
+  const standMatch = /^\/stands\/(\d{4})(?:\/|$)/.exec(normalized);
+  if (standMatch) {
+    return resolveStandEstate({ standNumber: standMatch[1] });
+  }
+  return "kumvura";
+}
+
+export function WizardFrame({ step, children, backdrop, agreement = false, estate }: { step?: number; children: ReactNode; backdrop?: WizardBackdrop; agreement?: boolean; estate?: StandEstate }) {
+  const { pathname } = useLocation();
+  const activeEstate = detectWizardEstate(pathname, estate);
+  const dueAtStart = activeEstate === "lakeview" ? "5,500" : "2,250";
+  const standsHome = activeEstate === "lakeview" ? "/stands/lakeview" : "/stands";
   if (agreement) return (
     <div className="lc-agreement min-h-screen bg-background text-foreground font-body">
       <header className="border-b border-border bg-card">
@@ -101,12 +119,12 @@ export function WizardFrame({ step, children, backdrop, agreement = false }: { s
       {backdrop && <Backdrop backdrop={backdrop} />}
       <header className="border-b border-[rgba(221,162,60,0.35)] bg-[rgba(7,38,28,0.55)] backdrop-blur-md">
         <div className="container flex items-center justify-between py-4">
-          <Link to="/stands" className="flex items-center gap-3">
+          <Link to={standsHome} className="flex items-center gap-3">
             <img src="/logo-wordmark-white.png" alt="LakeCity" className="h-7 sm:h-8" />
             <span className="font-display text-lg text-[var(--lc-soft)]">Stand sales</span>
           </Link>
           {!agreement && <p className="hidden text-sm text-[var(--lc-cream)] sm:block">
-            USD <span className="font-semibold text-[var(--lc-gold-top)]">2,250</span> due at the start
+            USD <span className="font-semibold text-[var(--lc-gold-top)]" data-testid="wizard-due-amount">{dueAtStart}</span> due at the start
           </p>}
         </div>
       </header>
