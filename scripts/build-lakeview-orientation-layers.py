@@ -157,6 +157,14 @@ def main() -> None:
             if in_clip(cx, cy):
                 # Drop closing duplicate vertex for compact SVG polygon points
                 pts = ring[:-1] if len(ring) > 3 and ring[0] == ring[-1] else ring
+                # Skip golf-course / open-space polygons so landmark zones stay visible.
+                area = 0.0
+                for i in range(len(pts)):
+                    x1, y1 = pts[i]
+                    x2, y2 = pts[(i + 1) % len(pts)]
+                    area += x1 * y2 - x2 * y1
+                if abs(area) / 2.0 > 5000:
+                    continue
                 context_parcels.append([[p[0], p[1]] for p in pts])
 
     # 3. Estate roads (lakecity_roads + roads_survey)

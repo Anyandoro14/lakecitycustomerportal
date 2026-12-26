@@ -30,7 +30,7 @@ import { LAKEVIEW_PRICING, VAT_NOTE } from "../../../supabase/functions/_shared/
 // Paint tokens matched 1:1 with KumvuraSiteMap.tsx
 const MAP_PAINT = {
   available: { fill: "#2fa866", edge: "#9be3bd", width: 1.5, opacity: 1 },
-  premium: { fill: "#c98b2c", edge: "#f5d48f", width: 1.8, opacity: 1 },
+  premium: { fill: "#dda23c", edge: "#f6dfa4", width: 1.6, opacity: 1 },
   not_available: { fill: "#c24a44", edge: "#f08a85", width: 1.2, opacity: 0.78 },
 } as const;
 const SELECTED = { fill: "#dda23c", edge: "#faf8f5" };
@@ -44,20 +44,14 @@ const GOLF_FILL = "rgba(62, 148, 88, 0.18)";
 const GOLF_EDGE = "rgba(136, 208, 152, 0.38)";
 const POND_FILL = "rgba(72, 132, 175, 0.28)";
 const STREAM_STROKE = "rgba(104, 168, 208, 0.42)";
-const CONTEXT_PARCEL_FILL = "rgba(194, 74, 68, 0.22)";
-const CONTEXT_PARCEL_EDGE = "rgba(240, 138, 133, 0.32)";
+const CONTEXT_PARCEL_FILL = "#c24a44";
+const CONTEXT_PARCEL_EDGE = "#f08a85";
+const ROAD_FILL = "rgba(160, 145, 120, 0.18)";
 const ROAD_EDGE = "rgba(196, 178, 148, 0.45)";
 const CONTOUR_STROKE = "rgba(182, 168, 140, 0.18)";
 const CONTEXT_LABEL = "rgba(235, 226, 210, 0.84)";
 const CONTEXT_LABEL_MUTED = "rgba(205, 196, 180, 0.58)";
 const TEXTURE_OPACITY = 0.32;
-const SAT_MOSAIC = {
-  href: "/media/lakeview-map/sat-context.webp",
-  minX: -53.4,
-  maxX: 2490.6,
-  minY: 1136.8,
-  maxY: 2631.2,
-} as const;
 
 
 function fillBounds(polygon: readonly (readonly [number, number])[]) {
@@ -140,8 +134,8 @@ export function LakeviewSiteMap({
   const offerReady = picked ? canStartLakeviewOffer(picked, pickedRow) : false;
 
   const legend = [
-    { status: "available", label: "Available ($45/m²)", ...MAP_PAINT.available },
-    { status: "premium", label: "Premium ($50/m²)", ...MAP_PAINT.premium },
+    { status: "available", label: "Available", ...MAP_PAINT.available },
+    { status: "premium", label: "Premium", ...MAP_PAINT.premium },
     { status: "not_available", label: "Not available", ...MAP_PAINT.not_available },
   ];
 
@@ -278,20 +272,10 @@ export function LakeviewSiteMap({
               <clipPath id="lakeview-park-clip">
                 <polygon points={lakeviewPolygonPoints(LAKEVIEW_ORIENTATION.park_fill)} />
               </clipPath>
+              <clipPath id="lakeview-golf-clip">
+                <polygon points={lakeviewPolygonPoints(LAKEVIEW_ORIENTATION.golf_fairway_fill)} />
+              </clipPath>
             </defs>
-
-            {/* Geo-aligned north-up zoom-18 satellite mosaic underlay (upright SVG screen coords, 0.32 opacity) */}
-            <image
-              href={SAT_MOSAIC.href}
-              x={SAT_MOSAIC.minX}
-              y={lakeviewScreenY(SAT_MOSAIC.maxY)}
-              width={SAT_MOSAIC.maxX - SAT_MOSAIC.minX}
-              height={SAT_MOSAIC.maxY - SAT_MOSAIC.minY}
-              preserveAspectRatio="none"
-              opacity={TEXTURE_OPACITY}
-              data-testid="lakeview-sat-underlay"
-              aria-hidden="true"
-            />
 
             <g transform={LAKEVIEW_NORTH_UP} data-testid="lakeview-map-orientation" aria-hidden="true">
               {/* Textured Lake Chivero & ~400 m Wooded Green Belt NW context */}
@@ -334,12 +318,23 @@ export function LakeviewSiteMap({
               ))}
 
               {/* 6-Hole Golf Course valley fairway, ponds, routing & creeks */}
+              {LAKEVIEW_ORIENTATION.textures?.park ? (
+                <image
+                  href={LAKEVIEW_ORIENTATION.textures.park}
+                  x={fillBounds(LAKEVIEW_ORIENTATION.golf_fairway_fill).minX}
+                  y={fillBounds(LAKEVIEW_ORIENTATION.golf_fairway_fill).minY}
+                  width={fillBounds(LAKEVIEW_ORIENTATION.golf_fairway_fill).w}
+                  height={fillBounds(LAKEVIEW_ORIENTATION.golf_fairway_fill).h}
+                  preserveAspectRatio="xMidYMid slice"
+                  opacity={TEXTURE_OPACITY}
+                  clipPath="url(#lakeview-golf-clip)"
+                />
+              ) : null}
               <polygon
                 points={lakeviewPolygonPoints(LAKEVIEW_ORIENTATION.golf_fairway_fill)}
                 fill={GOLF_FILL}
                 stroke={GOLF_EDGE}
-                strokeWidth={1.5}
-                strokeDasharray="8 6"
+                strokeWidth={1.2}
               />
               {LAKEVIEW_ORIENTATION.golf_ponds.map((pond, index) => (
                 <polygon
@@ -350,45 +345,27 @@ export function LakeviewSiteMap({
                   strokeWidth={1.1}
                 />
               ))}
-              <path
-                d={lakeviewPolylinePath(LAKEVIEW_ORIENTATION.golf_routing)}
-                fill="none"
-                stroke="rgba(221, 162, 60, 0.35)"
-                strokeWidth={1.5}
-                strokeDasharray="6 6"
-              />
-              {LAKEVIEW_ORIENTATION.streams.map((stream, index) => (
+              {/* Estate roads — KuMvura double-stroke ribbon */}
+              {LAKEVIEW_ORIENTATION.roads.map((road, index) => (
                 <path
-                  key={`lv-stream-${index}`}
-                  d={lakeviewPolylinePath(stream)}
+                  key={`lv-road-soft-${index}`}
+                  d={lakeviewPolylinePath(road)}
                   fill="none"
-                  stroke={STREAM_STROKE}
-                  strokeWidth={2}
+                  stroke={ROAD_FILL}
+                  strokeWidth={10}
                   strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
               ))}
-
-              {/* 1 m elevation contours */}
-              {LAKEVIEW_ORIENTATION.contours.map((contour, index) => (
-                <path
-                  key={`lv-contour-${index}`}
-                  d={lakeviewPolylinePath(contour)}
-                  fill="none"
-                  stroke={CONTOUR_STROKE}
-                  strokeWidth={0.9}
-                  strokeDasharray="4 6"
-                />
-              ))}
-
-              {/* Estate roads */}
               {LAKEVIEW_ORIENTATION.roads.map((road, index) => (
                 <path
                   key={`lv-road-${index}`}
                   d={lakeviewPolylinePath(road)}
                   fill="none"
                   stroke={ROAD_EDGE}
-                  strokeWidth={2.2}
+                  strokeWidth={4}
                   strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
               ))}
 
@@ -398,8 +375,11 @@ export function LakeviewSiteMap({
                   key={`lv-ctx-${index}`}
                   points={lakeviewPolygonPoints(poly)}
                   fill={CONTEXT_PARCEL_FILL}
+                  fillOpacity={0.78}
                   stroke={CONTEXT_PARCEL_EDGE}
-                  strokeWidth={0.9}
+                  strokeWidth={1.1}
+                  strokeLinejoin="miter"
+                  pointerEvents="none"
                 />
               ))}
             </g>
@@ -417,7 +397,7 @@ export function LakeviewSiteMap({
                 const [cx, cy] = polygonCenter(stand.polygon);
                 const [pw, ph] = polygonSize(stand.polygon);
                 const fontSize = Math.max(9.5, Math.min(15, Math.min(pw, ph) * 0.42));
-                const showLabel = fontSize * pxPerUnit >= MIN_RENDERED_PX * 0.72;
+                const showLabel = zoom >= 1.5 || isHovered || isSelected;
                 const statusLabel = status === "premium"
                   ? "Premium available ($50/m²)"
                   : status === "available"
@@ -476,56 +456,49 @@ export function LakeviewSiteMap({
 
             {/* Upright orientation labels & NW Lake Chivero / North compass */}
             <g aria-hidden="true" className="pointer-events-none select-none">
-              {LAKEVIEW_ORIENTATION.labels.map((item) => {
-                const isPrimary = item.id === "lake" || item.id === "golf";
-                const sx = item.at[0];
-                const sy = lakeviewScreenY(item.at[1]);
-                return (
-                  <g key={item.id}>
+              {LAKEVIEW_ORIENTATION.labels
+                .filter((item) => item.id === "lake" || item.id === "park" || item.id === "golf")
+                .map((item) => {
+                  const sx = item.at[0];
+                  const sy = lakeviewScreenY(item.at[1]);
+                  const text = item.id === "lake"
+                    ? "Lake Chivero"
+                    : item.id === "park"
+                      ? "~400 m Wooded Green Belt"
+                      : "6-Hole Golf Course";
+                  return (
                     <text
+                      key={item.id}
                       x={sx}
                       y={sy}
                       textAnchor="middle"
-                      fontSize={isPrimary ? 16 : 12.5}
-                      fontFamily="Georgia, serif"
+                      fontSize={13}
+                      fontFamily="Georgia, 'Playfair Display', serif"
                       fontStyle="italic"
-                      fontWeight={isPrimary ? 700 : 600}
-                      letterSpacing={isPrimary ? 1.6 : 1.0}
-                      fill={isPrimary ? CONTEXT_LABEL : CONTEXT_LABEL_MUTED}
-                      stroke={HALO}
-                      strokeWidth={3.5}
-                      paintOrder="stroke"
+                      fill={CONTEXT_LABEL}
                     >
-                      {item.text}
+                      {text}
                     </text>
-                    {item.subtext ? (
-                      <text
-                        x={sx}
-                        y={sy + 18}
-                        textAnchor="middle"
-                        fontSize={11}
-                        fontWeight={500}
-                        fill={CONTEXT_LABEL_MUTED}
-                        stroke={HALO}
-                        strokeWidth={2.5}
-                        paintOrder="stroke"
-                      >
-                        {item.subtext}
-                      </text>
-                    ) : null}
-                  </g>
-                );
-              })}
+                  );
+                })}
 
-              {/* Subtle North compass indicator (top-right inside overview) */}
-              <g transform={`translate(${LAKEVIEW_ORIENTATION.window.maxX - 58}, ${lakeviewScreenY(LAKEVIEW_ORIENTATION.window.maxY - 52)})`}>
-                <circle cx={0} cy={0} r={22} fill="rgba(7,38,28,0.72)" stroke="rgba(221,162,60,0.45)" strokeWidth={1.2} />
-                <path d="M0,-13 L4.5,4 L0,0.5 L-4.5,4 Z" fill={CREAM} />
-                <text x={0} y={14} textAnchor="middle" fontSize={9.5} fontWeight={700} fill={CREAM}>N</text>
+              {/* Small cream north arrow, matching KuMvura */}
+              <g
+                transform={`translate(${LAKEVIEW_ORIENTATION.window.maxX - 46}, ${lakeviewScreenY(LAKEVIEW_ORIENTATION.window.maxY - 28)})`}
+                data-testid="lakeview-north-arrow"
+              >
+                <line x1="0" y1="34" x2="0" y2="8" stroke={CREAM} strokeWidth="1.6" />
+                <polygon points="0,0 -5.5,11 5.5,11" fill={CREAM} />
+                <text x="0" y="50" textAnchor="middle" fill={CREAM} fontSize="14" fontFamily="Georgia, serif">
+                  N
+                </text>
               </g>
             </g>
           </svg>
         </div>
+        <p className="mt-3 text-xs text-[var(--lc-muted)]" data-testid="lakeview-zoom-hint">
+          Pinch or use + to zoom. Tap a stand to see its number.
+        </p>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--lc-muted)]">
           {LAKEVIEW_POLYGON_COVERAGE.pending.length > 0 && (
