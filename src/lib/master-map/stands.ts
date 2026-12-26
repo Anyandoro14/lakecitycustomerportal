@@ -117,6 +117,43 @@ export function readMapboxToken(env: Record<string, unknown> = import.meta.env a
   return typeof raw === "string" ? raw.trim() : "";
 }
 
+/** A public Mapbox token starts with "pk.". Anything else (including an sk.* secret) is rejected. */
+export function publicMapboxToken(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const token = value.trim();
+  return token.startsWith("pk.") ? token : "";
+}
+
+/**
+ * Runtime fallback when the build has no VITE_MAPBOX_TOKEN.
+ * Reads the public token from the master-map-config edge function, which only returns pk.* tokens.
+ * Returns "" when the function is unavailable, errors, or has no public token configured.
+ */
+export async function fetchRuntimeMapboxToken(
+  env: Record<string, unknown> = import.meta.env as unknown as Record<string, unknown>,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string> {
+  const base = typeof env.VITE_SUPABASE_URL === "string" ? env.VITE_SUPABASE_URL.trim().replace(/\/+$/, "") : "";
+  if (!base) return "";
+  const key =
+    (typeof env.VITE_SUPABASE_PUBLISHABLE_KEY === "string" && env.VITE_SUPABASE_PUBLISHABLE_KEY.trim()) ||
+    (typeof env.VITE_SUPABASE_ANON_KEY === "string" && env.VITE_SUPABASE_ANON_KEY.trim()) ||
+    "";
+  const headers: Record<string, string> = {};
+  if (key) {
+    headers.apikey = key;
+    headers.Authorization = `Bearer ${key}`;
+  }
+  try {
+    const res = await fetchImpl(`${base}/functions/v1/master-map-config`, { method: "GET", headers });
+    if (!res.ok) return "";
+    const body = (await res.json()) as { mapboxToken?: unknown };
+    return publicMapboxToken(body?.mapboxToken);
+  } catch {
+    return "";
+  }
+}
+
 async function fetchJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Could not load ${url} (${res.status})`);

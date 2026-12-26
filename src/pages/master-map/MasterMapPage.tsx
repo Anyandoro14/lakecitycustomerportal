@@ -1,11 +1,29 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import LakeCityMasterMap from "@/components/master-map/LakeCityMasterMap";
-import { readMapboxToken } from "@/lib/master-map/stands";
+import { fetchRuntimeMapboxToken, publicMapboxToken, readMapboxToken } from "@/lib/master-map/stands";
 import EstateAtmosphere from "@/components/master-map/EstateAtmosphere";
 
 /** Preview route: LakeCity Master Map. Public, zero buyer PII, no prices or offers. */
 export default function MasterMapPage() {
-  const token = readMapboxToken();
+  // Build-time token first (local .env.local). Otherwise load the public token at runtime.
+  const buildToken = publicMapboxToken(readMapboxToken());
+  const [token, setToken] = useState(buildToken);
+  const [tokenLoading, setTokenLoading] = useState(buildToken.length === 0);
+
+  useEffect(() => {
+    if (buildToken) return;
+    let cancelled = false;
+    fetchRuntimeMapboxToken()
+      .then((runtimeToken) => {
+        if (!cancelled) setToken(runtimeToken);
+      })
+      .finally(() => {
+        if (!cancelled) setTokenLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [buildToken]);
 
   useEffect(() => {
     // Keep the area below the page dark instead of the portal's light body background.
@@ -33,7 +51,7 @@ export default function MasterMapPage() {
           and whether it is available.
         </p>
         <div className="mt-8">
-          <LakeCityMasterMap token={token} />
+          <LakeCityMasterMap token={token} tokenLoading={tokenLoading} />
         </div>
         <EstateAtmosphere />
         <p className="mt-4 text-xs text-[var(--lc-muted)]">
