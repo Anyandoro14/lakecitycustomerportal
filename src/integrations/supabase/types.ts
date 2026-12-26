@@ -1211,12 +1211,14 @@ export type Database = {
           area_sqm: number | null
           campaign_stand: boolean
           created_at: string
+          estate: string
           id: string
           land_use: string | null
           odoo_product_id: number | null
           odoo_product_tmpl_id: number | null
           odoo_synced_at: string | null
           phase: string | null
+          price_per_sqm_usd: number | null
           purchase_price: number | null
           rights: string | null
           stand_number: string
@@ -1233,12 +1235,14 @@ export type Database = {
           area_sqm?: number | null
           campaign_stand?: boolean
           created_at?: string
+          estate?: string
           id?: string
           land_use?: string | null
           odoo_product_id?: number | null
           odoo_product_tmpl_id?: number | null
           odoo_synced_at?: string | null
           phase?: string | null
+          price_per_sqm_usd?: number | null
           purchase_price?: number | null
           rights?: string | null
           stand_number: string
@@ -1254,12 +1258,14 @@ export type Database = {
           area_sqm?: number | null
           campaign_stand?: boolean
           created_at?: string
+          estate?: string
           id?: string
           land_use?: string | null
           odoo_product_id?: number | null
           odoo_product_tmpl_id?: number | null
           odoo_synced_at?: string | null
           phase?: string | null
+          price_per_sqm_usd?: number | null
           purchase_price?: number | null
           rights?: string | null
           stand_number?: string
