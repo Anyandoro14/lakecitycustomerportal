@@ -13,7 +13,7 @@ import { readStandSession } from "@/lib/stand-sales/session";
 import { clearWizardDraft } from "@/lib/stand-sales/wizard-draft";
 import { wizardPreviewActive } from "@/lib/stand-sales/wizard-preview";
 import { trackPayMethodSelected, type PayMethod } from "@/lib/telemetry";
-import { DUE_NOW_CENTS } from "../../../supabase/functions/_shared/stand-pricing.ts";
+import { dueNowCentsForStand } from "../../../supabase/functions/_shared/stand-pricing.ts";
 
 function postToGateway(action: string, fields: Record<string, string>) {
   const form = document.createElement("form");
@@ -156,7 +156,7 @@ export default function StandPayPage() {
       <WizardFrame step={2} backdrop={WIZARD_BACKDROPS.pay}>
         <PreviewBanner />
         <div className="mb-6"><OfferLetterDownload preview standNumber={standNumber} /></div>
-        <PaymentPanel standNumber={standNumber} amountCents={DUE_NOW_CENTS} paid={false} customer={{ name: "Test Client" }} pendingConfirmation={Boolean(readProofSent(standNumber))} result={null} error={null} busy={false} simulationAllowed={false} onPay={() => undefined} onCheck={() => undefined} onClear={() => undefined} onSelectMethod={selectMethod} />
+        <PaymentPanel standNumber={standNumber} amountCents={dueNowCentsForStand(standNumber)} paid={false} customer={{ name: "Test Client" }} pendingConfirmation={Boolean(readProofSent(standNumber))} result={null} error={null} busy={false} simulationAllowed={false} onPay={() => undefined} onCheck={() => undefined} onClear={() => undefined} onSelectMethod={selectMethod} />
       </WizardFrame>
     );
   }

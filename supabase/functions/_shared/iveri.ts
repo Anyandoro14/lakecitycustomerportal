@@ -3,7 +3,7 @@
 // reports card status 0, amount 225000 cents USD, and the same MerchantReference and LC_Nonce
 // we stored for that attempt. App ID and shared secret come from env; never log them.
 
-import { DUE_NOW_CENTS, formatUsd } from "./stand-pricing.ts";
+import { DUE_NOW_CENTS, LAKEVIEW_DUE_NOW_CENTS, dueNowCentsForStand, formatUsd } from "./stand-pricing.ts";
 
 export const IVERI_TEST_GATEWAY_URL = "https://portal.host.iveri.com/Lite/Authorise.aspx";
 export const IVERI_TEST_AUTHORISE_INFO_URL = "https://portal.host.iveri.com/Lite/AuthoriseInfo.aspx";
@@ -120,7 +120,7 @@ export async function buildLiteForm(input: {
 }): Promise<LiteForm> {
   if (input.testAmountCents !== undefined) {
     if (input.testAmountCents !== 100 || input.amountCents !== 100) throw new Error("Invalid payment amount.");
-  } else if (input.amountCents !== DUE_NOW_CENTS) throw new Error("Invalid payment amount.");
+  } else if (input.amountCents !== DUE_NOW_CENTS && input.amountCents !== LAKEVIEW_DUE_NOW_CENTS) throw new Error("Invalid payment amount.");
   const amount = String(input.amountCents);
   const appId = bracedApplicationId(input.config.applicationId);
   const email = input.email.trim().slice(0, 40);
@@ -292,20 +292,20 @@ export interface ApplyPaymentInput {
 export const HELD_MESSAGE =
   "Your bank approved a payment we couldn't apply to this application. LakeCity Accounts will contact you about it; please don't pay again.";
 
-export function secondChargeMessage(reference: string): string {
-  return `Your stand is already paid, and the bank approved another charge of ${formatUsd(DUE_NOW_CENTS)} (reference ${reference}). LakeCity Accounts will contact you about that second charge. Please don't pay again.`;
+export function secondChargeMessage(reference: string, amountCents: number = DUE_NOW_CENTS): string {
+  return `Your stand is already paid, and the bank approved another charge of ${formatUsd(amountCents)} (reference ${reference}). LakeCity Accounts will contact you about that second charge. Please don't pay again.`;
 }
 
 export function needsCheckResult(message: string = HELD_MESSAGE): PaymentResult {
   return { result: "error", cardStatus: 0, title: "We need to check this payment", message };
 }
 
-export function secondChargeResult(reference: string): PaymentResult {
+export function secondChargeResult(reference: string, amountCents: number = DUE_NOW_CENTS): PaymentResult {
   return {
     result: "second_charge",
     cardStatus: 0,
     title: "A second charge needs a refund",
-    message: secondChargeMessage(reference),
+    message: secondChargeMessage(reference, amountCents),
   };
 }
 
@@ -407,18 +407,19 @@ export async function processIveriReturn(
       emailHtml: email.html,
     });
 
-  if (info.amountCents !== DUE_NOW_CENTS) {
+  const expectedDue = dueNowCentsForStand(attempt.standNumber);
+  if (info.amountCents !== expectedDue) {
     const applied = info.amountCents !== null ? await apply(info.amountCents, info.merchantReference || reference, info.nonce || attempt.nonce) : null;
     await deps.markAttempt(reference, "error", 0);
     return { ...base, applied, reason: "amount", ...needsCheckResult() };
   }
   if (!info.merchantReference || info.merchantReference !== reference) {
-    const applied = await apply(DUE_NOW_CENTS, info.merchantReference || "", info.nonce || attempt.nonce);
+    const applied = await apply(expectedDue, info.merchantReference || "", info.nonce || attempt.nonce);
     await deps.markAttempt(reference, "error", 0);
     return { ...base, applied, reason: "merchant_reference", ...needsCheckResult() };
   }
   if (!info.nonce || info.nonce !== attempt.nonce) {
-    const applied = await apply(DUE_NOW_CENTS, reference, info.nonce || "");
+    const applied = await apply(expectedDue, reference, info.nonce || "");
     await deps.markAttempt(reference, "error", 0);
     return { ...base, applied, reason: "nonce", ...needsCheckResult() };
   }
@@ -427,13 +428,13 @@ export async function processIveriReturn(
     return { ...base, reason: "trace_or_currency", ...needsCheckResult() };
   }
 
-  const applied = await apply(DUE_NOW_CENTS, info.merchantReference, info.nonce);
+  const applied = await apply(expectedDue, info.merchantReference, info.nonce);
   if (applied === "applied" || applied === "duplicate") {
     return { ...base, applied, ...classifyCardStatus(0) };
   }
   await deps.markAttempt(reference, "error", 0);
   if (applied === "unmatched:already_paid") {
-    return { ...base, applied, reason: "already_paid", ...secondChargeResult(reference) };
+    return { ...base, applied, reason: "already_paid", ...secondChargeResult(reference, expectedDue) };
   }
   return {
     ...base,

@@ -195,12 +195,13 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
           const sheetRow = sourceByStand?.get(standNumber) ?? null;
           return {
             standNumber,
-            phase: row.phase ? String(row.phase) : null,
-            landUse: row.land_use ? String(row.land_use) : null,
-            sizeSqm: row.area_sqm == null ? null : Number(row.area_sqm),
+            phase: sheetRow?.phase ?? (row.phase ? String(row.phase) : null),
+            landUse: sheetRow?.landUse ?? (row.land_use ? String(row.land_use) : null),
+            sizeSqm: sheetRow?.areaSqm ?? (row.area_sqm == null ? null : Number(row.area_sqm)),
             status: sheetRow ? sheetRow.statusRaw : row.status ? String(row.status) : null,
             wizardSaleStatus: row.wizard_sale_status ? String(row.wizard_sale_status) : null,
             paid: paidSet.has(standNumber),
+            pricePerSqmUsd: sheetRow?.pricePerSqmUsd ?? null,
             sheetAvailable: sourceByStand
               ? sheetRow
                 ? isKumvuraSheetAvailable(sheetRow.statusRaw)
@@ -220,7 +221,15 @@ export function createSupabaseStore(db: Db, tenantId: string): SalesStore {
       );
       const record = asRow(raw);
       if (!record) return null;
-      return { id: String(record.id), standNumber: found.standNumber, available: found.available, sizeSqm: found.sizeSqm };
+      return {
+        id: String(record.id),
+        standNumber: found.standNumber,
+        available: found.available,
+        sizeSqm: found.sizeSqm,
+        phase: found.phase,
+        estate: found.estate,
+        pricePerSqmUsd: found.quote ? found.quote.pricePerSqmCents / 100 : null,
+      };
     },
     async standForStart(standNumber) {
       const row = asRow(await must(

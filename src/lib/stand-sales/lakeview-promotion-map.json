@@ -1,0 +1,4044 @@
+{
+  "title": "LakeView Park\u00a0release",
+  "estate": "lakeview",
+  "coordinate_note": "Polygons are in the Lovable land-for-sale metre coordinates (EPSG:32736 minus OX=267637.878610107, OY=8020104.317084447). Do not invert y; y increases north.",
+  "utm_origin": {
+    "easting": 267637.878610107,
+    "northing": 8020104.317084447
+  },
+  "polygon_coverage": {
+    "total": 35,
+    "verified": 33,
+    "pending": [
+      3124,
+      3125
+    ]
+  },
+  "legend": [
+    {
+      "status": "available",
+      "label": "Available ($45/m\u00b2)",
+      "fill": "#1f7a46",
+      "edge": "#145c34"
+    },
+    {
+      "status": "premium",
+      "label": "Premium ($50/m\u00b2)",
+      "fill": "#c98b2c",
+      "edge": "#f3d08a"
+    },
+    {
+      "status": "not_available",
+      "label": "Not available",
+      "fill": "#d4534c",
+      "edge": "#9a332e"
+    }
+  ],
+  "promotion_stands": [
+    3349,
+    3359,
+    3347,
+    3124,
+    3125,
+    3130,
+    3449,
+    3450,
+    3451,
+    3452,
+    3454,
+    3455,
+    3456,
+    3457,
+    3458,
+    3459,
+    3460,
+    3461,
+    3462,
+    3463,
+    3464,
+    3479,
+    3480,
+    3481,
+    3482,
+    3483,
+    3484,
+    3485,
+    3486,
+    3487,
+    3491,
+    3492,
+    3493,
+    3494,
+    3495
+  ],
+  "stands": [
+    {
+      "stand": 3349,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3349",
+      "tier": "premium",
+      "price_per_sqm": 50,
+      "area_sqm": 1200,
+      "land_use": "Residential LakeView",
+      "polygon": [
+        [
+          1308.76,
+          1953.45
+        ],
+        [
+          1358.44,
+          1958.17
+        ],
+        [
+          1360.7,
+          1934.44
+        ],
+        [
+          1360.7,
+          1934.44
+        ],
+        [
+          1311.02,
+          1929.71
+        ],
+        [
+          1311.0,
+          1929.95
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3359,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3359",
+      "tier": "premium",
+      "price_per_sqm": 50,
+      "area_sqm": 1200,
+      "land_use": "Residential LakeView",
+      "polygon": [
+        [
+          1288.04,
+          2170.67
+        ],
+        [
+          1285.78,
+          2194.42
+        ],
+        [
+          1285.76,
+          2194.57
+        ],
+        [
+          1335.47,
+          2199.31
+        ],
+        [
+          1335.47,
+          2199.31
+        ],
+        [
+          1337.75,
+          2175.41
+        ],
+        [
+          1337.75,
+          2175.41
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3347,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3347",
+      "tier": "premium",
+      "price_per_sqm": 50,
+      "area_sqm": 1469,
+      "land_use": "Residential LakeView",
+      "polygon": [
+        [
+          1299.6,
+          1893.88
+        ],
+        [
+          1292.12,
+          1892.18
+        ],
+        [
+          1270.57,
+          1890.22
+        ],
+        [
+          1270.3,
+          1890.2
+        ],
+        [
+          1264.08,
+          1895.34
+        ],
+        [
+          1261.25,
+          1924.97
+        ],
+        [
+          1310.91,
+          1929.7
+        ],
+        [
+          1314.0,
+          1897.23
+        ],
+        [
+          1314.0,
+          1897.23
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3124,
+      "section": "A",
+      "display_section": "A",
+      "status": "available",
+      "selectable": true,
+      "label": "3124",
+      "tier": "premium",
+      "price_per_sqm": 50,
+      "area_sqm": 1250,
+      "land_use": "Residential Golf Estate",
+      "polygon": [],
+      "polygon_pending": true
+    },
+    {
+      "stand": 3125,
+      "section": "A",
+      "display_section": "A",
+      "status": "available",
+      "selectable": true,
+      "label": "3125",
+      "tier": "premium",
+      "price_per_sqm": 50,
+      "area_sqm": 1250,
+      "land_use": "Residential Golf Estate",
+      "polygon": [],
+      "polygon_pending": true
+    },
+    {
+      "stand": 3130,
+      "section": "A",
+      "display_section": "A",
+      "status": "available",
+      "selectable": true,
+      "label": "3130",
+      "tier": "premium",
+      "price_per_sqm": 50,
+      "area_sqm": 1250,
+      "land_use": "Residential Golf Estate",
+      "polygon": [
+        [
+          1111.12,
+          1896.48
+        ],
+        [
+          1095.92,
+          1848.92
+        ],
+        [
+          1072.46,
+          1856.42
+        ],
+        [
+          1087.63,
+          1903.97
+        ],
+        [
+          1087.63,
+          1903.97
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3449,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3449",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1875.36,
+          1879.31
+        ],
+        [
+          1830.37,
+          1900.57
+        ],
+        [
+          1840.42,
+          1922.04
+        ],
+        [
+          1885.6,
+          1901.19
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3450,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3450",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1895.63,
+          1922.69
+        ],
+        [
+          1895.65,
+          1922.67
+        ],
+        [
+          1885.6,
+          1901.19
+        ],
+        [
+          1840.42,
+          1922.04
+        ],
+        [
+          1850.76,
+          1944.12
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3451,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3451",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1895.65,
+          1922.67
+        ],
+        [
+          1895.63,
+          1922.69
+        ],
+        [
+          1850.76,
+          1944.12
+        ],
+        [
+          1860.82,
+          1965.59
+        ],
+        [
+          1905.98,
+          1944.75
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3452,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3452",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1905.98,
+          1944.75
+        ],
+        [
+          1860.82,
+          1965.59
+        ],
+        [
+          1871.06,
+          1987.48
+        ],
+        [
+          1916.02,
+          1966.23
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3454,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3454",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1914.59,
+          2002.15
+        ],
+        [
+          1882.67,
+          2014.16
+        ],
+        [
+          1891.07,
+          2036.59
+        ],
+        [
+          1937.67,
+          2019.14
+        ],
+        [
+          1929.24,
+          1996.67
+        ],
+        [
+          1929.24,
+          1996.67
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3455,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3455",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1891.07,
+          2036.59
+        ],
+        [
+          1899.47,
+          2059.05
+        ],
+        [
+          1912.41,
+          2054.23
+        ],
+        [
+          1946.1,
+          2041.62
+        ],
+        [
+          1937.68,
+          2019.16
+        ],
+        [
+          1937.67,
+          2019.14
+        ],
+        [
+          1937.67,
+          2019.14
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3456,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3456",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1946.12,
+          2041.69
+        ],
+        [
+          1899.48,
+          2059.06
+        ],
+        [
+          1907.91,
+          2081.57
+        ],
+        [
+          1954.56,
+          2064.2
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3457,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3457",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1954.56,
+          2064.2
+        ],
+        [
+          1907.91,
+          2081.57
+        ],
+        [
+          1916.34,
+          2104.1
+        ],
+        [
+          1963.01,
+          2086.72
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3458,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3458",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1963.01,
+          2086.72
+        ],
+        [
+          1916.34,
+          2104.1
+        ],
+        [
+          1924.77,
+          2126.63
+        ],
+        [
+          1971.46,
+          2109.24
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3459,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3459",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1979.62,
+          2131.68
+        ],
+        [
+          1979.84,
+          2131.6
+        ],
+        [
+          1971.46,
+          2109.24
+        ],
+        [
+          1924.77,
+          2126.63
+        ],
+        [
+          1933.2,
+          2149.15
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3460,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3460",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1979.84,
+          2131.6
+        ],
+        [
+          1979.62,
+          2131.68
+        ],
+        [
+          1933.2,
+          2149.15
+        ],
+        [
+          1941.63,
+          2171.68
+        ],
+        [
+          1988.12,
+          2154.19
+        ],
+        [
+          1988.29,
+          2154.12
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3461,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3461",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1988.29,
+          2154.12
+        ],
+        [
+          1988.12,
+          2154.19
+        ],
+        [
+          1941.63,
+          2171.68
+        ],
+        [
+          1950.0,
+          2194.04
+        ],
+        [
+          1996.62,
+          2176.68
+        ],
+        [
+          1996.73,
+          2176.64
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3462,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3462",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1996.73,
+          2176.64
+        ],
+        [
+          1996.62,
+          2176.68
+        ],
+        [
+          1950.0,
+          2194.04
+        ],
+        [
+          1958.43,
+          2216.57
+        ],
+        [
+          2005.12,
+          2199.18
+        ],
+        [
+          2005.18,
+          2199.16
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3463,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3463",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          2005.18,
+          2199.16
+        ],
+        [
+          2005.12,
+          2199.18
+        ],
+        [
+          1958.43,
+          2216.57
+        ],
+        [
+          1966.86,
+          2239.09
+        ],
+        [
+          2013.62,
+          2221.69
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3464,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3464",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          2013.62,
+          2221.69
+        ],
+        [
+          1966.86,
+          2239.09
+        ],
+        [
+          1975.29,
+          2261.62
+        ],
+        [
+          2022.06,
+          2244.2
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3479,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3479",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          2013.53,
+          2221.44
+        ],
+        [
+          2013.62,
+          2221.68
+        ],
+        [
+          2021.96,
+          2243.92
+        ],
+        [
+          2021.96,
+          2243.92
+        ],
+        [
+          2068.73,
+          2226.41
+        ],
+        [
+          2068.73,
+          2226.41
+        ],
+        [
+          2060.31,
+          2203.93
+        ],
+        [
+          2060.31,
+          2203.93
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3480,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3480",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          2052.0,
+          2181.73
+        ],
+        [
+          2005.18,
+          2199.16
+        ],
+        [
+          2013.53,
+          2221.44
+        ],
+        [
+          2013.53,
+          2221.44
+        ],
+        [
+          2060.31,
+          2203.93
+        ],
+        [
+          2060.31,
+          2203.93
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3481,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3481",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          2043.61,
+          2159.18
+        ],
+        [
+          1996.73,
+          2176.64
+        ],
+        [
+          2005.18,
+          2199.16
+        ],
+        [
+          2052.06,
+          2181.7
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3482,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3482",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1988.24,
+          2154.01
+        ],
+        [
+          1988.29,
+          2154.12
+        ],
+        [
+          1996.67,
+          2176.49
+        ],
+        [
+          1996.67,
+          2176.49
+        ],
+        [
+          2043.48,
+          2158.96
+        ],
+        [
+          2043.48,
+          2158.96
+        ],
+        [
+          2035.06,
+          2136.48
+        ],
+        [
+          2035.06,
+          2136.48
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3483,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3483",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1979.81,
+          2131.53
+        ],
+        [
+          1979.84,
+          2131.6
+        ],
+        [
+          1988.24,
+          2154.01
+        ],
+        [
+          1988.24,
+          2154.01
+        ],
+        [
+          2035.06,
+          2136.48
+        ],
+        [
+          2035.06,
+          2136.48
+        ],
+        [
+          2028.54,
+          2119.07
+        ],
+        [
+          2026.64,
+          2114.0
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3484,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3484",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1973.01,
+          2113.37
+        ],
+        [
+          1979.81,
+          2131.53
+        ],
+        [
+          1979.81,
+          2131.53
+        ],
+        [
+          2026.64,
+          2114.0
+        ],
+        [
+          2018.2,
+          2091.53
+        ],
+        [
+          1971.39,
+          2109.05
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3485,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3485",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          2018.2,
+          2091.53
+        ],
+        [
+          2009.76,
+          2069.05
+        ],
+        [
+          1962.97,
+          2086.57
+        ],
+        [
+          1971.39,
+          2109.05
+        ],
+        [
+          1971.39,
+          2109.05
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3486,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3486",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          2001.39,
+          2046.77
+        ],
+        [
+          1954.62,
+          2064.18
+        ],
+        [
+          1954.59,
+          2064.19
+        ],
+        [
+          1962.97,
+          2086.57
+        ],
+        [
+          1962.97,
+          2086.57
+        ],
+        [
+          2009.76,
+          2069.05
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3487,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3487",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1992.93,
+          2024.25
+        ],
+        [
+          1946.12,
+          2041.69
+        ],
+        [
+          1954.56,
+          2064.2
+        ],
+        [
+          1954.62,
+          2064.18
+        ],
+        [
+          2001.39,
+          2046.77
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3491,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3491",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1951.08,
+          1923.2
+        ],
+        [
+          1906.12,
+          1944.69
+        ],
+        [
+          1905.98,
+          1944.75
+        ],
+        [
+          1916.02,
+          1966.23
+        ],
+        [
+          1916.12,
+          1966.18
+        ],
+        [
+          1961.38,
+          1945.3
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3492,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3492",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1941.05,
+          1901.72
+        ],
+        [
+          1895.65,
+          1922.67
+        ],
+        [
+          1905.98,
+          1944.75
+        ],
+        [
+          1906.12,
+          1944.69
+        ],
+        [
+          1951.08,
+          1923.2
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3493,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3493",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1930.83,
+          1879.82
+        ],
+        [
+          1885.63,
+          1901.18
+        ],
+        [
+          1885.6,
+          1901.19
+        ],
+        [
+          1895.65,
+          1922.67
+        ],
+        [
+          1941.05,
+          1901.72
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3494,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3494",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1901.61,
+          1893.63
+        ],
+        [
+          1930.84,
+          1879.82
+        ],
+        [
+          1920.75,
+          1858.19
+        ],
+        [
+          1875.52,
+          1879.32
+        ],
+        [
+          1885.68,
+          1901.07
+        ],
+        [
+          1885.68,
+          1901.07
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3495,
+      "section": "B",
+      "display_section": "B",
+      "status": "available",
+      "selectable": true,
+      "label": "3495",
+      "tier": "regular",
+      "price_per_sqm": 45,
+      "area_sqm": 1200,
+      "land_use": "Residential",
+      "polygon": [
+        [
+          1920.75,
+          1858.19
+        ],
+        [
+          1910.6,
+          1836.43
+        ],
+        [
+          1865.36,
+          1857.57
+        ],
+        [
+          1875.52,
+          1879.32
+        ],
+        [
+          1875.52,
+          1879.32
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3169,
+      "section": "A",
+      "display_section": "A",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3169",
+      "polygon": [
+        [
+          964.6,
+          1871.96
+        ],
+        [
+          965.61,
+          1921.58
+        ],
+        [
+          995.62,
+          1921.04
+        ],
+        [
+          994.61,
+          1871.32
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3447,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3447",
+      "polygon": [
+        [
+          1111.04,
+          1896.48
+        ],
+        [
+          1096.22,
+          1848.93
+        ],
+        [
+          1072.7,
+          1856.51
+        ],
+        [
+          1087.52,
+          1903.96
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3128,
+      "section": "A",
+      "display_section": "A",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3128",
+      "polygon": [
+        [
+          1134.98,
+          1888.9
+        ],
+        [
+          1134.98,
+          1888.9
+        ],
+        [
+          1183.08,
+          1873.52
+        ],
+        [
+          1183.08,
+          1873.52
+        ],
+        [
+          1167.73,
+          1825.85
+        ],
+        [
+          1119.63,
+          1841.23
+        ],
+        [
+          1119.74,
+          1841.45
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3178,
+      "section": "A",
+      "display_section": "A",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3178",
+      "polygon": [
+        [
+          601.9,
+          2001.24
+        ],
+        [
+          609.59,
+          2050.37
+        ],
+        [
+          639.55,
+          2045.63
+        ],
+        [
+          637.08,
+          2030.21
+        ],
+        [
+          631.64,
+          1996.49
+        ],
+        [
+          602.22,
+          2001.13
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3298,
+      "section": "A",
+      "display_section": "A",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3298",
+      "polygon": [
+        [
+          695.12,
+          1989.71
+        ],
+        [
+          696.12,
+          2039.32
+        ],
+        [
+          756.14,
+          2038.14
+        ],
+        [
+          755.13,
+          1988.42
+        ],
+        [
+          725.13,
+          1989.06
+        ],
+        [
+          726.13,
+          2038.68
+        ],
+        [
+          725.13,
+          1989.06
+        ],
+        [
+          695.12,
+          1989.71
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3257,
+      "section": "A",
+      "display_section": "A",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3257",
+      "polygon": [
+        [
+          491.81,
+          2131.59
+        ],
+        [
+          484.12,
+          2082.67
+        ],
+        [
+          440.68,
+          2089.58
+        ],
+        [
+          439.83,
+          2089.68
+        ],
+        [
+          432.98,
+          2094.91
+        ],
+        [
+          407.7,
+          2144.66
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3290,
+      "section": "A",
+      "display_section": "A",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3290",
+      "polygon": [
+        [
+          916.85,
+          2337.63
+        ],
+        [
+          885.22,
+          2340.91
+        ],
+        [
+          885.78,
+          2347.34
+        ],
+        [
+          891.6,
+          2402.65
+        ],
+        [
+          923.12,
+          2399.48
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3284,
+      "section": "A",
+      "display_section": "A",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3284",
+      "polygon": [
+        [
+          879.17,
+          2278.62
+        ],
+        [
+          845.2,
+          2282.1
+        ],
+        [
+          851.58,
+          2343.73
+        ],
+        [
+          851.58,
+          2343.73
+        ],
+        [
+          885.12,
+          2340.36
+        ],
+        [
+          882.09,
+          2309.43
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3302,
+      "section": "A",
+      "display_section": "A",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3302",
+      "polygon": [
+        [
+          1272.93,
+          2349.32
+        ],
+        [
+          1303.61,
+          2354.66
+        ],
+        [
+          1310.55,
+          2313.89
+        ],
+        [
+          1276.06,
+          2307.95
+        ],
+        [
+          1269.69,
+          2345.19
+        ],
+        [
+          1270.11,
+          2345.19
+        ],
+        [
+          1271.17,
+          2345.65
+        ],
+        [
+          1272.11,
+          2346.66
+        ],
+        [
+          1272.63,
+          2347.66
+        ],
+        [
+          1273.15,
+          2348.66
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3303,
+      "section": "A",
+      "display_section": "A",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3303",
+      "polygon": [
+        [
+          1303.61,
+          2354.66
+        ],
+        [
+          1338.1,
+          2360.6
+        ],
+        [
+          1345.15,
+          2319.83
+        ],
+        [
+          1310.55,
+          2313.89
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3304,
+      "section": "A",
+      "display_section": "A",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3304",
+      "polygon": [
+        [
+          1338.1,
+          2360.6
+        ],
+        [
+          1372.7,
+          2366.54
+        ],
+        [
+          1379.64,
+          2325.77
+        ],
+        [
+          1345.15,
+          2319.83
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3301,
+      "section": "A",
+      "display_section": "A",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3301",
+      "polygon": [
+        [
+          1262.98,
+          2357.07
+        ],
+        [
+          1266.75,
+          2351.8
+        ],
+        [
+          1266.12,
+          2351.24
+        ],
+        [
+          1265.6,
+          2350.12
+        ],
+        [
+          1265.62,
+          2348.68
+        ],
+        [
+          1265.63,
+          2347.69
+        ],
+        [
+          1266.17,
+          2346.7
+        ],
+        [
+          1267.14,
+          2345.71
+        ],
+        [
+          1268.63,
+          2345.18
+        ],
+        [
+          1269.69,
+          2345.19
+        ],
+        [
+          1276.06,
+          2307.95
+        ],
+        [
+          1237.13,
+          2301.19
+        ],
+        [
+          1231.09,
+          2300.23
+        ],
+        [
+          1215.26,
+          2321.74
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3470,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3470",
+      "polygon": [
+        [
+          2365.62,
+          582.1
+        ],
+        [
+          2365.62,
+          582.21
+        ],
+        [
+          2354.59,
+          610.1
+        ],
+        [
+          2392.16,
+          624.48
+        ],
+        [
+          2402.66,
+          596.71
+        ],
+        [
+          2402.77,
+          596.38
+        ],
+        [
+          2384.09,
+          589.18
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3476,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3476",
+      "polygon": [
+        [
+          2331.11,
+          969.65
+        ],
+        [
+          2331.11,
+          969.65
+        ],
+        [
+          2347.03,
+          995.07
+        ],
+        [
+          2376.08,
+          976.7
+        ],
+        [
+          2382.51,
+          971.02
+        ],
+        [
+          2362.63,
+          948.65
+        ],
+        [
+          2358.13,
+          952.69
+        ],
+        [
+          2347.98,
+          958.99
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3473,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3473",
+      "polygon": [
+        [
+          2955.18,
+          1498.37
+        ],
+        [
+          2961.61,
+          1474.42
+        ],
+        [
+          2942.05,
+          1469.21
+        ],
+        [
+          2923.14,
+          1464.23
+        ],
+        [
+          2867.65,
+          1449.63
+        ],
+        [
+          2865.77,
+          1456.59
+        ],
+        [
+          2861.22,
+          1473.69
+        ],
+        [
+          2878.13,
+          1478.1
+        ],
+        [
+          2897.16,
+          1483.08
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3385,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3385",
+      "polygon": [
+        [
+          3214.11,
+          1447.45
+        ],
+        [
+          3217.11,
+          1417.71
+        ],
+        [
+          3217.11,
+          1417.49
+        ],
+        [
+          3197.1,
+          1415.59
+        ],
+        [
+          3182.59,
+          1414.21
+        ],
+        [
+          3173.08,
+          1411.66
+        ],
+        [
+          3134.61,
+          1401.69
+        ],
+        [
+          3156.13,
+          1438.15
+        ],
+        [
+          3177.58,
+          1444.15
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3469,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3469",
+      "polygon": [
+        [
+          3503.67,
+          1882.7
+        ],
+        [
+          3527.1,
+          1892.16
+        ],
+        [
+          3544.1,
+          1851.73
+        ],
+        [
+          3540.59,
+          1843.72
+        ],
+        [
+          3523.08,
+          1836.43
+        ],
+        [
+          3515.99,
+          1853.18
+        ],
+        [
+          3510.0,
+          1867.61
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3382,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3382",
+      "polygon": [
+        [
+          4087.66,
+          2031.72
+        ],
+        [
+          4104.11,
+          2048.63
+        ],
+        [
+          4104.32,
+          2048.86
+        ],
+        [
+          4111.61,
+          2041.74
+        ],
+        [
+          4111.43,
+          2020.71
+        ],
+        [
+          4111.37,
+          2007.64
+        ],
+        [
+          4111.3,
+          1995.24
+        ],
+        [
+          4111.23,
+          1983.17
+        ],
+        [
+          4111.12,
+          1983.17
+        ],
+        [
+          4087.16,
+          1983.23
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3311,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3311",
+      "polygon": [
+        [
+          4037.07,
+          2253.78
+        ],
+        [
+          4019.7,
+          2270.63
+        ],
+        [
+          4028.09,
+          2279.14
+        ],
+        [
+          4061.83,
+          2313.52
+        ],
+        [
+          4070.21,
+          2322.15
+        ],
+        [
+          4087.58,
+          2305.19
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3271,
+      "section": "A",
+      "display_section": "A",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3271",
+      "polygon": [
+        [
+          4019.7,
+          2270.63
+        ],
+        [
+          4037.07,
+          2253.78
+        ],
+        [
+          4028.59,
+          2245.16
+        ],
+        [
+          3999.14,
+          2215.15
+        ],
+        [
+          3988.62,
+          2217.24
+        ],
+        [
+          3979.61,
+          2226.22
+        ],
+        [
+          3980.65,
+          2237.74
+        ],
+        [
+          4169.67,
+          2430.69
+        ],
+        [
+          4176.66,
+          2430.66
+        ],
+        [
+          4120.71,
+          2373.66
+        ],
+        [
+          4070.21,
+          2322.15
+        ],
+        [
+          4061.83,
+          2313.52
+        ],
+        [
+          4028.09,
+          2279.14
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3182,
+      "section": "A",
+      "display_section": "A",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3182",
+      "polygon": [
+        [
+          1881.61,
+          826.9
+        ],
+        [
+          1881.6,
+          827.23
+        ],
+        [
+          1882.63,
+          857.14
+        ],
+        [
+          1942.66,
+          855.07
+        ],
+        [
+          1941.63,
+          825.16
+        ],
+        [
+          1941.63,
+          824.83
+        ],
+        [
+          1921.59,
+          825.48
+        ],
+        [
+          1901.65,
+          826.25
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3168,
+      "section": "A",
+      "display_section": "A",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3168",
+      "polygon": [
+        [
+          1551.97,
+          986.69
+        ],
+        [
+          1504.16,
+          1005.17
+        ],
+        [
+          1503.84,
+          1005.28
+        ],
+        [
+          1457.3,
+          1023.11
+        ],
+        [
+          1466.67,
+          1047.14
+        ],
+        [
+          1471.99,
+          1045.1
+        ],
+        [
+          1560.16,
+          1011.14
+        ],
+        [
+          1552.65,
+          992.23
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3176,
+      "section": "A",
+      "display_section": "A",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3176",
+      "polygon": [
+        [
+          603.91,
+          347.94
+        ],
+        [
+          567.74,
+          313.86
+        ],
+        [
+          543.48,
+          339.04
+        ],
+        [
+          543.59,
+          339.15
+        ],
+        [
+          579.44,
+          373.56
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3145,
+      "section": "A",
+      "display_section": "A",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3145",
+      "polygon": [
+        [
+          3241.1,
+          2393.71
+        ],
+        [
+          3241.1,
+          2393.6
+        ],
+        [
+          3225.66,
+          2389.76
+        ],
+        [
+          3210.23,
+          2385.93
+        ],
+        [
+          3194.59,
+          2382.1
+        ],
+        [
+          3178.62,
+          2378.15
+        ],
+        [
+          3163.19,
+          2374.31
+        ],
+        [
+          3147.65,
+          2370.48
+        ],
+        [
+          3147.65,
+          2370.7
+        ],
+        [
+          3141.64,
+          2395.21
+        ],
+        [
+          3235.2,
+          2418.11
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3363,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3363",
+      "polygon": [
+        [
+          2713.58,
+          1799.58
+        ],
+        [
+          2705.7,
+          1775.8
+        ],
+        [
+          2675.15,
+          1786.29
+        ],
+        [
+          2642.15,
+          1797.65
+        ],
+        [
+          2638.57,
+          1805.13
+        ],
+        [
+          2641.34,
+          1813.14
+        ],
+        [
+          2664.86,
+          1805.33
+        ],
+        [
+          2668.24,
+          1815.11
+        ],
+        [
+          2698.68,
+          1804.72
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3490,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3490",
+      "polygon": [
+        [
+          1961.32,
+          1945.28
+        ],
+        [
+          1916.13,
+          1966.23
+        ],
+        [
+          1916.02,
+          1966.23
+        ],
+        [
+          1925.13,
+          1985.71
+        ],
+        [
+          1929.24,
+          1996.61
+        ],
+        [
+          1975.98,
+          1979.21
+        ],
+        [
+          1971.15,
+          1966.2
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3453,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3453",
+      "polygon": [
+        [
+          1916.02,
+          1966.23
+        ],
+        [
+          1871.04,
+          1987.51
+        ],
+        [
+          1879.11,
+          2004.66
+        ],
+        [
+          1882.71,
+          2014.11
+        ],
+        [
+          1929.13,
+          1996.71
+        ],
+        [
+          1929.24,
+          1996.61
+        ],
+        [
+          1925.13,
+          1985.71
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3489,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3489",
+      "polygon": [
+        [
+          1975.98,
+          1979.21
+        ],
+        [
+          1929.24,
+          1996.61
+        ],
+        [
+          1937.67,
+          2019.18
+        ],
+        [
+          1984.52,
+          2001.79
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3488,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3488",
+      "polygon": [
+        [
+          1984.52,
+          2001.79
+        ],
+        [
+          1937.67,
+          2019.18
+        ],
+        [
+          1946.1,
+          2041.64
+        ],
+        [
+          1992.95,
+          2024.25
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3466,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3466",
+      "polygon": [
+        [
+          2030.31,
+          2266.16
+        ],
+        [
+          2030.1,
+          2266.15
+        ],
+        [
+          1983.67,
+          2284.1
+        ],
+        [
+          1992.2,
+          2306.68
+        ],
+        [
+          2038.63,
+          2288.73
+        ],
+        [
+          2038.74,
+          2288.62
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3465,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3465",
+      "polygon": [
+        [
+          2030.1,
+          2266.15
+        ],
+        [
+          2030.31,
+          2266.16
+        ],
+        [
+          2022.08,
+          2244.25
+        ],
+        [
+          1975.24,
+          2261.64
+        ],
+        [
+          1983.67,
+          2284.1
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3467,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3467",
+      "polygon": [
+        [
+          2038.74,
+          2288.62
+        ],
+        [
+          2038.63,
+          2288.73
+        ],
+        [
+          1992.2,
+          2306.68
+        ],
+        [
+          2000.32,
+          2328.58
+        ],
+        [
+          2047.07,
+          2311.19
+        ],
+        [
+          2047.17,
+          2311.19
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3475,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3475",
+      "polygon": [
+        [
+          2094.13,
+          2293.69
+        ],
+        [
+          2047.17,
+          2311.19
+        ],
+        [
+          2055.6,
+          2333.65
+        ],
+        [
+          2063.11,
+          2353.67
+        ],
+        [
+          2112.07,
+          2327.67
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3468,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3468",
+      "polygon": [
+        [
+          2047.17,
+          2311.19
+        ],
+        [
+          2047.07,
+          2311.19
+        ],
+        [
+          2000.32,
+          2328.58
+        ],
+        [
+          2008.75,
+          2351.16
+        ],
+        [
+          2055.6,
+          2333.65
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3472,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3472",
+      "polygon": [
+        [
+          2055.61,
+          2396.65
+        ],
+        [
+          2055.51,
+          2396.65
+        ],
+        [
+          2051.08,
+          2421.62
+        ],
+        [
+          2115.09,
+          2432.66
+        ],
+        [
+          2120.42,
+          2429.85
+        ],
+        [
+          2092.62,
+          2377.26
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3471,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3471",
+      "polygon": [
+        [
+          2055.51,
+          2396.65
+        ],
+        [
+          2006.52,
+          2388.22
+        ],
+        [
+          2003.34,
+          2406.01
+        ],
+        [
+          2002.09,
+          2413.19
+        ],
+        [
+          2051.08,
+          2421.62
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3282,
+      "section": "A",
+      "display_section": "A",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3282",
+      "polygon": [
+        [
+          2686.62,
+          2249.66
+        ],
+        [
+          2661.7,
+          2250.14
+        ],
+        [
+          2662.73,
+          2298.2
+        ],
+        [
+          2687.65,
+          2297.72
+        ],
+        [
+          2688.08,
+          2297.72
+        ],
+        [
+          2687.63,
+          2281.66
+        ],
+        [
+          2687.28,
+          2265.72
+        ],
+        [
+          2686.94,
+          2249.66
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3427,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3427",
+      "polygon": [
+        [
+          1857.0,
+          2064.52
+        ],
+        [
+          1839.63,
+          2017.7
+        ],
+        [
+          1839.63,
+          2017.59
+        ],
+        [
+          1817.16,
+          2026.19
+        ],
+        [
+          1834.53,
+          2073.0
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3430,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3430",
+      "polygon": [
+        [
+          1817.16,
+          2026.19
+        ],
+        [
+          1817.16,
+          2026.19
+        ],
+        [
+          1799.15,
+          1979.7
+        ],
+        [
+          1783.07,
+          1976.96
+        ],
+        [
+          1775.18,
+          2026.14
+        ],
+        [
+          1775.07,
+          2026.25
+        ],
+        [
+          1798.66,
+          2030.29
+        ],
+        [
+          1804.17,
+          2031.13
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3428,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3428",
+      "polygon": [
+        [
+          1817.16,
+          2026.19
+        ],
+        [
+          1817.16,
+          2026.19
+        ],
+        [
+          1839.63,
+          2017.59
+        ],
+        [
+          1864.01,
+          2008.24
+        ],
+        [
+          1845.59,
+          1969.5
+        ],
+        [
+          1835.78,
+          1965.73
+        ],
+        [
+          1799.15,
+          1979.7
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3431,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3431",
+      "polygon": [
+        [
+          1751.16,
+          2022.21
+        ],
+        [
+          1759.58,
+          1972.93
+        ],
+        [
+          1736.09,
+          1969.0
+        ],
+        [
+          1727.67,
+          2018.17
+        ],
+        [
+          1727.67,
+          2018.17
+        ],
+        [
+          1751.16,
+          2022.21
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3432,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3432",
+      "polygon": [
+        [
+          1727.67,
+          2018.17
+        ],
+        [
+          1736.09,
+          1969.0
+        ],
+        [
+          1712.07,
+          1964.95
+        ],
+        [
+          1704.08,
+          2014.24
+        ],
+        [
+          1704.08,
+          2014.24
+        ],
+        [
+          1727.67,
+          2018.17
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3433,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3433",
+      "polygon": [
+        [
+          1704.08,
+          2014.24
+        ],
+        [
+          1712.07,
+          1964.95
+        ],
+        [
+          1688.58,
+          1960.92
+        ],
+        [
+          1680.16,
+          2010.2
+        ],
+        [
+          1704.08,
+          2014.24
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3436,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3436",
+      "polygon": [
+        [
+          1631.18,
+          2001.65
+        ],
+        [
+          1639.07,
+          1952.48
+        ],
+        [
+          1615.58,
+          1948.55
+        ],
+        [
+          1607.16,
+          1997.72
+        ],
+        [
+          1607.05,
+          1997.83
+        ],
+        [
+          1631.07,
+          2001.87
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3437,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3437",
+      "polygon": [
+        [
+          1607.16,
+          1997.72
+        ],
+        [
+          1615.58,
+          1948.55
+        ],
+        [
+          1592.09,
+          1944.51
+        ],
+        [
+          1583.67,
+          1993.68
+        ],
+        [
+          1583.57,
+          1993.79
+        ],
+        [
+          1607.05,
+          1997.83
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3438,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3438",
+      "polygon": [
+        [
+          1583.67,
+          1993.68
+        ],
+        [
+          1592.09,
+          1944.51
+        ],
+        [
+          1568.07,
+          1940.47
+        ],
+        [
+          1560.08,
+          1989.64
+        ],
+        [
+          1560.08,
+          1989.75
+        ],
+        [
+          1583.57,
+          1993.79
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3440,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3440",
+      "polygon": [
+        [
+          1536.17,
+          1985.71
+        ],
+        [
+          1544.59,
+          1936.43
+        ],
+        [
+          1521.1,
+          1932.5
+        ],
+        [
+          1512.68,
+          1981.67
+        ],
+        [
+          1512.57,
+          1981.78
+        ],
+        [
+          1536.17,
+          1985.71
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3441,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3441",
+      "polygon": [
+        [
+          1512.68,
+          1981.67
+        ],
+        [
+          1521.1,
+          1932.5
+        ],
+        [
+          1497.08,
+          1928.34
+        ],
+        [
+          1489.08,
+          1977.74
+        ],
+        [
+          1489.08,
+          1977.74
+        ],
+        [
+          1512.57,
+          1981.78
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3444,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3444",
+      "polygon": [
+        [
+          1441.58,
+          1969.66
+        ],
+        [
+          1450.1,
+          1920.38
+        ],
+        [
+          1426.09,
+          1916.33
+        ],
+        [
+          1418.09,
+          1965.73
+        ],
+        [
+          1418.09,
+          1965.73
+        ],
+        [
+          1441.58,
+          1969.77
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3418,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3418",
+      "polygon": [
+        [
+          1622.65,
+          2051.15
+        ],
+        [
+          1631.07,
+          2001.87
+        ],
+        [
+          1607.05,
+          1997.83
+        ],
+        [
+          1599.16,
+          2047.12
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3417,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3417",
+      "polygon": [
+        [
+          1599.16,
+          2047.12
+        ],
+        [
+          1607.05,
+          1997.83
+        ],
+        [
+          1583.57,
+          1993.79
+        ],
+        [
+          1575.14,
+          2043.07
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3389,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3389",
+      "polygon": [
+        [
+          1815.65,
+          2146.74
+        ],
+        [
+          1810.63,
+          2095.2
+        ],
+        [
+          1787.14,
+          2091.16
+        ],
+        [
+          1778.83,
+          2140.44
+        ],
+        [
+          1802.53,
+          2144.48
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3399,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3399",
+      "polygon": [
+        [
+          1525.06,
+          2046.8
+        ],
+        [
+          1516.65,
+          2095.86
+        ],
+        [
+          1540.35,
+          2099.9
+        ],
+        [
+          1548.55,
+          2050.84
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3400,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3400",
+      "polygon": [
+        [
+          1516.65,
+          2095.86
+        ],
+        [
+          1525.06,
+          2046.8
+        ],
+        [
+          1501.15,
+          2042.76
+        ],
+        [
+          1492.84,
+          2091.82
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3370,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3370",
+      "polygon": [
+        [
+          1508.12,
+          2145.14
+        ],
+        [
+          1516.65,
+          2095.86
+        ],
+        [
+          1492.84,
+          2091.82
+        ],
+        [
+          1484.63,
+          2141.1
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3390,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3390",
+      "polygon": [
+        [
+          1755.34,
+          2136.4
+        ],
+        [
+          1763.65,
+          2087.23
+        ],
+        [
+          1740.16,
+          2083.19
+        ],
+        [
+          1731.64,
+          2132.36
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3391,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3391",
+      "polygon": [
+        [
+          1731.64,
+          2132.36
+        ],
+        [
+          1740.16,
+          2083.19
+        ],
+        [
+          1716.15,
+          2079.15
+        ],
+        [
+          1707.83,
+          2128.32
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3379,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3379",
+      "polygon": [
+        [
+          1723.11,
+          2181.64
+        ],
+        [
+          1731.64,
+          2132.36
+        ],
+        [
+          1707.83,
+          2128.32
+        ],
+        [
+          1699.62,
+          2177.6
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3392,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3392",
+      "polygon": [
+        [
+          1707.83,
+          2128.32
+        ],
+        [
+          1716.15,
+          2079.15
+        ],
+        [
+          1692.66,
+          2075.22
+        ],
+        [
+          1684.34,
+          2124.39
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3378,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3378",
+      "polygon": [
+        [
+          1699.62,
+          2177.6
+        ],
+        [
+          1707.83,
+          2128.32
+        ],
+        [
+          1684.34,
+          2124.39
+        ],
+        [
+          1676.14,
+          2173.68
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3393,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3393",
+      "polygon": [
+        [
+          1684.34,
+          2124.39
+        ],
+        [
+          1692.66,
+          2075.22
+        ],
+        [
+          1669.17,
+          2071.18
+        ],
+        [
+          1660.64,
+          2120.35
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3377,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3377",
+      "polygon": [
+        [
+          1676.14,
+          2173.68
+        ],
+        [
+          1684.34,
+          2124.39
+        ],
+        [
+          1660.64,
+          2120.35
+        ],
+        [
+          1652.12,
+          2169.63
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3396,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3396",
+      "polygon": [
+        [
+          1611.34,
+          2111.92
+        ],
+        [
+          1619.55,
+          2062.85
+        ],
+        [
+          1596.06,
+          2058.93
+        ],
+        [
+          1587.64,
+          2107.87
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3397,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3397",
+      "polygon": [
+        [
+          1587.64,
+          2107.87
+        ],
+        [
+          1596.06,
+          2058.93
+        ],
+        [
+          1572.15,
+          2054.77
+        ],
+        [
+          1563.94,
+          2103.83
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3367,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3367",
+      "polygon": [
+        [
+          1437.12,
+          2133.13
+        ],
+        [
+          1445.65,
+          2083.74
+        ],
+        [
+          1421.95,
+          2079.7
+        ],
+        [
+          1413.64,
+          2129.09
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3330,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3330",
+      "polygon": [
+        [
+          1400.64,
+          2170.46
+        ],
+        [
+          1350.87,
+          2165.67
+        ],
+        [
+          1348.7,
+          2188.67
+        ],
+        [
+          1398.36,
+          2193.46
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3331,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3331",
+      "polygon": [
+        [
+          1350.87,
+          2165.67
+        ],
+        [
+          1400.64,
+          2170.46
+        ],
+        [
+          1403.65,
+          2139.72
+        ],
+        [
+          1360.06,
+          2132.23
+        ],
+        [
+          1353.64,
+          2137.14
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3329,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3329",
+      "polygon": [
+        [
+          1398.36,
+          2193.46
+        ],
+        [
+          1348.7,
+          2188.67
+        ],
+        [
+          1346.52,
+          2211.68
+        ],
+        [
+          1396.18,
+          2216.46
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3328,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3328",
+      "polygon": [
+        [
+          1396.18,
+          2216.46
+        ],
+        [
+          1346.52,
+          2211.68
+        ],
+        [
+          1344.24,
+          2234.68
+        ],
+        [
+          1393.9,
+          2239.47
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3327,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3327",
+      "polygon": [
+        [
+          1393.9,
+          2239.47
+        ],
+        [
+          1344.24,
+          2234.68
+        ],
+        [
+          1342.17,
+          2257.24
+        ],
+        [
+          1391.73,
+          2261.92
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3326,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3326",
+      "polygon": [
+        [
+          1391.73,
+          2261.92
+        ],
+        [
+          1342.17,
+          2257.24
+        ],
+        [
+          1339.99,
+          2280.24
+        ],
+        [
+          1389.55,
+          2284.92
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3325,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3325",
+      "polygon": [
+        [
+          1389.55,
+          2284.92
+        ],
+        [
+          1339.99,
+          2280.24
+        ],
+        [
+          1339.67,
+          2280.24
+        ],
+        [
+          1337.14,
+          2306.23
+        ],
+        [
+          1386.66,
+          2314.67
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3346,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3346",
+      "polygon": [
+        [
+          1311.01,
+          1929.93
+        ],
+        [
+          1261.24,
+          1925.15
+        ],
+        [
+          1258.95,
+          1948.7
+        ],
+        [
+          1308.72,
+          1953.49
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3345,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3345",
+      "polygon": [
+        [
+          1308.72,
+          1953.49
+        ],
+        [
+          1258.95,
+          1948.7
+        ],
+        [
+          1256.66,
+          1972.7
+        ],
+        [
+          1306.43,
+          1977.49
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3344,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3344",
+      "polygon": [
+        [
+          1306.43,
+          1977.49
+        ],
+        [
+          1256.66,
+          1972.7
+        ],
+        [
+          1254.36,
+          1996.7
+        ],
+        [
+          1304.13,
+          2001.49
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3339,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3339",
+      "polygon": [
+        [
+          1295.06,
+          2096.93
+        ],
+        [
+          1245.29,
+          2092.25
+        ],
+        [
+          1242.76,
+          2118.24
+        ],
+        [
+          1292.64,
+          2122.92
+        ],
+        [
+          1292.77,
+          2120.93
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3334,
+      "section": "B",
+      "display_section": "B",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3334",
+      "polygon": [
+        [
+          1283.47,
+          2218.47
+        ],
+        [
+          1233.7,
+          2213.68
+        ],
+        [
+          1231.29,
+          2237.68
+        ],
+        [
+          1281.17,
+          2242.47
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3280,
+      "section": "A",
+      "display_section": "A",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3280",
+      "polygon": [
+        [
+          3331.1,
+          1908.72
+        ],
+        [
+          3352.1,
+          1917.59
+        ],
+        [
+          3367.18,
+          1923.97
+        ],
+        [
+          3381.63,
+          1930.12
+        ],
+        [
+          3411.07,
+          1942.63
+        ],
+        [
+          3398.09,
+          1909.71
+        ],
+        [
+          3346.61,
+          1888.19
+        ],
+        [
+          3338.62,
+          1891.2
+        ]
+      ],
+      "polygon_pending": false
+    },
+    {
+      "stand": 3123,
+      "section": "A",
+      "display_section": "A",
+      "status": "not_available",
+      "selectable": false,
+      "label": "3123",
+      "polygon": [
+        [
+          3516.6,
+          2176.13
+        ],
+        [
+          3533.89,
+          2129.61
+        ],
+        [
+          3511.0,
+          2119.94
+        ],
+        [
+          3504.32,
+          2137.8
+        ],
+        [
+          3498.74,
+          2152.68
+        ],
+        [
+          3493.16,
+          2167.67
+        ]
+      ],
+      "polygon_pending": false
+    }
+  ]
+}

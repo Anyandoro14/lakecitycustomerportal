@@ -21,7 +21,7 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 export type OfferLetterSource = Pick<ApplicationView, "standNumber" | "fullName" | "email" | "phone" | "offer" | "quote">;
-export type OfferLetterStand = Pick<StandCard, "standNumber" | "sizeSqm" | "phase" | "landUse">;
+export type OfferLetterStand = Pick<StandCard, "standNumber" | "sizeSqm" | "phase" | "landUse"> & { estate?: "kumvura" | "lakeview"; tier?: "premium" | "regular" };
 
 export type OfferLetterReady =
   | { ok: true; input: OfferLetterInput }
@@ -51,6 +51,9 @@ export function offerLetterInputFrom(app: OfferLetterSource, stand: OfferLetterS
       landUse: stand.landUse,
       offerDate,
       priceCents: typeof quote.priceCents === "number" ? quote.priceCents : null,
+      estate: stand.estate ?? (quote.estate === "lakeview" || quote.estate === "kumvura" ? quote.estate : undefined),
+      tier: stand.tier ?? (quote.tier === "premium" || quote.tier === "regular" ? quote.tier : undefined),
+      pricePerSqmCents: typeof quote.pricePerSqmCents === "number" ? quote.pricePerSqmCents : null,
       purchaser: {
         fullName,
         address: text(offer.address),

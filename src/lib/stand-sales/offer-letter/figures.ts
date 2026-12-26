@@ -3,7 +3,28 @@
 //   Monthly 48 (column T) = (price − deposit) ÷ 48, shown to the cent.
 // VAT is computed by vatSplit() in stand-pricing.ts, the same helper quoteStand() uses, so the letter and the
 // portal cannot drift.
-import { DOWN_PAYMENT_CENTS, DUE_DAY, LEGAL_FEE_CENTS, PRICE_PER_SQM_CENTS, TERM_MONTHS, vatSplit } from "../../../../supabase/functions/_shared/stand-pricing.ts";
+import {
+  DOWN_PAYMENT_CENTS,
+  DUE_DAY,
+  LAKEVIEW_DEPOSIT_CENTS,
+  LAKEVIEW_DEPOSIT_TRANCHE_CENTS,
+  LAKEVIEW_DUE_NOW_CENTS,
+  LAKEVIEW_INTEREST_RATE_BPS,
+  LAKEVIEW_LEGAL_FEE_CENTS,
+  LAKEVIEW_PREMIUM_PRICE_PER_SQM_CENTS,
+  LAKEVIEW_REGULAR_PRICE_PER_SQM_CENTS,
+  LAKEVIEW_TERM_MONTHS,
+  LAKEVIEW_TOTAL_PERIODS,
+  LEGAL_FEE_CENTS,
+  PRICE_PER_SQM_CENTS,
+  TERM_MONTHS,
+  lakeviewMonthlyInstalmentCents,
+  lakeviewTierForStand,
+  resolveStandEstate,
+  vatSplit,
+  type LakeviewTier,
+  type StandEstate,
+} from "../../../../supabase/functions/_shared/stand-pricing.ts";
 import { firstInstalmentDue, longDate, type CalendarDate } from "../../../../supabase/functions/_shared/instalment-dates.ts";
 
 export interface OfferLetterFigures {
@@ -19,9 +40,64 @@ export interface OfferLetterFigures {
   monthlyCents: number;
   finalInstalmentCents: number;
   dueDay: number;
+  estate: StandEstate;
+  tier?: LakeviewTier;
+  interestRateBps: number;
+  depositTrancheCents?: number;
+  totalPeriods?: number;
 }
 
-export function offerLetterFigures(sizeSqm: number, priceCents?: number | null): OfferLetterFigures {
+export interface OfferLetterFigureOptions {
+  standNumber?: string | null;
+  section?: string | null;
+  estate?: StandEstate | null;
+  tier?: LakeviewTier | null;
+  pricePerSqmCents?: number | null;
+}
+
+export function offerLetterFigures(
+  sizeSqm: number,
+  priceCents?: number | null,
+  options: OfferLetterFigureOptions = {},
+): OfferLetterFigures {
+  const estate = resolveStandEstate({
+    standNumber: options.standNumber,
+    phase: options.section,
+    estate: options.estate,
+  });
+  if (estate === "lakeview") {
+    const tier = options.tier
+      ?? (options.pricePerSqmCents != null
+        ? (options.pricePerSqmCents >= LAKEVIEW_PREMIUM_PRICE_PER_SQM_CENTS ? "premium" : "regular")
+        : lakeviewTierForStand(options.standNumber));
+    const perSqm = options.pricePerSqmCents
+      ?? (tier === "premium" ? LAKEVIEW_PREMIUM_PRICE_PER_SQM_CENTS : LAKEVIEW_REGULAR_PRICE_PER_SQM_CENTS);
+    const price = typeof priceCents === "number" && Number.isInteger(priceCents) && priceCents > 0
+      ? priceCents
+      : Math.round(sizeSqm * perSqm);
+    const { vatCents: vat, netCents: net } = vatSplit(price);
+    const balance = price - LAKEVIEW_DEPOSIT_CENTS;
+    const monthly = lakeviewMonthlyInstalmentCents(price);
+    return {
+      sizeSqm,
+      priceCents: price,
+      vatCents: vat,
+      netCents: net,
+      depositCents: LAKEVIEW_DEPOSIT_CENTS,
+      legalFeeCents: LAKEVIEW_LEGAL_FEE_CENTS,
+      dueNowCents: LAKEVIEW_DUE_NOW_CENTS,
+      balanceCents: balance,
+      termMonths: LAKEVIEW_TERM_MONTHS,
+      monthlyCents: monthly,
+      finalInstalmentCents: monthly,
+      dueDay: DUE_DAY,
+      estate: "lakeview",
+      tier,
+      interestRateBps: LAKEVIEW_INTEREST_RATE_BPS,
+      depositTrancheCents: LAKEVIEW_DEPOSIT_TRANCHE_CENTS,
+      totalPeriods: LAKEVIEW_TOTAL_PERIODS,
+    };
+  }
   const price = typeof priceCents === "number" && Number.isInteger(priceCents) && priceCents > 0
     ? priceCents
     : Math.round(sizeSqm * PRICE_PER_SQM_CENTS);
@@ -41,6 +117,8 @@ export function offerLetterFigures(sizeSqm: number, priceCents?: number | null):
     monthlyCents: monthly,
     finalInstalmentCents: balance - monthly * (TERM_MONTHS - 1),
     dueDay: DUE_DAY,
+    estate: "kumvura",
+    interestRateBps: 0,
   };
 }
 

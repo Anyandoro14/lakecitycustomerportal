@@ -35,6 +35,8 @@ export interface StandCard {
   available: boolean;
   quote?: StandQuote | null;
   status?: string | null;
+  estate?: "kumvura" | "lakeview";
+  tier?: "premium" | "regular";
 }
 
 export interface AgreementPurchaser {
@@ -175,7 +177,11 @@ export interface CardTestRunView {
 export const standSalesApi = {
   resumeSold: (input: { standNumber: string; firstName: string; surname: string; idNumber: string; phone: string; email: string; address: string; match?: OfferMatchInput }) =>
     invoke<{ kind: "agreement"; purchaser: AgreementPurchaser; mismatches?: string[] } | { kind: "new-buyer" }>("stand-sales", { action: "resume-sold", ...input }),
-  listStands: () => invoke<{ stands: StandCard[] }>("stand-sales", { action: "list-stands" }).then((res) => {
+  listStands: (options?: { estate?: "kumvura" | "lakeview" }) =>
+    invoke<{ stands: StandCard[] }>(
+      "stand-sales",
+      options?.estate ? { action: "list-stands", estate: options.estate } : { action: "list-stands" },
+    ).then((res) => {
     // Lets a stand page open at once from the list just fetched; it still refreshes from the server.
     if (Array.isArray(res?.stands)) writeStandsCache(res.stands);
     return res;

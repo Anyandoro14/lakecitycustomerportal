@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_KUMVURA_MIRROR_SHEET,
+  KUMVURA_MIRROR_COLUMNS,
+  KUMVURA_MIRROR_READ_END_COLUMN,
   customerCellsEqual,
   customerCellsFromSheetLine,
+  formatSheetRange,
   isKumvuraSheetAvailable,
   normalizeKumvuraSheetStatus,
   parseKumvuraInventoryRows,
+  quoteSheetTitle,
+  resolveKumvuraInventorySheetConfig,
 } from "../../../supabase/functions/_shared/kumvura-inventory-sheets.ts";
 import { decorateStands } from "../../../supabase/functions/_shared/stand-sales-service.ts";
 
@@ -44,5 +50,22 @@ describe("Kumvura inventory Google Sheet parsing", () => {
       },
     ]);
     expect(listed[0]?.available).toBe(false);
+  });
+
+  it("defaults mirror tab to UPDATED OFFER, quotes tab names with spaces, and maps O–R columns", () => {
+    expect(DEFAULT_KUMVURA_MIRROR_SHEET).toBe("UPDATED OFFER");
+    expect(KUMVURA_MIRROR_READ_END_COLUMN).toBe("R");
+    expect(KUMVURA_MIRROR_COLUMNS).toEqual({
+      vat: "O",
+      priceLessVat: "P",
+      afterDeposit: "Q",
+      monthlyPayment: "R",
+    });
+    expect(quoteSheetTitle("Inventory")).toBe("Inventory");
+    expect(quoteSheetTitle("UPDATED OFFER")).toBe("'UPDATED OFFER'");
+    expect(formatSheetRange("UPDATED OFFER", "A2:R2000")).toBe("'UPDATED OFFER'!A2:R2000");
+    expect(formatSheetRange("UPDATED OFFER", "B2:G2")).toBe("'UPDATED OFFER'!B2:G2");
+    expect(formatSheetRange("UPDATED OFFER", "K2")).toBe("'UPDATED OFFER'!K2");
+    expect(resolveKumvuraInventorySheetConfig().mirrorSheetTitle).toBe("UPDATED OFFER");
   });
 });

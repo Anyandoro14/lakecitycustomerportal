@@ -23,7 +23,7 @@ import { readStandSession } from "@/lib/stand-sales/session";
 import { wizardPreviewActive } from "@/lib/stand-sales/wizard-preview";
 import ecocashHeader from "@/assets/stand-sales/ecocash-header.jpg";
 import bankHeader from "@/assets/stand-sales/bank-header.jpg";
-import { DUE_NOW_CENTS } from "../../../supabase/functions/_shared/stand-pricing.ts";
+import { dueNowCentsForStand } from "../../../supabase/functions/_shared/stand-pricing.ts";
 
 type Variant = "ecocash" | "bank-deposit";
 
@@ -157,7 +157,7 @@ export function LocalPaymentPage({ variant }: { variant: Variant }) {
   if (application?.stage === "paid") return <Navigate to={payPath} replace />;
 
   const name = preview ? "Test Client" : application?.fullName?.trim() || "";
-  const amount = formatMoney(DUE_NOW_CENTS);
+  const amount = formatMoney(application?.quote?.dueNowCents ?? dueNowCentsForStand(standNumber));
   const proofUrl = proofMailtoWith(
     `Proof of payment, stand ${standNumber}`,
     buildProofOfPaymentMessage({ name, standNumber, method: content.method, amount }),

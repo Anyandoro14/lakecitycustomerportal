@@ -12,6 +12,7 @@ import {
   createApplication,
   createPortalLogin,
   dismissForStaff,
+  filterStandsByEstate,
   matchOfferForAgreement,
   portalAgreement,
   prepareIdUpload,
@@ -47,7 +48,7 @@ serve(async (req) => {
     const docusignEnabled = docusignExecutionEnabled(envGet("ENABLE_DOCUSIGN_EXECUTION"));
     switch (body.action) {
       case "list-stands":
-        return json({ stands: await store.listStands() });
+        return json({ stands: filterStandsByEstate(await store.listStands(), typeof body.estate === "string" ? body.estate : null) });
       case "get":
         return json({ application: toBuyerPayload(await buyer(store, db, req, body)) });
       case "start":

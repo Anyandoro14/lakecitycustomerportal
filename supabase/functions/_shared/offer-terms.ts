@@ -71,9 +71,12 @@ export function purchaseStatement(stand: { standNumber: string; sizeSqm: number 
   const quote = stand.quote ?? null;
   const size = stand.sizeSqm != null ? String(stand.sizeSqm) : "………………";
   const money = (cents: number | undefined) => (cents == null ? "……………" : `USD${formatUsd(cents)}`);
+  const isLakeview = quote?.estate === "lakeview" || (quote?.interestRateBps ?? 0) > 0;
   return [
     `Having fully satisfied myself with all conditions relating to the said property, its sale, and the terms of finance for the purchase thereof, I/we hereby agree to purchase Stand Number ${stand.standNumber} measuring ${size} square metres at a total purchase price of ${money(quote?.priceCents)} (inclusive of VAT).`,
-    `I/We further agree to pay a deposit of ${money(quote?.depositCents)} followed by minimum monthly installments of ${money(quote?.monthlyCents)} over a period of ${quote?.termMonths ?? TERM_MONTHS} months, until the full purchase price has been settled.`,
+    isLakeview
+      ? `I/We further agree to pay a deposit of ${money(quote?.depositCents)} (schedule: 2 × USD$2,500.00 over 60 days — Period 0 at 0% interest, Period 1 where 10% p.a. reducing-balance interest begins) followed by ${quote?.termMonths ?? 49} equal monthly installments of ${money(quote?.monthlyCents)} (Periods 2–50 of 51) at 10% p.a. reducing-balance interest, with penalty-free early settlement, until the full purchase price has been settled.`
+      : `I/We further agree to pay a deposit of ${money(quote?.depositCents)} followed by minimum monthly installments of ${money(quote?.monthlyCents)} over a period of ${quote?.termMonths ?? TERM_MONTHS} months, until the full purchase price has been settled.`,
   ];
 }
 
@@ -136,14 +139,14 @@ export interface StoredOfferTerms {
 }
 
 /** Saved with the offer. The timestamp is the server's, and the months come from the plan, not the browser. */
-export function buildStoredTerms(input: unknown, acknowledgedAt: string): StoredOfferTerms | null {
+export function buildStoredTerms(input: unknown, acknowledgedAt: string, months: number = TERM_MONTHS): StoredOfferTerms | null {
   if (Object.keys(termsErrors(input, true)).length) return null;
   return {
     version: OFFER_TERMS_VERSION,
     legalFeeAcknowledged: true,
     conditionsAcknowledged: true,
     dataProtectionConsent: true,
-    installmentMonths: TERM_MONTHS,
+    installmentMonths: months,
     acknowledgedAt,
   };
 }

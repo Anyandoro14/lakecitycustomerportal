@@ -2,7 +2,7 @@
 // bank deposit, ZikiMall). The buyer can only ask for a review here; a sale
 // becomes paid solely through ConfirmStore.confirmByStaff.
 
-import { DUE_NOW_CENTS, formatUsd } from "./stand-pricing.ts";
+import { dueNowCentsForStand, formatUsd, quoteFromOffer } from "./stand-pricing.ts";
 import { SalesError, type SalesApplication } from "./stand-sales-service.ts";
 import {
   COMMAND_HELP,
@@ -106,20 +106,21 @@ export async function recordProofSent(
   if (app.stage === "paid") return { recorded: false, alreadyRecorded: false, stage: app.stage };
   if (!app.offer || app.stage !== "offer") throw new SalesError(409, "Complete the offer form first.", "offer_required");
   if (!isPaymentMethod(method)) throw new SalesError(400, "Choose how you paid.", "method_required");
+  const dueCents = quoteFromOffer(app.offer)?.dueNowCents ?? dueNowCentsForStand(app.standNumber);
   const outcome = await store.insertConfirmation(
     blankRow({
       channel: "customer",
       action: "proof_sent",
       applicationId: app.id,
       standNumber: app.standNumber,
-      amountCents: DUE_NOW_CENTS,
+      amountCents: dueCents,
       method,
       actorName: app.fullName,
     }),
   );
   if (outcome === "duplicate") return { recorded: false, alreadyRecorded: true, stage: app.stage };
   try {
-    await notify({ name: app.fullName, standNumber: app.standNumber, amount: formatUsd(DUE_NOW_CENTS), method: PAYMENT_METHOD_LABELS[method] });
+    await notify({ name: app.fullName, standNumber: app.standNumber, amount: formatUsd(dueCents), method: PAYMENT_METHOD_LABELS[method] });
   } catch (error) {
     console.error("[stand-payment] staff notification failed", error instanceof Error ? error.message : "unknown");
   }
@@ -156,7 +157,7 @@ export async function pendingForStaff(store: ConfirmStore, user: StaffUser, list
       applicationId: app.id,
       standNumber: app.standNumber,
       fullName: app.fullName,
-      amountDueCents: DUE_NOW_CENTS,
+      amountDueCents: quoteFromOffer(app.offer)?.dueNowCents ?? dueNowCentsForStand(app.standNumber),
       proofSentAt: proof?.createdAt ?? null,
       method: proof?.method ?? null,
       rejectedNote: reject?.note ?? null,
@@ -234,9 +235,10 @@ async function confirmSale(store: ConfirmStore, app: SalesApplication, input: Om
     await audit("mismatch", "The buyer has not submitted an offer.");
     return { result: "not_awaiting", standNumber: app.standNumber };
   }
-  if (!amountMatchesDue(input.amountCents)) {
-    await audit("mismatch", `Amount ${formatUsd(input.amountCents)} is not the amount due ${formatUsd(DUE_NOW_CENTS)}.`);
-    return { result: "mismatch", standNumber: app.standNumber, amountDueCents: DUE_NOW_CENTS };
+  const expectedDue = quoteFromOffer(app.offer)?.dueNowCents ?? dueNowCentsForStand(app.standNumber);
+  if (!amountMatchesDue(input.amountCents, expectedDue)) {
+    await audit("mismatch", `Amount ${formatUsd(input.amountCents)} is not the amount due ${formatUsd(expectedDue)}.`);
+    return { result: "mismatch", standNumber: app.standNumber, amountDueCents: expectedDue };
   }
 
   const outcome = await store.confirmByStaff({ ...input, applicationId: app.id });
@@ -247,7 +249,7 @@ async function confirmSale(store: ConfirmStore, app: SalesApplication, input: Om
   }
   if (outcome === "mismatch") {
     await audit("mismatch", "Amount is not the amount due.");
-    return { result: "mismatch", standNumber: app.standNumber, amountDueCents: DUE_NOW_CENTS };
+    return { result: "mismatch", standNumber: app.standNumber, amountDueCents: expectedDue };
   }
   await audit("mismatch", `Not applied: ${outcome}`.slice(0, 200));
   return outcome === "not_awaiting"

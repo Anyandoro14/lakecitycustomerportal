@@ -9,13 +9,46 @@ import {
 } from "./kumvura-sheet-customer.ts";
 
 export const KUMVURA_STATUS_COLUMN = "K";
+export const KUMVURA_READ_END_COLUMN = "T";
+export const KUMVURA_MIRROR_READ_END_COLUMN = "R";
+export const DEFAULT_KUMVURA_MIRROR_SHEET = "UPDATED OFFER";
+export const KUMVURA_MIRROR_COLUMNS = {
+  vat: "O",
+  priceLessVat: "P",
+  afterDeposit: "Q",
+  monthlyPayment: "R",
+} as const;
+
+/** Quote sheet titles with spaces or special characters for Google Sheets A1 ranges. */
+export function quoteSheetTitle(sheetTitle: string): string {
+  const trimmed = sheetTitle.trim();
+  if (/^[A-Za-z0-9_]+$/.test(trimmed)) return trimmed;
+  return `'${trimmed.replace(/'/g, "''")}'`;
+}
+
+export function formatSheetRange(sheetTitle: string, a1Range: string): string {
+  return `${quoteSheetTitle(sheetTitle)}!${a1Range}`;
+}
 const CUSTOMER_COLUMN_START = "B";
 const CUSTOMER_COLUMN_END = "G";
 const STAND_COL_INDEX = 0;
 const CUSTOMER_COL_START_INDEX = 1;
 const CUSTOMER_COL_COUNT = 6;
+const PHASE_COL_INDEX = 7;
+const LAND_USE_COL_INDEX = 8;
 const AREA_COL_INDEX = 9;
 const STATUS_COL_INDEX = 10;
+const DEPOSIT_COL_INDEX = 13;
+const PRICE_PER_SQM_COL_INDEX = 14;
+const MONTHLY_COL_INDEX = 19;
+
+function parseUsdCell(raw: string | null | undefined): number | null {
+  if (raw == null) return null;
+  const cleaned = String(raw).replace(/[$,\s]/g, "").trim();
+  if (!cleaned) return null;
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? num : null;
+}
 
 export function customerCellsFromSheetLine(line: string[]): string[] {
   const cells: string[] = [];
@@ -54,6 +87,11 @@ export interface KumvuraSheetRow {
   areaSqm: number | null;
   /** Columns B–G on the sheet row. */
   customerCells: string[];
+  phase?: string | null;
+  landUse?: string | null;
+  depositUsd?: number | null;
+  pricePerSqmUsd?: number | null;
+  monthlyInstalmentUsd?: number | null;
 }
 
 export interface KumvuraInventorySheetConfig {
@@ -64,6 +102,7 @@ export interface KumvuraInventorySheetConfig {
 }
 
 export function kumvuraInventorySheetConfigFromEnv(): KumvuraInventorySheetConfig | null {
+  if (typeof Deno === "undefined") return null;
   const sourceSpreadsheetId = (Deno.env.get("KUMVURA_INVENTORY_SOURCE_SPREADSHEET_ID") || "").trim();
   const mirrorSpreadsheetId = (Deno.env.get("KUMVURA_INVENTORY_MIRROR_SPREADSHEET_ID") || "").trim();
   if (!sourceSpreadsheetId || !mirrorSpreadsheetId) return null;
@@ -71,7 +110,7 @@ export function kumvuraInventorySheetConfigFromEnv(): KumvuraInventorySheetConfi
     sourceSpreadsheetId,
     sourceSheetTitle: (Deno.env.get("KUMVURA_INVENTORY_SOURCE_SHEET") || "Inventory").trim(),
     mirrorSpreadsheetId,
-    mirrorSheetTitle: (Deno.env.get("KUMVURA_INVENTORY_MIRROR_SHEET") || "Sheet1").trim(),
+    mirrorSheetTitle: (Deno.env.get("KUMVURA_INVENTORY_MIRROR_SHEET") || DEFAULT_KUMVURA_MIRROR_SHEET).trim(),
   };
 }
 
@@ -85,7 +124,7 @@ export function resolveKumvuraInventorySheetConfig(): KumvuraInventorySheetConfi
       sourceSpreadsheetId: DEFAULT_KUMVURA_SOURCE_SPREADSHEET_ID,
       sourceSheetTitle: "Inventory",
       mirrorSpreadsheetId: DEFAULT_KUMVURA_MIRROR_SPREADSHEET_ID,
-      mirrorSheetTitle: "Sheet1",
+      mirrorSheetTitle: DEFAULT_KUMVURA_MIRROR_SHEET,
     }
   );
 }
@@ -112,12 +151,19 @@ export function parseKumvuraInventoryRows(values: string[][]): Map<string, Kumvu
       areaRaw == null || String(areaRaw).trim() === ""
         ? null
         : Number(String(areaRaw).replace(/,/g, ""));
+    const phase = String(line[PHASE_COL_INDEX] ?? "").trim() || null;
+    const landUse = String(line[LAND_USE_COL_INDEX] ?? "").trim() || null;
     rows.set(stand, {
       standNumber: stand,
       row1Based: i + 2,
       statusRaw: String(line[STATUS_COL_INDEX] ?? "").trim(),
       areaSqm: areaSqm != null && Number.isFinite(areaSqm) ? areaSqm : null,
       customerCells: customerCellsFromSheetLine(line),
+      phase,
+      landUse,
+      depositUsd: parseUsdCell(line[DEPOSIT_COL_INDEX]),
+      pricePerSqmUsd: parseUsdCell(line[PRICE_PER_SQM_COL_INDEX]),
+      monthlyInstalmentUsd: parseUsdCell(line[MONTHLY_COL_INDEX]),
     });
   }
   return rows;
@@ -127,8 +173,9 @@ async function fetchSheetValues(
   accessToken: string,
   spreadsheetId: string,
   sheetTitle: string,
+  endColumn: string = KUMVURA_READ_END_COLUMN,
 ): Promise<string[][]> {
-  const range = encodeURIComponent(`${sheetTitle}!A2:${KUMVURA_STATUS_COLUMN}2000`);
+  const range = encodeURIComponent(formatSheetRange(sheetTitle, `A2:${endColumn}2000`));
   const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${range}`;
   const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
   if (!response.ok) {
@@ -145,7 +192,7 @@ async function writeStatusCell(
   row1Based: number,
   status: KumvuraSheetListingStatus,
 ): Promise<void> {
-  const range = encodeURIComponent(`${sheetTitle}!${KUMVURA_STATUS_COLUMN}${row1Based}`);
+  const range = encodeURIComponent(formatSheetRange(sheetTitle, `${KUMVURA_STATUS_COLUMN}${row1Based}`));
   const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${range}?valueInputOption=USER_ENTERED`;
   const response = await fetch(url, {
     method: "PUT",
@@ -165,7 +212,7 @@ async function writeCustomerCells(
   customer: KumvuraSheetCustomerFields,
 ): Promise<void> {
   const range = encodeURIComponent(
-    `${sheetTitle}!${CUSTOMER_COLUMN_START}${row1Based}:${CUSTOMER_COLUMN_END}${row1Based}`,
+    formatSheetRange(sheetTitle, `${CUSTOMER_COLUMN_START}${row1Based}:${CUSTOMER_COLUMN_END}${row1Based}`),
   );
   const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${range}?valueInputOption=USER_ENTERED`;
   const response = await fetch(url, {
@@ -186,7 +233,8 @@ async function lookupStandRow(
 ): Promise<KumvuraSheetRow | null> {
   const spreadsheetId = which === "source" ? config.sourceSpreadsheetId : config.mirrorSpreadsheetId;
   const sheetTitle = which === "source" ? config.sourceSheetTitle : config.mirrorSheetTitle;
-  const values = await fetchSheetValues(accessToken, spreadsheetId, sheetTitle);
+  const endCol = which === "mirror" ? KUMVURA_MIRROR_READ_END_COLUMN : KUMVURA_READ_END_COLUMN;
+  const values = await fetchSheetValues(accessToken, spreadsheetId, sheetTitle, endCol);
   return parseKumvuraInventoryRows(values).get(String(standNumber).trim()) ?? null;
 }
 
@@ -223,13 +271,13 @@ async function batchWriteMirrorCells(
   const data: Array<{ range: string; values: string[][] }> = [];
   for (const item of customerUpdates) {
     data.push({
-      range: `${sheetTitle}!${CUSTOMER_COLUMN_START}${item.row1Based}:${CUSTOMER_COLUMN_END}${item.row1Based}`,
+      range: formatSheetRange(sheetTitle, `${CUSTOMER_COLUMN_START}${item.row1Based}:${CUSTOMER_COLUMN_END}${item.row1Based}`),
       values: [customerCellsForUserEntered(item.customerCells)],
     });
   }
   for (const item of statusUpdates) {
     data.push({
-      range: `${sheetTitle}!${KUMVURA_STATUS_COLUMN}${item.row1Based}`,
+      range: formatSheetRange(sheetTitle, `${KUMVURA_STATUS_COLUMN}${item.row1Based}`),
       values: [[item.status]],
     });
   }
@@ -261,8 +309,8 @@ export async function syncKumvuraInventorySheets(
 ): Promise<KumvuraSheetSyncResult> {
   const accessToken = await getGoogleSheetsAccessToken();
   const [sourceValues, mirrorValues] = await Promise.all([
-    fetchSheetValues(accessToken, config.sourceSpreadsheetId, config.sourceSheetTitle),
-    fetchSheetValues(accessToken, config.mirrorSpreadsheetId, config.mirrorSheetTitle),
+    fetchSheetValues(accessToken, config.sourceSpreadsheetId, config.sourceSheetTitle, KUMVURA_READ_END_COLUMN),
+    fetchSheetValues(accessToken, config.mirrorSpreadsheetId, config.mirrorSheetTitle, KUMVURA_MIRROR_READ_END_COLUMN),
   ]);
   const sourceByStand = parseKumvuraInventoryRows(sourceValues);
   const mirrorByStand = parseKumvuraInventoryRows(mirrorValues);

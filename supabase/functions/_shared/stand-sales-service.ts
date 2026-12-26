@@ -18,7 +18,7 @@ import {
 import { renderStandSalesEmail } from "./stand-sales-email.ts";
 import { AGREEMENT_REVIEW_DOCUMENT_LABEL, AGREEMENT_REVIEW_DOCUMENT_URL, inPersonSigningLine, STAFF_AGREEMENT_NOTIFY_EMAIL } from "./stand-sales-office.ts";
 import { residentialCountryFromBuyer, signingPathForResidentialCountry } from "./stand-sales-signing-path.ts";
-import { DUE_NOW_CENTS, VAT_NOTE, bandOf, priceBands, quoteFromOffer, quoteStand, standPriceCents, type StandQuote } from "./stand-pricing.ts";
+import { DUE_NOW_CENTS, VAT_NOTE, bandOf, dueNowCentsForStand, lakeviewTierForStand, priceBands, quoteFromOffer, quoteStandFor, resolveStandEstate, type LakeviewTier, type StandEstate, type StandQuote } from "./stand-pricing.ts";
 import { renderSaleAgreement } from "./sale-agreement.ts";
 import { buildStoredOffer, countryName, documentOwnedBy, idFileError, validateOfferRecord } from "./offer-validation.ts";
 import { writeKumvuraOfferToPrimarySheet } from "./kumvura-inventory-sheets.ts";
@@ -90,6 +90,8 @@ export interface StandListing {
   available: boolean;
   status: string | null;
   quote: StandQuote | null;
+  estate: StandEstate;
+  tier?: LakeviewTier;
 }
 
 export interface StaffQueueRow {
@@ -105,7 +107,7 @@ export interface StaffQueueRow {
 export interface SalesStore {
   readPrimaryStand(standNumber: string): Promise<KumvuraSheetRow | null>;
   listStands(): Promise<StandListing[]>;
-  standByNumber(standNumber: string): Promise<{ id: string; standNumber: string; available: boolean; sizeSqm: number | null } | null>;
+  standByNumber(standNumber: string): Promise<{ id: string; standNumber: string; available: boolean; sizeSqm: number | null; phase?: string | null; estate?: StandEstate | null; pricePerSqmUsd?: number | null } | null>;
   insertApplication(row: {
     standInventoryId: string;
     standNumber: string;
@@ -183,7 +185,7 @@ function depsFor(store: SalesStore, config: IveriConfig, authorise: (reference: 
         to: "",
         standNumber: attempt.standNumber,
         fullName: "",
-        amountCents: DUE_NOW_CENTS,
+        amountCents: dueNowCentsForStand(attempt.standNumber),
         reference: attempt.reference,
       });
     },
@@ -212,7 +214,7 @@ function withBuyerEmail(store: SalesStore, config: IveriConfig, authorise: (refe
       to: app.email,
       standNumber: attempt.standNumber,
       fullName: app.fullName,
-      amountCents: DUE_NOW_CENTS,
+      amountCents: quoteFromOffer(app.offer)?.dueNowCents ?? dueNowCentsForStand(attempt.standNumber),
       reference: attempt.reference,
     });
   return deps;
@@ -239,7 +241,7 @@ export async function startCardPayment(input: {
   const savedDue = quoteFromOffer(app.offer)?.dueNowCents ?? null;
   if (review.kind === "stop") {
     if (review.code === "already_approved") {
-      return { alreadyApproved: true, outcome: review.outcome, amountCents: savedDue ?? DUE_NOW_CENTS, simulationAllowed: input.config.simulations, vatNote: VAT_NOTE };
+      return { alreadyApproved: true, outcome: review.outcome, amountCents: savedDue ?? dueNowCentsForStand(app.standNumber), simulationAllowed: input.config.simulations, vatNote: VAT_NOTE };
     }
     throw new SalesError(review.status, review.outcome.message, review.code, review.outcome);
   }
@@ -464,7 +466,16 @@ export async function submitOffer(store: SalesStore, input: { applicationId: str
   if (!stand?.sizeSqm || stand.sizeSqm <= 0) throw new SalesError(409, "This stand has no size, so a price cannot be saved.", "quote_missing");
   const submittedAt = new Date().toISOString();
   const offer = buildStoredOffer(input.offer, app.fullName, submittedAt);
-  const quote = { ...quoteStand(stand.sizeSqm), quotedAt: submittedAt };
+  const quote = {
+    ...quoteStandFor({
+      sizeSqm: stand.sizeSqm,
+      standNumber: app.standNumber,
+      phase: stand.phase,
+      estate: stand.estate,
+      pricePerSqmUsd: stand.pricePerSqmUsd,
+    }),
+    quotedAt: submittedAt,
+  };
   offer.quote = quote;
   const storedCountry = offer.addressParts && typeof offer.addressParts === "object"
     ? countryName(String((offer.addressParts as { country?: string }).country ?? ""))
@@ -826,12 +837,26 @@ export function decorateStands(
     paid: boolean;
     /** When set, Kumvura Google Sheet column K (source workbook) is authoritative for availability. */
     sheetAvailable?: boolean | null;
+    estate?: StandEstate | null;
+    pricePerSqmUsd?: number | null;
   }>,
 ): StandListing[] {
-  const prices = rows.filter((r) => r.sizeSqm && r.sizeSqm > 0).map((r) => standPriceCents(r.sizeSqm!));
+  const quotes = rows.map((r) =>
+    r.sizeSqm && r.sizeSqm > 0
+      ? quoteStandFor({
+          sizeSqm: r.sizeSqm,
+          standNumber: r.standNumber,
+          phase: r.phase,
+          estate: r.estate,
+          pricePerSqmUsd: r.pricePerSqmUsd,
+        })
+      : null
+  );
+  const prices = quotes.filter((q): q is StandQuote => q !== null).map((q) => q.priceCents);
   const bands = priceBands(prices);
-  return rows.map((row) => {
-    const quote = row.sizeSqm && row.sizeSqm > 0 ? quoteStand(row.sizeSqm) : null;
+  return rows.map((row, index) => {
+    const estate = resolveStandEstate({ standNumber: row.standNumber, phase: row.phase, estate: row.estate });
+    const quote = quotes[index];
     const priceCents = quote ? quote.priceCents : null;
     const official = (row.status ?? "").trim().toLowerCase();
     const marketable = official === "available";
@@ -847,8 +872,18 @@ export function decorateStands(
       band: priceCents !== null && bands ? bandOf(priceCents, bands) : null,
       available: sheetDriven ? row.sheetAvailable === true : marketable && wizardFree && !row.paid,
       status: row.status,
+      estate,
+      ...(estate === "lakeview" ? { tier: lakeviewTierForStand(row.standNumber, row.pricePerSqmUsd) } : {}),
     };
   });
+}
+
+export function filterStandsByEstate(stands: readonly StandListing[], estate?: string | null): StandListing[] {
+  const normalized = (estate ?? "").trim().toLowerCase();
+  if (normalized === "kumvura" || normalized === "lakeview") {
+    return stands.filter((row) => row.estate === normalized);
+  }
+  return [...stands];
 }
 
 export function staffRowFromAttempt(attempt: PaymentAttempt, nowMs: number): StaffQueueRow | null {

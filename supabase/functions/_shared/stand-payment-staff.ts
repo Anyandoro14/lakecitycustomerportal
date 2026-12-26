@@ -72,8 +72,8 @@ export function parseAmountCents(value: string | number | null | undefined): num
   return Math.round(Number(text) * 100);
 }
 
-export function amountMatchesDue(amountCents: number | null): boolean {
-  return amountCents === DUE_NOW_CENTS;
+export function amountMatchesDue(amountCents: number | null, expectedCents: number = DUE_NOW_CENTS): boolean {
+  return amountCents === expectedCents;
 }
 
 export type StaffCommand =

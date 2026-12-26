@@ -82,6 +82,9 @@ function instalmentClause(quote: StandQuote | null, offerSubmittedAt: string | n
   if (!quote) {
     return `Balance of USD ____________ to be paid in installments of USD ____________ each over FORTY EIGHT (${SALE_AGREEMENT_MONTHS}) months, due on the 5th of each month, with effect from ${start}. The last instalment is USD ____________.`;
   }
+  if (quote.estate === "lakeview" || (quote.interestRateBps ?? 0) > 0) {
+    return `Balance of ${formatUsd(quote.balanceCents)} to be paid in FORTY NINE (${quote.termMonths}) equal monthly installments of ${formatUsd(quote.monthlyCents)} each at 10% p.a. reducing-balance interest (Periods 2–50 of 51, with penalty-free early settlement), due on the ${quote.dueDay}th of each month, with effect from ${start}.`;
+  }
   return `Balance of ${formatUsd(quote.balanceCents)} to be paid in installments of ${formatUsd(quote.monthlyCents)} each over FORTY EIGHT (${SALE_AGREEMENT_MONTHS}) months, due on the 5th of each month, with effect from ${start}. The last instalment is ${formatUsd(quote.lastInstalmentCents)}.`;
 }
 
